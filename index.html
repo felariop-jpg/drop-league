@@ -79,6 +79,38 @@ table{border-collapse:collapse;width:100%;font-size:15px}td{padding:7px 8px;bord
  .pc{grid-template-columns:96px minmax(0,1fr)}.pc .art{width:96px;height:192px}.boss .r{grid-template-columns:4.5em minmax(0,1fr) 4em}.pb .k{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 .drop{animation:drop .5s cubic-bezier(.3,1.6,.6,1) both}@keyframes drop{from{transform:translateY(-30px);opacity:0}}
 @media(prefers-reduced-motion:reduce){.bar i{transition:none}.drop{animation:none}}
+.taunt{margin:16px 0 0;font-weight:800;font-size:clamp(16px,2vw,19px)}
+.taunt span{background:var(--ink);color:var(--bg);padding:2px 8px;margin-right:8px;font-size:13px;vertical-align:2px}
+.hp{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:center;margin:6px 0 4px}
+.hp .n{font-weight:800;font-size:14px;display:flex;justify-content:space-between;gap:8px;margin-bottom:4px}
+.hp .b{height:22px;border:3px solid var(--line);background:var(--ink);overflow:hidden;display:flex}
+.hp .b i{display:block;height:100%;background:linear-gradient(var(--kraft2),var(--kraft));transition:width .9s ease}
+.hp .b.low i{background:linear-gradient(#ff8a73,var(--red))}
+.hp .hl .b{justify-content:flex-end}
+.hp .ko{font-family:"Rubik Mono One";font-size:15px;color:var(--red)}
+.rounds{display:flex;align-items:center;justify-content:center;gap:16px;margin:4px 0 10px}
+.rounds b{font-family:"Rubik Mono One";font-size:clamp(34px,5vw,46px);line-height:1;font-weight:400;font-variant-numeric:tabular-nums}
+.rounds .dash{font-family:"Rubik Mono One";color:var(--mute)}
+.pips{display:flex;flex-wrap:wrap;gap:4px;justify-content:center}
+.pips span{width:22px;height:22px;border:2px solid var(--line);font-size:11px;font-weight:800;display:grid;place-items:center}
+.pips .a{background:var(--red);color:#fff}.pips .b2{background:var(--ink);color:var(--bg)}.pips .t{background:var(--kraft2);color:#1d1510}
+.fig{position:relative;min-height:340px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;font-weight:700;margin-top:10px}
+.legend i{display:inline-block;width:22px;height:0;border-top:3px solid;vertical-align:middle;margin-right:6px}.legend i.d{border-top-style:dashed}
+.proj{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:12px}
+.proj div{border:2px solid var(--line);padding:10px 12px;background:var(--bg);font-size:14px}.proj b{display:block;font-size:18px}
+#intro{position:fixed;inset:0;z-index:20;background:#16110c;display:grid;place-items:center;color:#f4e7d4;text-align:center;animation:out .4s ease 1.6s forwards}
+#intro .r{font-family:"Rubik Mono One";font-size:clamp(28px,6vw,56px);animation:pop .35s cubic-bezier(.3,1.6,.6,1) both}
+#intro .f{font-family:"Rubik Mono One";font-size:clamp(44px,10vw,96px);color:#ff5d48;animation:pop .35s cubic-bezier(.3,1.6,.6,1) .55s both}
+#intro .row{display:flex;gap:clamp(20px,8vw,90px);justify-content:center;margin-top:18px}
+#intro img{height:clamp(120px,24vh,220px);image-rendering:pixelated}
+#intro .p1{animation:inl .45s ease both}#intro .p2{animation:inr .45s ease both}
+@keyframes pop{from{transform:scale(2.4);opacity:0}}@keyframes out{to{opacity:0;visibility:hidden}}
+@keyframes inl{from{transform:translateX(-60vw)}}@keyframes inr{from{transform:translateX(60vw) scaleX(1)}}
+.pc img.art{animation:bob 1.6s steps(2) infinite}
+.pc.up{animation:flash 1s ease 3}@keyframes flash{50%{box-shadow:0 0 0 6px var(--red)}}
+@keyframes bob{50%{transform:translateY(-3px)}}
+@media(prefers-reduced-motion:reduce){#intro{display:none}.pc img.art,.pc.up{animation:none}.hp .b i{transition:none}}
 </style>
 </head>
 <body>
@@ -88,6 +120,7 @@ table{border-collapse:collapse;width:100%;font-size:15px}td{padding:7px 8px;bord
  <nav class="tabs"><a href="#scoreboard" id="t-sb">Scoreboard</a><a href="#playbook" id="t-pb">Playbook</a></nav>
  <div id="v-sb">
   <div id="arena" class="arena"><div class="empty">Loading players…</div></div>
+  <p class="taunt" id="taunt" hidden></p>
  </div>
  <div id="v-pb" hidden><div class="grid2" id="pb"></div>
   <p class="note">Built from the Dropanion Listing Blueprint and course modules, driven by each store's live listing count. Pace goes by listing count, not the calendar: if you're behind, catch up the count first.</p></div>
@@ -95,9 +128,20 @@ table{border-collapse:collapse;width:100%;font-size:15px}td{padding:7px 8px;bord
 
 <div id="v-sb2">
 <section class="band" style="padding-top:0"><div class="wrap grid2">
+ <div class="card"><h2>Daily rounds</h2>
+  <p class="note" style="margin-top:-6px">More XP on the day wins the round.</p>
+  <div id="rounds"></div></div>
  <div class="card boss"><h2>Monday showdown</h2>
-  <p class="note" style="margin-top:-6px">Sales per 1,000 live listings this week, so the smaller store can win. New round every Monday.</p>
+  <p class="note" style="margin-top:-6px">Sales per 1,000 live listings this week, so the smaller store can win. Leader's bar stays full; the other drains. New fight every Monday.</p>
   <div id="boss"></div><div class="hist" id="bosshist"></div></div>
+</div></section>
+<section class="band" style="padding-top:0"><div class="wrap">
+ <div class="card"><h2>Race to 10K</h2>
+  <p class="note" style="margin-top:-6px">Live listings each day, against the Listing Blueprint pace (dashed) from where each store started the season.</p>
+  <div class="fig" id="chart"><svg id="csvg" role="img" aria-label="Live listings over the season for each player, with Blueprint pace lines"></svg></div>
+  <div class="legend" id="legend"></div><div class="proj" id="proj"></div></div>
+</div></section>
+<section class="band" style="padding-top:0"><div class="wrap">
  <div class="card"><h2>Warehouse log</h2><ul class="feed" id="feed"></ul></div>
 </div></section>
 <section class="band" style="padding-top:0"><div class="wrap">
@@ -113,7 +157,7 @@ table{border-collapse:collapse;width:100%;font-size:15px}td{padding:7px 8px;bord
    <tr><td>Streak bonus: days in a row your count went up, up to 10</td><td class="n">+1 to +10</td></tr>
    <tr><td>Count didn't go up (no listing that day)</td><td class="n neg">−10</td></tr>
   </tbody></table>
-  <p class="note">If the check couldn't run (computer asleep), nothing is lost: the next check covers the missed days, with the quest scaled to match. Ending listings lowers your count, so end and relist on the same day.</p>
+  <p class="note">Daily rounds: whoever scores more XP that day wins it; equal scores are a draw. If the check couldn't run (computer asleep), nothing is lost: the next check covers the missed days, with the quest scaled to match. Ending listings lowers your count, so end and relist on the same day.</p>
  </details>
 </div></section>
 </div>
@@ -210,7 +254,7 @@ function render(){
  season();const ids=order(),a=$('#arena');
  if(!ids.length)a.innerHTML=`<div class="empty" style="grid-column:1/-1">${S.loaded?'No players yet.':'Loading players…'}</div>`;
  else a.innerHTML=card(ids[0],0)+'<div class="vs">VS</div>'+(ids[1]?card(ids[1],1):'<div class="empty">Waiting for player 2</div>');
- renderBoss(ids);renderBadges(ids);renderFeed(ids);renderPlaybook(ids);
+ renderBoss(ids);renderRounds(ids);renderRace(ids);renderTaunt(ids);renderBadges(ids);renderFeed(ids);renderPlaybook(ids);
 }
 function weekStart(d){const x=parse(d),k=(x.getDay()+6)%7;x.setDate(x.getDate()-k);return ymd(x)}
 function weekScore(id,ws){const s=stats(id),we=add(ws,6),r=s.rows.filter(x=>x.d>=ws&&x.d<=we);
@@ -219,15 +263,87 @@ function weekScore(id,ws){const s=stats(id),we=add(ws,6),r=s.rows.filter(x=>x.d>
  return{per:tot>0?sales/tot*1000:0,sales,any:r.length>0}}
 function renderBoss(ids){
  const box=$('#boss'),h=$('#bosshist');if(!ids.length){box.innerHTML='';h.textContent='';return}
- const ws=weekStart(today),left=6-diff(ws,today),sc=ids.map(id=>({id,...weekScore(id,ws)})),top=Math.max(0.01,...sc.map(x=>x.per));
- const lead=sc.reduce((a,b)=>b.per>a.per?b:a,sc[0]);
- box.innerHTML=sc.map(x=>`<div class="r ${x.id===lead.id&&x.per>0?'lead':''}"><b>${esc(S.players[x.id].name)}</b><div class="t"><i style="width:${(x.per/top*100).toFixed(1)}%"></i></div><span class="num">${x.per.toFixed(1)}</span></div>`).join('')+
-  `<p class="note">Week of ${esc(nice(ws))} · ${left===0?'last day':left+' days left'} · ${sc.map(x=>`${esc(S.players[x.id].name)} ${x.sales} sale${x.sales===1?'':'s'}`).join(', ')}</p>`;
+ const ws=weekStart(today),left=6-diff(ws,today),sc=ids.map(id=>({id,...weekScore(id,ws)})),top=Math.max(...sc.map(x=>x.per));
+ const hp=x=>top>0?Math.max(4,x.per/top*100):100;
+ const side=(x,cls)=>`<div class="${cls}"><div class="n"><span>${esc(S.players[x.id].name)}</span><span class="num">${x.per.toFixed(1)}</span></div><div class="b ${hp(x)<35?'low':''}"><i style="width:${hp(x).toFixed(1)}%"></i></div></div>`;
+ box.innerHTML=`<div class="hp">${side(sc[0],'hl')}<span class="ko">${top>0&&sc.length>1&&sc[0].per!==sc[1].per?'VS':'—'}</span>${sc[1]?side(sc[1],'hr'):'<div></div>'}</div>`+
+  `<p class="note">Week of ${esc(nice(ws))} · ${left===0?'last day':left+' days left'} · ${sc.map(x=>`${esc(S.players[x.id].name)} ${x.sales} sale${x.sales===1?'':'s'}`).join(', ')} · sales per 1,000 listings</p>`;
  const st=S.settings&&okDate(S.settings.start)?S.settings.start:null;if(!st){h.textContent='';return}
  const res=[],wins={};for(let w=weekStart(st);w<ws;w=add(w,7)){const r=ids.map(id=>({id,...weekScore(id,w)})).filter(x=>x.any);if(!r.length)continue;
   const win=r.reduce((a,b)=>b.per>a.per?b:a);wins[win.id]=(wins[win.id]||0)+1;res.push(`${nice(w)}: ${S.players[win.id].name}`)}
  h.textContent=res.length?'Past weeks: '+res.join(' · ')+'. Wins: '+ids.map(i=>`${S.players[i].name} ${wins[i]||0}`).join(', '):'First weekly winner is decided Monday.';
 }
+function roundsData(ids){
+ if(ids.length<2)return{list:[],w:[0,0]};
+ const m=ids.map(id=>Object.fromEntries(stats(id).rows.map(r=>[r.d,r]))),days=Object.keys(m[0]).filter(d=>m[1][d]).sort();
+ const w=[0,0],list=days.map(d=>{const a=m[0][d].pts,b=m[1][d].pts,r=a>b?0:b>a?1:-1;if(r>=0)w[r]++;return{d,r,a,b}});
+ return{list,w};
+}
+function renderRounds(ids){
+ const box=$('#rounds');if(ids.length<2){box.innerHTML='<p class="note">Rounds start once both stores have a check in.</p>';return}
+ const R=roundsData(ids),n=ids.map(i=>esc(S.players[i].name));
+ box.innerHTML=`<div class="rounds"><div style="text-align:right"><div class="s">${n[0]}</div><b>${R.w[0]}</b></div><span class="dash">–</span><div><div class="s">${n[1]}</div><b>${R.w[1]}</b></div></div>`+
+  (R.list.length?`<div class="pips">${R.list.map(x=>`<span class="${x.r===0?'a':x.r===1?'b2':'t'}" title="${esc(nice(x.d))}: ${x.a} vs ${x.b}">${parse(x.d).getDate()}</span>`).join('')}</div>
+  <p class="note" style="text-align:center">Red: ${n[0]} · Dark: ${n[1]} · Tan: draw</p>`:'<p class="note" style="text-align:center">First round is scored the morning after both stores have a check.</p>');
+}
+function seasonRange(){const st=S.settings&&okDate(S.settings.start)?S.settings.start:today,len=num(S.settings&&S.settings.length)||30;return[st,add(st,len-1)]}
+function series(id){const p=S.players[id],sn=S.snaps[id]||{},[st,en]=seasonRange(),from=add(st,-1);
+ const pts=Object.keys(sn).filter(d=>okDate(d)&&has(sn[d].total)&&d>=from&&d<=en).sort().map(d=>({d,v:num(sn[d].total)}));
+ if(has(p.startTotal)&&okDate(p.day1)){const d0=add(p.day1,-1);if(d0>=from&&!pts.some(x=>x.d===d0))pts.unshift({d:d0,v:num(p.startTotal)})}
+ return pts.sort((a,b)=>a.d<b.d?-1:1)}
+function pace(id,pts){const p=S.players[id],[,en]=seasonRange();if(!pts.length)return[];const day1=okDate(p.day1)?p.day1:pts[0].d;
+ const out=[{d:pts[0].d,v:pts[0].v}];let v=pts[0].v;for(let d=add(pts[0].d,1);d<=en;d=add(d,1)){v+=target(diff(day1,d)+1,v);out.push({d,v})}return out}
+function project(pts){if(pts.length<2)return null;const last=pts[pts.length-1];let base=pts[0];for(const x of pts)if(diff(x.d,last.d)<=7&&diff(x.d,last.d)>0){base=x;break}
+ const days=diff(base.d,last.d);if(days<=0)return null;const rate=(last.v-base.v)/days,[,en]=seasonRange();
+ const end=Math.round(last.v+rate*Math.max(0,diff(last.d,en)));const k10=rate>0&&last.v<10000?add(last.d,Math.ceil((10000-last.v)/rate)):null;return{rate,end,k10,last}}
+const COL=['var(--red)','var(--ink)'];
+function renderChart(ids){
+ const svg=$('#csvg'),W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;const [st,en]=seasonRange(),x0=add(st,-1),span=Math.max(1,diff(x0,en));
+ const data=ids.map(id=>{const pts=series(id);return{id,pts,pace:pace(id,pts)}});
+ const ymax=Math.max(100,...data.flatMap(o=>o.pts.concat(o.pace).map(p=>p.v)))*1.06;
+ const sm=W<520,L=sm?40:56,R=sm?12:110,T=12,B=28,X=d=>L+diff(x0,d)/span*(W-L-R),Y=v=>T+(1-v/ymax)*(H-T-B);
+ const step=ymax>8000?2000:ymax>4000?1000:ymax>1500?500:ymax>600?200:100;let g='';
+ for(let v=0;v<=ymax;v+=step)g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-opacity=".18"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="var(--mute)">${v>=1000?(v/1000)+'k':v}</text>`;
+ const ticks=sm?[st,en]:[st,add(st,Math.round(span/3)),add(st,Math.round(2*span/3)),en];
+ ticks.forEach(d=>g+=`<text x="${X(d)}" y="${H-8}" text-anchor="middle" font-size="11" fill="var(--mute)">${esc(nice(d))}</text>`);
+ if(today>=x0&&today<=en)g+=`<line x1="${X(today)}" x2="${X(today)}" y1="${T}" y2="${H-B}" stroke="var(--mute)" stroke-dasharray="2 4"/><text x="${X(today)+4}" y="${T+10}" font-size="11" fill="var(--mute)">today</text>`;
+ const path=a=>a.map((p,i)=>`${i?'L':'M'}${X(p.d).toFixed(1)},${Y(p.v).toFixed(1)}`).join('');
+ data.forEach((o,i)=>{if(o.pace.length>1)g+=`<path d="${path(o.pace)}" fill="none" stroke="${COL[i]}" stroke-width="2" stroke-dasharray="6 5" opacity=".55"/>`});
+ const ends=[];
+ data.forEach((o,i)=>{if(!o.pts.length)return;g+=`<path d="${path(o.pts)}" fill="none" stroke="${COL[i]}" stroke-width="3.5" stroke-linejoin="round"/>`;
+  const l=o.pts[o.pts.length-1];g+=`<circle cx="${X(l.d)}" cy="${Y(l.v)}" r="5" fill="${COL[i]}" stroke="var(--label)" stroke-width="2"/>`;ends.push({x:X(l.d),y:Y(l.v),t:`${S.players[o.id].name} ${fmt(l.v)}`,c:COL[i]})});
+ ends.sort((a,b)=>a.y-b.y);for(let i=1;i<ends.length;i++)if(ends[i].y-ends[i-1].y<16)ends[i].y=ends[i-1].y+16;
+ ends.forEach(e=>g+=`<text x="${Math.min(e.x+9,W-4)}" y="${e.y+4}" font-size="12" font-weight="800" fill="${e.c}" ${e.x+9>W-R?'text-anchor="end"':''}>${esc(e.t)}</text>`);
+ svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g;
+}
+function renderRace(ids){
+ $('#legend').innerHTML=ids.map((id,i)=>`<span><i style="border-color:${COL[i]}"></i>${esc(S.players[id].name)}</span><span><i class="d" style="border-color:${COL[i]}"></i>${esc(S.players[id].name)} Blueprint pace</span>`).join('');
+ const [,en]=seasonRange();
+ $('#proj').innerHTML=ids.map(id=>{const pts=series(id),pr=project(pts),pc=pace(id,pts),bp=pc.length?pc[pc.length-1].v:0,n=esc(S.players[id].name);
+  if(!pr)return`<div><span class="s">${n}</span><b>Needs two checks</b>Projection starts after the next check.</div>`;
+  return`<div><span class="s">${n} · ${fmt(pr.rate)}/day lately</span><b>${fmt(pr.end)} by ${esc(nice(en))}</b>${pr.k10&&pr.k10<=add(en,180)?`10K on ${esc(parse(pr.k10).toLocaleDateString(undefined,{month:'short',day:'numeric',year:pr.k10.slice(0,4)!==today.slice(0,4)?'numeric':undefined}))}`:pr.last.v>=10000?'Past 10K':pr.rate>0?'10K is far off at this pace':'Not growing yet'} · Blueprint: ${fmt(bp)}</div>`}).join('');
+ renderChart(ids);
+}
+function renderTaunt(ids){
+ const t=$('#taunt');if(ids.length<2){t.hidden=true;return}
+ const st=ids.map(id=>({id,n:S.players[id].name,...stats(id)})).filter(x=>x.rows.length||x.xp);
+ const lines=[];
+ if(st.length===2){const [a,b]=st[0].xp>=st[1].xp?st:[st[1],st[0]];if(a.xp>b.xp)lines.push(`${a.n} leads by ${fmt(a.xp-b.xp)} XP.`);else lines.push('Dead even on XP.');
+  const R=roundsData(ids);if(R.list.length){const l=R.list[R.list.length-1];if(l.r>=0)lines.push(`${S.players[ids[l.r]].name} took the last round ${Math.max(l.a,l.b)}–${Math.min(l.a,l.b)}.`)}}
+ st.forEach(x=>{const r=x.rows[x.rows.length-1];if(x.streak>=3)lines.push(`${x.n} is on a ${x.streak}-day streak.`);else if(r&&r.pts<0)lines.push(`${x.n}'s count didn't move on ${nice(r.d)}.`)});
+ const idle=st.find(x=>x.rows.length&&!x.rows.slice(-3).some(r=>r.hit));if(idle&&st.length===2)lines.push(`${idle.n} hasn't hit a quest in 3 checks.`);
+ t.hidden=!lines.length;t.innerHTML=lines.length?`<span>Trash talk</span>${esc(lines.slice(0,3).join(' '))}`:'';
+}
+function intro(ids){
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches||ids.length<2)return;
+ try{if(sessionStorage.getItem('dl-intro'))return;sessionStorage.setItem('dl-intro','1')}catch(e){}
+ const [st]=seasonRange(),rd=Math.max(1,diff(st,today)+1),imgs=ids.map((id,i)=>artOk(S.players[id].art)?`<img class="p${i+1}" src="${esc(S.players[id].art)}" alt="">`:'').join('');
+ const o=document.createElement('div');o.id='intro';o.setAttribute('aria-hidden','true');
+ o.innerHTML=`<div><div class="r">ROUND ${rd}</div><div class="row">${imgs}</div><div class="f">FIGHT!</div></div>`;
+ o.addEventListener('click',()=>o.remove());document.body.appendChild(o);setTimeout(()=>o.remove(),2100);
+}
+function levelUps(ids){ids.forEach((id,i)=>{const lv=stats(id).lv,k='dl-lv-'+id;let old=null;try{old=localStorage.getItem(k);localStorage.setItem(k,String(lv))}catch(e){}
+ if(old&&Number(old)<lv){const c=document.querySelectorAll('.pc')[i];if(c)c.classList.add('up')}})}
 function renderBadges(ids){
  $('#badges').innerHTML=ids.map(id=>{const s=stats(id),got=BADGES.filter(b=>b[2](s)).length;
   return `<div class="who">${esc(S.players[id].name)} · ${got}/${BADGES.length}</div><div class="badges">${BADGES.map(b=>`<div class="bd ${b[2](s)?'on':'off'}"><b>${b[0]}</b>${b[1]}</div>`).join('')}</div>`}).join('')||'<p class="note">Badges unlock as you play.</p>';
@@ -276,11 +392,12 @@ function renderPlaybook(ids){
 function route(){const pb=location.hash==='#playbook';$('#v-sb').hidden=pb;$('#v-sb2').hidden=pb;$('#v-pb').hidden=!pb;
  $('#t-sb').toggleAttribute('aria-current',!pb);$('#t-pb').toggleAttribute('aria-current',pb);if(pb)$('#t-pb').setAttribute('aria-current','page');else $('#t-sb').setAttribute('aria-current','page')}
 window.addEventListener('hashchange',route);route();
+const chartRO=new ResizeObserver(()=>renderChart(order()));chartRO.observe($('#chart'));
 render();
 fetch('data.json?t='+Date.now(),{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{
  S.settings=j.settings||null;S.players=j.players||{};S.snaps=j.snaps||{};S.loaded=true;
  if(j.updated)$('#upd').textContent='Last automatic check: '+new Date(j.updated).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
- render()}).catch(()=>{S.loaded=true;$('#arena').innerHTML='<div class="empty" style="grid-column:1/-1">Couldn\'t load the scores. Refresh in a minute.</div>'});
+ render();intro(order());levelUps(order())}).catch(()=>{S.loaded=true;$('#arena').innerHTML='<div class="empty" style="grid-column:1/-1">Couldn\'t load the scores. Refresh in a minute.</div>'});
 }
 </script>
 </body>
