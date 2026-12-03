@@ -111,17 +111,80 @@ table{border-collapse:collapse;width:100%;font-size:15px}td{padding:7px 8px;bord
 .pc.up{animation:flash 1s ease 3}@keyframes flash{50%{box-shadow:0 0 0 6px var(--red)}}
 @keyframes bob{50%{transform:translateY(-3px)}}
 @media(prefers-reduced-motion:reduce){#intro{display:none}.pc img.art,.pc.up{animation:none}.hp .b i{transition:none}}
+.na .card{margin:0}.ticks{list-style:none;padding:0;margin:0}.ticks li{padding:8px 0 8px 22px;position:relative;border-bottom:1px solid var(--line)}
+.ticks li::before{content:"";position:absolute;left:2px;top:15px;width:10px;height:10px;background:var(--red)}
+.na ol{padding-left:1.3em}.na li{margin:6px 0}.na a{color:var(--red);font-weight:700}
+.na td:first-child{font-weight:800;white-space:nowrap;width:8.5em}
+.row2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+#naform>div,#naform .row2{margin-bottom:12px}
+label{display:block;font-size:13px;font-weight:700;color:var(--mute)}
+input,select{width:100%;font:16px Archivo,sans-serif;padding:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px;margin-top:4px}
+input:focus,select:focus,button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button{font:800 16px Archivo,sans-serif;min-height:44px;padding:10px 18px;border:2px solid var(--line);background:var(--ink);color:var(--bg);cursor:pointer;box-shadow:3px 3px 0 var(--red)}
 </style>
 </head>
 <body>
 <section class="band"><div class="wrap">
  <div class="top"><div><h1>Drop League</h1><div class="meta" id="season">Season 1 · loading the warehouse…</div></div><div class="stake" id="stake" hidden></div></div>
  <p class="note" id="upd" style="margin:-6px 0 12px"></p>
- <nav class="tabs"><a href="#scoreboard" id="t-sb">Scoreboard</a><a href="#playbook" id="t-pb">Playbook</a></nav>
+ <nav class="tabs"><a href="#scoreboard" id="t-sb">Scoreboard</a><a href="#playbook" id="t-pb">Playbook</a><a href="#new-account" id="t-na">New account</a></nav>
  <div id="v-sb">
   <div id="arena" class="arena"><div class="empty">Loading players…</div></div>
   <p class="taunt" id="taunt" hidden></p>
  </div>
+
+ <div id="v-na" hidden>
+ <div class="grid2 na">
+  <div class="card"><h2>Before you open one</h2>
+   <ul class="ticks">
+    <li><b>Allowed, with limits.</b> eBay lets one person run more than one account, but not to get around selling limits, restrictions, fees or a suspension. <a href="https://www.ebay.com/help/policies/identity-policies/multiple-accounts-policy?id=4232">eBay's multiple accounts policy</a></li>
+    <li><b>They're linked.</b> Every account is held to the same seller standards, and if one drops to Below Standard, all of your accounts can be affected. A suspension on one can take the others with it.</li>
+    <li><b>Keep it to 2.</b> The Dropanion founder's number: 2 accounts per person is the safer play, 3 at most. Past that, eBay starts to notice.</li>
+    <li><b>Never as a fix.</b> If an account gets restricted or suspended, call eBay. Don't open a new one to keep selling: that's the one thing the policy names outright.</li>
+    <li><b>Your name, your details.</b> Every account in your own name, with info that matches your ID, your own bank account and your own phone. Don't run accounts in a family member's name; if a parent wants one, it's theirs to run, bank and file taxes for.</li>
+    <li><b>Don't disguise anything.</b> No VPNs, remote desktops or extra devices to make accounts look unrelated. eBay connects accounts anyway, and hiding the link is what turns one problem into all of them. Abroad? Just log in from where you are and pass the verification.</li>
+    <li><b>Different stores, different products.</b> eBay treats listings under different usernames as one seller for duplicate listings (some eBay sites spell out family members' accounts too), so the same item shouldn't be live in both stores. Use different seed sellers and niches for each. <a href="https://www.ebay.com/help/policies/listing-policies/duplicate-listings-policy?id=4255">Duplicate listings policy</a></li>
+    <li><b>Only if the first one is steady.</b> Above Standard, no open cases, and listing every day. A second store doubles the daily work and the orders to fulfil.</li>
+   </ul></div>
+  <div class="card"><h2>Set it up (day 1)</h2>
+   <ol>
+    <li><b>New email</b> just for this store, and a <b>Chrome profile</b> for it, so Dropanion always syncs the right eBay account.</li>
+    <li><b>Amazon:</b> a separate Amazon Prime account for this store (Prime for Young Adults if you're 18–24), your card on it, and one cheap test order.</li>
+    <li><b>eBay account:</b> 18+, details matching your ID, no VPN. Verify email and phone, opt into Seller Hub.</li>
+    <li><b>Test listing</b> to unlock business policies. Create shipping (free, 1–5 business days, 2-day handling, US only, no PO boxes), payment (immediate) and your return policy.</li>
+    <li><b>Turn on</b> Custom label (SKU) and HTML descriptions in the listing form's options.</li>
+    <li><b>Dropanion:</b> sign into the new eBay account in that Chrome profile, Sync, and check the username card says the new store. Set policies, image template, 50% markup, 5% ads.</li>
+    <li><b>First batch:</b> spot-check it says Buy It Now. A new account's form can default to Auction.</li>
+    <li><b>Add it to Drop League</b> below so it starts scoring.</li>
+   </ol>
+   <h2 style="margin-top:22px">First 30 days</h2>
+   <table><tbody>
+    <tr><td>Days 1–10</td><td>Ramp 5, 10, 15, 25, 35, 45, 55, 60, 70, 80 · 50% markup until 400 listings</td></tr>
+    <tr><td>Before 250</td><td>Basic Store ($27.95/mo)</td></tr>
+    <tr><td>Days 11–20</td><td>125 a day · 80% markup · sale events on (10% off, back-to-back 3-day)</td></tr>
+    <tr><td>Before 1,000</td><td>Premium Store ($74.95/mo)</td></tr>
+    <tr><td>Limit message</td><td>Convert to a business account (Sole Proprietorship); the limit goes from about $50K to $500K</td></tr>
+    <tr><td>Days 21–30</td><td>150 a day · 100% markup (the ceiling)</td></tr>
+   </tbody></table></div>
+  <div class="card"><h2>Running two at once</h2>
+   <ul class="ticks">
+    <li><b>Both list every day.</b> A skipped day on either store costs more than doubling up the next day makes back.</li>
+    <li><b>Run the Auto Lister one store at a time</b>, each in its own Chrome profile, overnight if you can.</li>
+    <li><b>Check both Seller Hubs every day</b> for orders, messages and cases. Fulfil from the matching Amazon account.</li>
+    <li><b>Separate books:</b> track profit per store. eBay reports each account's sales under your name for taxes, so keep records for both.</li>
+    <li><b>Watch the weaker one.</b> If either store slips toward Below Standard, fix that before listing more anywhere.</li>
+   </ul></div>
+  <div class="card"><h2>Add it to Drop League</h2>
+   <p class="note" style="margin-top:-6px">A second store gets its own daily quest on the ramp from its Day 1. Its XP adds to yours, and live listings and sales count together. A store you stop using drops out of your live count.</p>
+   <form id="naform">
+    <div class="row2"><div><label for="na-p">Player</label><select id="na-p"></select></div>
+    <div><label for="na-d">Account Day 1</label><input id="na-d" type="date" required></div></div>
+    <div><label for="na-s">New eBay username</label><input id="na-s" required maxlength="64" placeholder="newstoreusername" autocomplete="off"></div>
+    <div><label for="na-r">Replacing an old store?</label><select id="na-r"><option value="">No, it's an extra store</option></select></div>
+    <button type="submit">Send to the scoreboard</button>
+    <p class="note" id="na-note">Opens a pre-filled GitHub issue. Submit it while signed in to GitHub; the next morning's check adds the store. No GitHub? Text the username and Day 1 to Owen.</p>
+   </form></div>
+ </div></div>
  <div id="v-pb" hidden><div class="grid2" id="pb"></div>
   <p class="note">Built from the Dropanion Listing Blueprint and course modules, driven by each store's live listing count. Pace goes by listing count, not the calendar: if you're behind, catch up the count first.</p></div>
 </div></section>
@@ -188,32 +251,43 @@ const BADGES=[['First listing','Store is live',s=>s.total>=1],['First sale','Som
  ['10 sales','10 sold this season',s=>s.seasonSales>=10],['50 sales','50 sold this season',s=>s.seasonSales>=50],['Big day','5+ sales in a day',s=>s.bestDay>=5]];
 const S={players:{},snaps:{},settings:null,loaded:false};
 
-function stats(id){
- const p=S.players[id],snaps=S.snaps[id]||{},day1=okDate(p.day1)?p.day1:today;
- const st=S.settings&&okDate(S.settings.start)?S.settings.start:day1;
- const dates=Object.keys(snaps).filter(okDate).sort();
- const s={xp:0,streak:0,best:0,quests:0,seasonSales:0,bestDay:0,total:0,sold:0,rows:[],last:null};
- let prev=has(p.startTotal)?{d:add(day1,-1),total:num(p.startTotal),sold:0}:null;
- for(const d of dates){
-  const c=snaps[d];if(!has(c.total))continue;
+const C={};
+const seasonStart=()=>S.settings&&okDate(S.settings.start)?S.settings.start:today;
+const accts=p=>(Array.isArray(p.accounts)&&p.accounts.length?p.accounts:[{store:p.store||'',day1:p.day1,startTotal:p.startTotal}]).filter(a=>a&&okDate(a.day1));
+const live=a=>!(okDate(a.end)&&a.end<today);
+function acct(a){
+ const sn=(a.store&&S.snaps[a.store])||{},day1=a.day1,st=seasonStart(),end=okDate(a.end)?a.end:null;
+ const dates=Object.keys(sn).filter(d=>okDate(d)&&(!end||d<=end)).sort();
+ const r={a,rows:[],total:0,sold:0,last:null};
+ let prev=has(a.startTotal)?{d:add(day1,-1),total:num(a.startTotal),sold:0}:null;
+ for(const d of dates){const c=sn[d];if(!has(c.total))continue;
   const cur={d,total:num(c.total),sold:has(c.sold)?num(c.sold):(prev?prev.sold:null)};
   if(prev&&d>=st&&d>prev.d){
-   const gap=Math.max(1,diff(prev.d,d)),listed=cur.total-prev.total;
-   const sales=has(cur.sold)&&has(prev.sold)?Math.max(0,cur.sold-prev.sold):0;
+   const gap=Math.max(1,diff(prev.d,d)),listed=cur.total-prev.total,sales=has(cur.sold)&&has(prev.sold)?Math.max(0,cur.sold-prev.sold):0;
    let t=0;for(let i=1;i<=gap;i++)t+=target(diff(day1,add(prev.d,i))+1,prev.total);
    const up=listed>0,hit=up&&listed>=t;
-   if(up){s.streak+=gap;s.best=Math.max(s.best,s.streak)}else s.streak=0;
-   if(hit)s.quests++;
-   const pts=(up?5+(hit?10:0)+Math.min(s.streak,10):-10)+3*sales;
-   s.xp+=pts;s.seasonSales+=sales;s.bestDay=Math.max(s.bestDay,sales);
-   s.rows.push({id,d,listed,t,hit,sales,pts,gap});
+   r.rows.push({d,listed,t,hit,up,sales,gap,base:(up?5+(hit?10:0):-10)+3*sales});
   }
-  prev=cur;
- }
- if(prev){s.total=prev.total;s.sold=num(prev.sold);s.last=prev.d}
- s.day=diff(day1,today)+1;s.todayTarget=target(s.day,s.total);
+  prev=cur}
+ if(prev){r.total=prev.total;r.sold=num(prev.sold);r.last=prev.d}
+ r.day=diff(day1,today)+1;r.todayTarget=target(r.day,r.total);
+ return r;
+}
+function stats(id){
+ if(C[id])return C[id];
+ const p=S.players[id],A=accts(p).map(acct),m={};
+ A.forEach(x=>x.rows.forEach(r=>{const o=m[r.d]||(m[r.d]={id,d:r.d,listed:0,t:0,sales:0,hit:true,up:false,base:0,gap:1});
+  o.listed+=r.listed;o.t+=r.t;o.sales+=r.sales;o.hit=o.hit&&r.hit;o.up=o.up||r.up;o.base+=r.base;o.gap=Math.max(o.gap,r.gap)}));
+ const s={xp:0,streak:0,best:0,quests:0,seasonSales:0,bestDay:0,rows:[],A};
+ for(const o of Object.values(m).sort((a,b)=>a.d<b.d?-1:1)){
+  if(o.up){s.streak+=o.gap;s.best=Math.max(s.best,s.streak)}else s.streak=0;
+  o.pts=o.base+(o.up?Math.min(s.streak,10):0);if(o.hit&&o.up)s.quests++;
+  s.xp+=o.pts;s.seasonSales+=o.sales;s.bestDay=Math.max(s.bestDay,o.sales);s.rows.push(o)}
+ const L=A.filter(x=>live(x.a));
+ s.total=L.reduce((t,x)=>t+x.total,0);s.sold=A.reduce((t,x)=>t+x.sold,0);s.todayTarget=L.reduce((t,x)=>t+x.todayTarget,0);
+ s.stores=L.map(x=>x.a.store).filter(Boolean);s.day=L.length?L[0].day:0;s.live=L;
  s.lv=levelOf(Math.max(0,s.xp));s.lo=need(s.lv);s.hi=need(s.lv+1);
- return s;
+ return C[id]=s;
 }
 function boxes(lv,tape){
  const n=Math.min(lv,6),W=[86,80,74,68,62,56];let g='',y=196;
@@ -235,7 +309,7 @@ function card(id,i){
  const tr=s.rows[s.rows.length-1];
  return `<div class="pc">${art}<div>
   <div class="h">${esc(p.name||'Player')}</div>
-  <div class="s">${p.store?esc(p.store):'store name coming'} · Day ${s.day}</div>
+  <div class="s">${s.stores.length?esc(s.stores.join(' + ')):'store name coming'} · Day ${s.day}${s.live.length>1?` · ${s.live.length} accounts`:''}</div>
   <div class="lv">Lv ${s.lv} · ${TITLES[s.lv-1]}</div>
   <div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div>
   <div class="s">${fmt(s.xp)} XP${s.lv<10?` · ${fmt(s.hi-Math.max(0,s.xp))} to Lv ${s.lv+1}`:''}</div>
@@ -251,6 +325,7 @@ function season(){const st=S.settings;
  const k=st&&st.stakes?String(st.stakes):'';$('#stake').hidden=!k;$('#stake').textContent=k?'Stakes: '+k:'';
 }
 function render(){
+ for(const k in C)delete C[k];
  season();const ids=order(),a=$('#arena');
  if(!ids.length)a.innerHTML=`<div class="empty" style="grid-column:1/-1">${S.loaded?'No players yet.':'Loading players…'}</div>`;
  else a.innerHTML=card(ids[0],0)+'<div class="vs">VS</div>'+(ids[1]?card(ids[1],1):'<div class="empty">Waiting for player 2</div>');
@@ -258,8 +333,7 @@ function render(){
 }
 function weekStart(d){const x=parse(d),k=(x.getDay()+6)%7;x.setDate(x.getDate()-k);return ymd(x)}
 function weekScore(id,ws){const s=stats(id),we=add(ws,6),r=s.rows.filter(x=>x.d>=ws&&x.d<=we);
- const sales=r.reduce((a,x)=>a+x.sales,0),snaps=S.snaps[id]||{};let tot=0;
- for(const d of Object.keys(snaps).sort())if(d<=we&&has(snaps[d].total))tot=num(snaps[d].total);
+ const sales=r.reduce((a,x)=>a+x.sales,0),pts=series(id).filter(x=>x.d<=we),tot=pts.length?pts[pts.length-1].v:0;
  return{per:tot>0?sales/tot*1000:0,sales,any:r.length>0}}
 function renderBoss(ids){
  const box=$('#boss'),h=$('#bosshist');if(!ids.length){box.innerHTML='';h.textContent='';return}
@@ -287,19 +361,23 @@ function renderRounds(ids){
   <p class="note" style="text-align:center">Red: ${n[0]} · Dark: ${n[1]} · Tan: draw</p>`:'<p class="note" style="text-align:center">First round is scored the morning after both stores have a check.</p>');
 }
 function seasonRange(){const st=S.settings&&okDate(S.settings.start)?S.settings.start:today,len=num(S.settings&&S.settings.length)||30;return[st,add(st,len-1)]}
-function series(id){const p=S.players[id],sn=S.snaps[id]||{},[st,en]=seasonRange(),from=add(st,-1);
- const pts=Object.keys(sn).filter(d=>okDate(d)&&has(sn[d].total)&&d>=from&&d<=en).sort().map(d=>({d,v:num(sn[d].total)}));
- if(has(p.startTotal)&&okDate(p.day1)){const d0=add(p.day1,-1);if(d0>=from&&!pts.some(x=>x.d===d0))pts.unshift({d:d0,v:num(p.startTotal)})}
- return pts.sort((a,b)=>a.d<b.d?-1:1)}
-function pace(id,pts){const p=S.players[id],[,en]=seasonRange();if(!pts.length)return[];const day1=okDate(p.day1)?p.day1:pts[0].d;
- const out=[{d:pts[0].d,v:pts[0].v}];let v=pts[0].v;for(let d=add(pts[0].d,1);d<=en;d=add(d,1)){v+=target(diff(day1,d)+1,v);out.push({d,v})}return out}
+function aSeries(a){const sn=(a.store&&S.snaps[a.store])||{},[st,en]=seasonRange(),from=add(st,-1),end=okDate(a.end)?a.end:en;
+ const pts=Object.keys(sn).filter(d=>okDate(d)&&has(sn[d].total)&&d>=from&&d<=end).sort().map(d=>({d,v:num(sn[d].total)}));
+ if(has(a.startTotal)){const d0=add(a.day1,-1);if(d0>=from&&!pts.some(x=>x.d===d0))pts.unshift({d:d0,v:num(a.startTotal)})}
+ return pts.sort((x,y)=>x.d<y.d?-1:1)}
+function aPace(a,pts){const [,en]=seasonRange(),end=okDate(a.end)&&a.end<en?a.end:en;if(!pts.length)return[];
+ const out=[{d:pts[0].d,v:pts[0].v}];let v=pts[0].v;for(let d=add(pts[0].d,1);d<=end;d=add(d,1)){v+=target(diff(a.day1,d)+1,v);out.push({d,v})}return out}
+function combine(list){const ds=[...new Set(list.flatMap(l=>l.map(x=>x.d)))].sort();
+ return ds.map(d=>({d,v:list.reduce((t,l)=>{if(!l.length||d<l[0].d||d>l[l.length-1].d&&l.ended)return t;let v=0;for(const x of l){if(x.d<=d)v=x.v;else break}return t+v},0)}))}
+function series(id){return combine(accts(S.players[id]).map(a=>{const l=aSeries(a);l.ended=okDate(a.end);return l}))}
+function pace(id){return combine(accts(S.players[id]).map(a=>{const l=aPace(a,aSeries(a));l.ended=okDate(a.end);return l}))}
 function project(pts){if(pts.length<2)return null;const last=pts[pts.length-1];let base=pts[0];for(const x of pts)if(diff(x.d,last.d)<=7&&diff(x.d,last.d)>0){base=x;break}
  const days=diff(base.d,last.d);if(days<=0)return null;const rate=(last.v-base.v)/days,[,en]=seasonRange();
  const end=Math.round(last.v+rate*Math.max(0,diff(last.d,en)));const k10=rate>0&&last.v<10000?add(last.d,Math.ceil((10000-last.v)/rate)):null;return{rate,end,k10,last}}
 const COL=['var(--red)','var(--ink)'];
 function renderChart(ids){
  const svg=$('#csvg'),W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;const [st,en]=seasonRange(),x0=add(st,-1),span=Math.max(1,diff(x0,en));
- const data=ids.map(id=>{const pts=series(id);return{id,pts,pace:pace(id,pts)}});
+ const data=ids.map(id=>({id,pts:series(id),pace:pace(id)}));
  const ymax=Math.max(100,...data.flatMap(o=>o.pts.concat(o.pace).map(p=>p.v)))*1.06;
  const sm=W<520,L=sm?40:56,R=sm?12:110,T=12,B=28,X=d=>L+diff(x0,d)/span*(W-L-R),Y=v=>T+(1-v/ymax)*(H-T-B);
  const step=ymax>8000?2000:ymax>4000?1000:ymax>1500?500:ymax>600?200:100;let g='';
@@ -319,7 +397,7 @@ function renderChart(ids){
 function renderRace(ids){
  $('#legend').innerHTML=ids.map((id,i)=>`<span><i style="border-color:${COL[i]}"></i>${esc(S.players[id].name)}</span><span><i class="d" style="border-color:${COL[i]}"></i>${esc(S.players[id].name)} Blueprint pace</span>`).join('');
  const [,en]=seasonRange();
- $('#proj').innerHTML=ids.map(id=>{const pts=series(id),pr=project(pts),pc=pace(id,pts),bp=pc.length?pc[pc.length-1].v:0,n=esc(S.players[id].name);
+ $('#proj').innerHTML=ids.map(id=>{const pts=series(id),pr=project(pts),pc=pace(id),bp=pc.length?pc[pc.length-1].v:0,n=esc(S.players[id].name);
   if(!pr)return`<div><span class="s">${n}</span><b>Needs two checks</b>Projection starts after the next check.</div>`;
   return`<div><span class="s">${n} · ${fmt(pr.rate)}/day lately</span><b>${fmt(pr.end)} by ${esc(nice(en))}</b>${pr.k10&&pr.k10<=add(en,180)?`10K on ${esc(parse(pr.k10).toLocaleDateString(undefined,{month:'short',day:'numeric',year:pr.k10.slice(0,4)!==today.slice(0,4)?'numeric':undefined}))}`:pr.last.v>=10000?'Past 10K':pr.rate>0?'10K is far off at this pace':'Not growing yet'} · Blueprint: ${fmt(bp)}</div>`}).join('');
  renderChart(ids);
@@ -356,9 +434,9 @@ function renderFeed(ids){
   :'<li><span></span><span class="note">The first automatic check posts here.</span><span></span></li>';
 }
 const PHASES=[['Ignite',0,400],['Build',400,1650],['Accelerate',1650,3150],['Scale',3150,10000],['Expand',10000,25000]];
-function plan(id){
- const p=S.players[id],s=stats(id),c=s.total,done=new Set(Array.isArray(p.done)?p.done.map(String):[]),dom=parse(today).getDate();
- const ph=PHASES.findIndex(x=>c<x[2]),phase=PHASES[ph<0?4:ph],mk=c<400?50:c<1650?80:100;
+function plan(id,x){
+ const p=S.players[id],s=stats(id),c=x.total,done=new Set((Array.isArray(x.a.done)?x.a.done:Array.isArray(p.done)&&x===s.live[0]?p.done:[]).map(String)),dom=parse(today).getDate();
+ const ph=PHASES.findIndex(q=>c<q[2]),phase=PHASES[ph<0?4:ph],mk=c<400?50:c<1650?80:100;
  const todo=[];const due=(k,t)=>{if(!done.has(k))todo.push(`<span class="due">Due</span>${t}`)};
  if(c>=150&&c<250)due('basic','Buy the Basic Store ($27.95/mo) before you pass 250 listings.');
  if(c>=700&&c<1000)due('premium','Upgrade to the Premium Store ($74.95/mo) before 1,000 listings.');
@@ -367,37 +445,52 @@ function plan(id){
  if(c>=1800&&c<2000)todo.push('Offers unlock at 2,000: get ready to turn them on.');
  if(c>=2000)due('offers','Offers on: 10% off, automated ON, counteroffers ON, 30 days.');
  if(c>=10000)todo.push('At 10,000: check your selling limit. $1M or more → Anchor Store and 250/day to 25,000. Below → end 200 oldest never-sold and relist 200 daily.');
- if(s.day>=14)todo.push('Every ~2 weeks: run the Stock Tracker (qty 0 or delete flagged listings).');
+ if(x.day>=14)todo.push('Every ~2 weeks: run the Stock Tracker (qty 0 or delete flagged listings).');
  if(dom>=18&&dom<=20)todo.push('Seller level is re-graded on the 20th: check it in Seller Hub (aim for Above Standard).');
  if(dom>=26)todo.push("Schedule next month's sale events before the 1st, with no gaps.");
- const quiet=s.rows.slice(-7);if(c>=300&&quiet.length>=5&&quiet.every(r=>!r.sales))todo.push('No sales in a week: try 7% ads on new listings for a few days.');
- const next=[[100,'100 club'],[250,'Basic Store'],[400,'80% markup'],[1000,'Premium'],[1650,'100% markup'],[2000,'Offers'],[3150,'Scale phase'],[5000,'5K'],[10000,'10K']].find(x=>c<x[0]);
- return{p,s,c,phase,ph:ph<0?4:ph,mk,todo,next};
+ const quiet=x.rows.slice(-7);if(c>=300&&quiet.length>=5&&quiet.every(r=>!r.sales))todo.push('No sales in a week: try 7% ads on new listings for a few days.');
+ const next=[[100,'100 club'],[250,'Basic Store'],[400,'80% markup'],[1000,'Premium'],[1650,'100% markup'],[2000,'Offers'],[3150,'Scale phase'],[5000,'5K'],[10000,'10K']].find(q=>c<q[0]);
+ return{p,c,phase,ph:ph<0?4:ph,mk,todo,next};
 }
 function renderPlaybook(ids){
- $('#pb').innerHTML=ids.map(id=>{const x=plan(id),s=x.s;
+ $('#pb').innerHTML=ids.flatMap(id=>{const L=stats(id).live;return(L.length?L:[acct({store:'',day1:today})]).map(a=>{const x=plan(id,a);
   return `<div class="card pb"><h2>${esc(x.p.name)}'s day</h2>
-  <div class="s">${x.p.store?esc(x.p.store):'store name coming'} · Day ${s.day} · ${x.phase[0]} phase</div>
-  <div class="steps">${PHASES.map((p,i)=>`<span class="${i<=x.ph?'on':''}"></span>`).join('')}</div><div class="phase">${PHASES.map(p=>`<span>${p[0]}</span>`).join('')}</div>
-  <div class="k"><div><span class="s">List today</span><b>${s.todayTarget}</b></div><div><span class="s">Markup</span><b>${x.mk}%</b></div><div><span class="s">Ad rate</span><b>5%</b></div></div>
-  <p class="s">${fmt(x.c)} live · ${fmt(s.sold)} sold${x.next?` · ${fmt(x.next[0]-x.c)} to ${esc(x.next[1])}`:''}</p>
+  <div class="s">${a.a.store?esc(a.a.store):'store name coming'} · Day ${a.day} · ${x.phase[0]} phase</div>
+  <div class="steps">${PHASES.map((q,i)=>`<span class="${i<=x.ph?'on':''}"></span>`).join('')}</div><div class="phase">${PHASES.map(q=>`<span>${q[0]}</span>`).join('')}</div>
+  <div class="k"><div><span class="s">List today</span><b>${a.todayTarget}</b></div><div><span class="s">Markup</span><b>${x.mk}%</b></div><div><span class="s">Ad rate</span><b>5%</b></div></div>
+  <p class="s">${fmt(x.c)} live · ${fmt(a.sold)} sold${x.next?` · ${fmt(x.next[0]-x.c)} to ${esc(x.next[1])}`:''}</p>
   <ol>
    <li><b>Find links:</b> Seller Scanner with one seed: a no-name item, 100+ reviews, $15–30, not sponsored, not a big brand. Collect ~5 sellers, Amazon $15–30.</li>
-   <li><b>List ${s.todayTarget}:</b> Auto Lister at ${x.mk}% markup, 5% ads, Buy It Now only. Check the username card after Sync.</li>
+   <li><b>List ${a.todayTarget}:</b> Auto Lister at ${x.mk}% markup, 5% ads, Buy It Now only. Check the username card after Sync.</li>
    <li><b>Batch check:</b> end auctions, big brands/VeRO, licensed characters, "Pack of 60" titles, wireless/Bluetooth/smart items, weapon or gun parts, aid items.</li>
    <li><b>Orders:</b> Auto Fulfillment first (Max Loss $3). Flagged order: find the same item elsewhere or offer alternatives. Never cancel as "Out of stock".</li>
    ${x.todo.map(t=>`<li>${t}</li>`).join('')}
-  </ol></div>`}).join('')||'<div class="empty">Playbooks appear when players are set up.</div>';
+  </ol></div>`})}).join('')||'<div class="empty">Playbooks appear when players are set up.</div>';
 }
-function route(){const pb=location.hash==='#playbook';$('#v-sb').hidden=pb;$('#v-sb2').hidden=pb;$('#v-pb').hidden=!pb;
- $('#t-sb').toggleAttribute('aria-current',!pb);$('#t-pb').toggleAttribute('aria-current',pb);if(pb)$('#t-pb').setAttribute('aria-current','page');else $('#t-sb').setAttribute('aria-current','page')}
+function route(){const h=location.hash,v=h==='#playbook'?'pb':h==='#new-account'?'na':'sb';
+ $('#v-sb').hidden=v!=='sb';$('#v-sb2').hidden=v!=='sb';$('#v-pb').hidden=v!=='pb';$('#v-na').hidden=v!=='na';
+ ['sb','pb','na'].forEach(k=>{const t=$('#t-'+k);if(k===v)t.setAttribute('aria-current','page');else t.removeAttribute('aria-current')})}
+function fillNa(){const ps=$('#na-p');if(!ps)return;const cur=ps.value;ps.innerHTML=order().map(id=>`<option value="${esc(id)}">${esc(S.players[id].name)}</option>`).join('');if(cur)ps.value=cur;
+ if(!$('#na-d').value)$('#na-d').value=today;fillRep()}
+function fillRep(){const id=$('#na-p').value,r=$('#na-r');if(!id||!S.players[id])return;
+ r.innerHTML='<option value="">No, it\'s an extra store</option>'+accts(S.players[id]).filter(a=>a.store&&live(a)).map(a=>`<option value="${esc(a.store)}">Yes, replaces ${esc(a.store)}</option>`).join('')}
+$('#na-p').addEventListener('change',fillRep);
+$('#naform').addEventListener('submit',e=>{e.preventDefault();
+ const id=$('#na-p').value,st=$('#na-s').value.trim(),d=$('#na-d').value,r=$('#na-r').value;
+ if(!/^[A-Za-z0-9._-]{2,64}$/.test(st)){$('#na-note').textContent='That doesn\'t look like an eBay username (letters, numbers, dots, dashes, underscores).';return}
+ if(!okDate(d))return;
+ const title=`New account: ${id} | ${st} | ${d}${r?` | replaces ${r}`:''}`;
+ const body=`Player: ${S.players[id].name}\nStore: https://www.ebay.com/usr/${st}\nDay 1: ${d}\n${r?`Replaces: ${r} (stops counting from ${d})`:'Extra store'}\n\nThe daily Drop League check reads this title and adds the store.`;
+ const url='https://github.com/felariop-jpg/drop-league/issues/new?title='+encodeURIComponent(title)+'&body='+encodeURIComponent(body);
+ const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();
+ $('#na-note').textContent='Opened GitHub in a new tab. Press "Create" there to send it.'});
 window.addEventListener('hashchange',route);route();
 const chartRO=new ResizeObserver(()=>renderChart(order()));chartRO.observe($('#chart'));
 render();
 fetch('data.json?t='+Date.now(),{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{
  S.settings=j.settings||null;S.players=j.players||{};S.snaps=j.snaps||{};S.loaded=true;
  if(j.updated)$('#upd').textContent='Last automatic check: '+new Date(j.updated).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
- render();intro(order());levelUps(order())}).catch(()=>{S.loaded=true;$('#arena').innerHTML='<div class="empty" style="grid-column:1/-1">Couldn\'t load the scores. Refresh in a minute.</div>'});
+ render();fillNa();intro(order());levelUps(order())}).catch(()=>{S.loaded=true;$('#arena').innerHTML='<div class="empty" style="grid-column:1/-1">Couldn\'t load the scores. Refresh in a minute.</div>'});
 }
 </script>
 </body>

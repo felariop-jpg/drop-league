@@ -9,28 +9,38 @@
  "players": {
   "owen": {
    "name": "Owen",
-   "store": "kestrelsupplyco",
-   "day1": "2026-11-01",
    "order": 1,
-   "done": [
-    "basic",
-    "premium",
-    "business"
+   "art": "owen.png",
+   "accounts": [
+    {
+     "store": "kestrelsupplyco",
+     "day1": "2026-11-01",
+     "done": [
+      "basic",
+      "premium",
+      "business"
+     ]
+    }
    ],
-   "art": "owen.png"
+   "github": "felariop-jpg"
   },
   "tate": {
    "name": "Tate",
-   "store": "",
-   "day1": "2026-12-02",
-   "startTotal": 0,
    "order": 2,
-   "done": [],
-   "art": "tate.png"
+   "art": "tate.png",
+   "accounts": [
+    {
+     "store": "",
+     "day1": "2026-12-02",
+     "startTotal": 0,
+     "done": []
+    }
+   ],
+   "github": ""
   }
  },
  "snaps": {
-  "owen": {
+  "kestrelsupplyco": {
    "2026-12-01": {
     "total": 832
    },
@@ -38,7 +48,6 @@
     "total": 944,
     "sold": 9
    }
-  },
-  "tate": {}
+  }
  }
 }
