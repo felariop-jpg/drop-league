@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drop League</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Rubik+Mono+One&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a two-player arcade league, cocky but clean; every number comes from eBay, nobody types a score.
+   IDEA: a shipping warehouse scoreboard: kraft cardboard, packing tape, printed labels.
+   PICTURE: two fighters (character art, or cardboard box stacks until art arrives) facing off across a VS stamp.
+   COLOUR and TYPE: kraft dominant, label ink support, FRAGILE-stamp red accent; Rubik Mono One + Archivo.
+   LAYOUT: tabs (Scoreboard, Playbook); arena first, then showdown, badges, feed, scoring rules. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ead9bf,#16110c);--ink:light-dark(#1d1510,#f4e7d4);--mute:light-dark(#6b5643,#b9a388);
+--kraft:light-dark(#c9955c,#8a6237);--kraft2:light-dark(#e2b981,#a97a4b);--kraft3:light-dark(#a3713b,#5f4122);
+--label:light-dark(#fbf6ec,#221a13);--line:light-dark(#1d1510,#4a3b2c);--red:light-dark(#cf3426,#ff5d48);--p2:light-dark(#1d1510,#e9dcc8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,.h{font-family:"Rubik Mono One",Archivo,sans-serif;font-weight:400}
+h1{font-size:clamp(30px,5vw,48px);line-height:1.05;margin:0}
+h2{font-size:clamp(18px,2.4vw,22px);line-height:1.1;margin:0 0 12px}
+.top{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:end;justify-content:space-between;margin-bottom:14px}
+.meta{color:var(--mute);font-weight:600}.meta b{color:var(--ink)}
+.stake{background:var(--red);color:#fff;font-weight:800;padding:4px 10px;transform:rotate(-1.5deg);display:inline-block}
+.tabs{display:flex;gap:8px;margin:0 0 16px}
+.tabs a{font-weight:800;text-decoration:none;color:var(--ink);border:2px solid var(--line);padding:9px 16px;min-height:44px;display:inline-flex;align-items:center;background:var(--label)}
+.tabs a[aria-current=page]{background:var(--ink);color:var(--bg);box-shadow:3px 3px 0 var(--red)}
+.tabs a:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.arena{background:var(--kraft);border:3px solid var(--line);box-shadow:6px 6px 0 var(--line);padding:clamp(14px,2.5vw,28px);display:grid;gap:14px;
+ grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;
+ background-image:linear-gradient(90deg,transparent 47%,var(--kraft2) 47% 53%,transparent 53%)}
+.vs{font-family:"Rubik Mono One";font-size:28px;color:#fff;background:var(--red);width:78px;height:78px;border-radius:50%;display:grid;place-items:center;border:3px solid var(--line);transform:rotate(-8deg);box-shadow:3px 3px 0 var(--line)}
+.pc{background:var(--label);border:2px solid var(--line);padding:16px;display:grid;grid-template-columns:130px minmax(0,1fr);gap:14px;align-items:end}
+.pc .art{width:130px;height:180px;display:block;object-fit:cover;object-position:top;border:2px solid var(--line);background:var(--bg)}
+.pc svg.art{border:0;background:none}
+.pc .h{font-size:clamp(18px,2.4vw,24px);line-height:1.1;overflow-wrap:anywhere}
+.s{color:var(--mute);font-size:14px}
+.lv{font-weight:800;margin-top:6px}
+.bar{height:12px;border:2px solid var(--line);background:var(--bg);margin:6px 0 4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--red);transition:width .8s ease}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chip{border:2px solid var(--line);padding:2px 8px;font-size:13px;font-weight:700;white-space:nowrap}
+.chip.hot{background:var(--ink);color:var(--bg)}.chip.ok{background:var(--red);color:#fff;border-color:var(--red)}
+.quest{margin-top:10px;font-size:14px;font-weight:700}
+.empty{background:var(--label);border:2px dashed var(--line);padding:22px;text-align:center;color:var(--mute);font-weight:600}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:22px}
+.card{background:var(--label);border:2px solid var(--line);padding:clamp(16px,2.4vw,24px)}
+.boss .r{display:grid;grid-template-columns:6em minmax(0,1fr) 4.5em;gap:10px;align-items:center;margin:8px 0}
+.boss .t{height:26px;background:var(--bg);border:2px solid var(--line)}
+.boss .t i{display:block;height:100%;background:var(--kraft)}.boss .lead .t i{background:var(--red)}
+.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:800;white-space:nowrap}
+.hist{font-size:14px;color:var(--mute);margin-top:10px}
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.bd{border:2px solid var(--line);padding:8px 10px;font-size:13px;line-height:1.3}.bd b{display:block;font-size:14px}
+.bd.off{opacity:.38;border-style:dashed}.bd.on{background:var(--kraft2);color:#1d1510}
+.who{font-weight:800;margin:14px 0 6px}.who:first-child{margin-top:0}
+.feed{list-style:none;padding:0;margin:0}
+.feed li{display:grid;grid-template-columns:5em minmax(0,1fr) 3.5em;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}
+.feed .d{color:var(--mute);font-weight:700;white-space:nowrap}.feed .p{text-align:right;font-weight:800;white-space:nowrap}.neg{color:var(--red)}
+details{border-top:2px solid var(--line);padding:12px 0}
+summary{font-weight:800;cursor:pointer;min-height:44px;display:flex;align-items:center}
+summary:focus-visible{outline:3px solid var(--red)}
+table{border-collapse:collapse;width:100%;font-size:15px}td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}td.n{text-align:right;white-space:nowrap}
+.note{font-size:13px;color:var(--mute)}
+.pb .big{font-family:"Rubik Mono One";font-size:clamp(34px,5vw,48px);line-height:1;color:var(--red)}
+.pb .k{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+.pb .k div{border:2px solid var(--line);padding:10px;background:var(--bg)}
+.pb .k b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.pb ol{padding-left:1.3em;margin:8px 0}.pb li{margin:7px 0}
+.pb .due{background:var(--red);color:#fff;padding:1px 6px;font-weight:800;font-size:13px;margin-right:4px;white-space:nowrap}
+.steps{display:flex;gap:4px;margin:6px 0 2px}.steps span{flex:1;height:10px;border:2px solid var(--line);background:var(--bg)}.steps span.on{background:var(--red)}
+.phase{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);font-weight:700}
+@media(max-width:700px){.arena{grid-template-columns:minmax(0,1fr)}.vs{justify-self:center;width:60px;height:60px;font-size:20px;margin:-6px 0}
+ .pc{grid-template-columns:96px minmax(0,1fr)}.pc .art{width:96px;height:134px}.boss .r{grid-template-columns:4.5em minmax(0,1fr) 4em}.pb .k{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.drop{animation:drop .5s cubic-bezier(.3,1.6,.6,1) both}@keyframes drop{from{transform:translateY(-30px);opacity:0}}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}.drop{animation:none}}
+</style>
+</head>
+<body>
+<section class="band"><div class="wrap">
+ <div class="top"><div><h1>Drop League</h1><div class="meta" id="season">Season 1 · loading the warehouse…</div></div><div class="stake" id="stake" hidden></div></div>
+ <p class="note" id="upd" style="margin:-6px 0 12px"></p>
+ <nav class="tabs"><a href="#scoreboard" id="t-sb">Scoreboard</a><a href="#playbook" id="t-pb">Playbook</a></nav>
+ <div id="v-sb">
+  <div id="arena" class="arena"><div class="empty">Loading players…</div></div>
+ </div>
+ <div id="v-pb" hidden><div class="grid2" id="pb"></div>
+  <p class="note">Built from the Dropanion Listing Blueprint and course modules, driven by each store's live listing count. Pace goes by listing count, not the calendar: if you're behind, catch up the count first.</p></div>
+</div></section>
+
+<div id="v-sb2">
+<section class="band" style="padding-top:0"><div class="wrap grid2">
+ <div class="card boss"><h2>Monday showdown</h2>
+  <p class="note" style="margin-top:-6px">Sales per 1,000 live listings this week, so the smaller store can win. New round every Monday.</p>
+  <div id="boss"></div><div class="hist" id="bosshist"></div></div>
+ <div class="card"><h2>Warehouse log</h2><ul class="feed" id="feed"></ul></div>
+</div></section>
+<section class="band" style="padding-top:0"><div class="wrap">
+ <div class="card"><h2>Badges</h2><div id="badges"></div></div>
+</div></section>
+<section class="band" style="padding-top:0"><div class="wrap">
+ <details><summary>How scoring works (all automatic)</summary>
+  <p class="note">Every morning at 9:13 (Luxembourg) a scheduled check reads each store's live listing count and items-sold count from eBay and scores the day before. Nobody enters anything.</p>
+  <table><tbody>
+   <tr><td>Live listings went up</td><td class="n">+5</td></tr>
+   <tr><td>Daily quest: went up by at least your Listing Blueprint number (ramp 5→80 for the first 400, then 125 / 150 / 200 / 250 by count)</td><td class="n">+10</td></tr>
+   <tr><td>Each new sale</td><td class="n">+3</td></tr>
+   <tr><td>Streak bonus: days in a row your count went up, up to 10</td><td class="n">+1 to +10</td></tr>
+   <tr><td>Count didn't go up (no listing that day)</td><td class="n neg">−10</td></tr>
+  </tbody></table>
+  <p class="note">If the check couldn't run (computer asleep), nothing is lost: the next check covers the missed days, with the quest scaled to match. Ending listings lowers your count, so end and relist on the same day.</p>
+ </details>
+</div></section>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const parse=s=>{const[y,m,d]=String(s).split('-').map(Number);return new Date(y,m-1,d)};
+const add=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return ymd(d)};
+const diff=(a,b)=>Math.round((parse(b)-parse(a))/864e5);
+const okDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(String(s||''));
+const nice=s=>parse(s).toLocaleDateString(undefined,{month:'short',day:'numeric'});
+const num=v=>{const n=Number(v);return Number.isFinite(n)?n:0};
+const has=v=>v!==undefined&&v!==null&&v!==''&&Number.isFinite(Number(v));
+const fmt=n=>Math.round(n).toLocaleString();
+const today=ymd(new Date());
+const RAMP=[5,10,15,25,35,45,55,60,70,80];
+const target=(day,before)=>before<400?(day>=1&&day<=10?RAMP[day-1]:80):before<1650?125:before<3150?150:before<10000?200:250;
+const need=l=>50*(l-1)*l;
+const levelOf=xp=>{let l=1;while(l<10&&xp>=need(l+1))l++;return l};
+const TITLES=['Box Folder','Tape Gunner','Label Printer','Shelf Stocker','Pallet Jockey','Forklift Boss','Warehouse Lead','Fulfillment Captain','Distribution King','Drop Empire'];
+const BADGES=[['First listing','Store is live',s=>s.total>=1],['First sale','Something sold',s=>s.sold>=1],
+ ['100 club','100 live listings',s=>s.total>=100],['Basic Store','250 live listings',s=>s.total>=250],['Premium','1,000 live listings',s=>s.total>=1000],
+ ['Accelerate','3,150 live listings',s=>s.total>=3150],['5K wall','5,000 live listings',s=>s.total>=5000],['10K legend','10,000 live listings',s=>s.total>=10000],
+ ['Questmaster','10 daily quests',s=>s.quests>=10],['Week warrior','7-day streak',s=>s.best>=7],['Iron lister','30-day streak',s=>s.best>=30],
+ ['10 sales','10 sold this season',s=>s.seasonSales>=10],['50 sales','50 sold this season',s=>s.seasonSales>=50],['Big day','5+ sales in a day',s=>s.bestDay>=5]];
+const S={players:{},snaps:{},settings:null,loaded:false};
+
+function stats(id){
+ const p=S.players[id],snaps=S.snaps[id]||{},day1=okDate(p.day1)?p.day1:today;
+ const st=S.settings&&okDate(S.settings.start)?S.settings.start:day1;
+ const dates=Object.keys(snaps).filter(okDate).sort();
+ const s={xp:0,streak:0,best:0,quests:0,seasonSales:0,bestDay:0,total:0,sold:0,rows:[],last:null};
+ let prev=has(p.startTotal)?{d:add(day1,-1),total:num(p.startTotal),sold:0}:null;
+ for(const d of dates){
+  const c=snaps[d];if(!has(c.total))continue;
+  const cur={d,total:num(c.total),sold:has(c.sold)?num(c.sold):(prev?prev.sold:null)};
+  if(prev&&d>=st&&d>prev.d){
+   const gap=Math.max(1,diff(prev.d,d)),listed=cur.total-prev.total;
+   const sales=has(cur.sold)&&has(prev.sold)?Math.max(0,cur.sold-prev.sold):0;
+   let t=0;for(let i=1;i<=gap;i++)t+=target(diff(day1,add(prev.d,i))+1,prev.total);
+   const up=listed>0,hit=up&&listed>=t;
+   if(up){s.streak+=gap;s.best=Math.max(s.best,s.streak)}else s.streak=0;
+   if(hit)s.quests++;
+   const pts=(up?5+(hit?10:0)+Math.min(s.streak,10):-10)+3*sales;
+   s.xp+=pts;s.seasonSales+=sales;s.bestDay=Math.max(s.bestDay,sales);
+   s.rows.push({id,d,listed,t,hit,sales,pts,gap});
+  }
+  prev=cur;
+ }
+ if(prev){s.total=prev.total;s.sold=num(prev.sold);s.last=prev.d}
+ s.day=diff(day1,today)+1;s.todayTarget=target(s.day,s.total);
+ s.lv=levelOf(Math.max(0,s.xp));s.lo=need(s.lv);s.hi=need(s.lv+1);
+ return s;
+}
+function boxes(lv,tape){
+ const n=Math.min(lv,6),W=[86,80,74,68,62,56];let g='',y=196;
+ for(let i=0;i<n;i++){const w=W[i],h=i===n-1?40:24,x=80-w/2;y-=h;
+  g+=`<g class="drop" style="animation-delay:${i*70}ms"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="var(--kraft)" stroke="var(--line)" stroke-width="2.5"/>
+  <polygon points="${x},${y} ${x+8},${y-6} ${x+w+8},${y-6} ${x+w},${y}" fill="var(--kraft2)" stroke="var(--line)" stroke-width="2.5" stroke-linejoin="round"/>
+  <polygon points="${x+w},${y} ${x+w+8},${y-6} ${x+w+8},${y+h-6} ${x+w},${y+h}" fill="var(--kraft3)" stroke="var(--line)" stroke-width="2.5" stroke-linejoin="round"/>
+  <rect x="73" y="${y}" width="10" height="${h}" fill="${tape}" opacity=".9"/></g>`;y-=6}
+ const ty=y+6;
+ g+=`<g class="drop" style="animation-delay:${n*70}ms"><circle cx="66" cy="${ty+20}" r="4.5" fill="var(--line)"/><circle cx="92" cy="${ty+20}" r="4.5" fill="var(--line)"/><path d="M68 ${ty+28} q11 8 22 0" stroke="var(--line)" stroke-width="3" fill="none" stroke-linecap="round"/></g>`;
+ if(lv>=10)g+=`<polygon points="58,${ty-4} 64,${ty-22} 72,${ty-10} 80,${ty-26} 88,${ty-10} 96,${ty-22} 102,${ty-4}" fill="var(--red)" stroke="var(--line)" stroke-width="2.5"/>`;
+ return `<svg class="art" viewBox="0 0 170 210" role="img" aria-label="Level ${lv} box stack"><ellipse cx="84" cy="199" rx="58" ry="7" fill="var(--line)" opacity=".25"/>${g}</svg>`;
+}
+const order=()=>Object.keys(S.players).sort((a,b)=>num(S.players[a].order)-num(S.players[b].order));
+const artOk=a=>/^[a-z0-9_-]+\.(png|jpe?g|webp)$/i.test(String(a||''));
+function card(id,i){
+ const p=S.players[id],s=stats(id),pct=Math.max(0,Math.min(100,(Math.max(0,s.xp)-s.lo)/((s.hi-s.lo)||1)*100));
+ const art=artOk(p.art)?`<img class="art" src="${esc(p.art)}" alt="${esc(p.name)} character">`:boxes(s.lv,i===1?'var(--p2)':'var(--red)');
+ const tr=s.rows[s.rows.length-1];
+ return `<div class="pc">${art}<div>
+  <div class="h">${esc(p.name||'Player')}</div>
+  <div class="s">${p.store?esc(p.store):'store name coming'} · Day ${s.day}</div>
+  <div class="lv">Lv ${s.lv} · ${TITLES[s.lv-1]}</div>
+  <div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div>
+  <div class="s">${fmt(s.xp)} XP${s.lv<10?` · ${fmt(s.hi-Math.max(0,s.xp))} to Lv ${s.lv+1}`:''}</div>
+  <div class="chips"><span class="chip ${s.streak>=3?'hot':''}">Streak ${s.streak}d</span><span class="chip">${fmt(s.total)} live</span><span class="chip">${fmt(s.sold)} sold</span></div>
+  <div class="quest">${tr?`${tr.hit?'<span class="chip ok">Quest hit</span> ':''}Last check (${esc(nice(tr.d))}): ${tr.listed>=0?'+':''}${fmt(tr.listed)} listings${tr.sales?`, ${tr.sales} sale${tr.sales>1?'s':''}`:''}`:'Waiting for the first check'}</div>
+  <div class="s" style="margin-top:4px">Today's quest: list ${s.todayTarget}</div>
+ </div></div>`;
+}
+function season(){const st=S.settings;
+ if(st&&okDate(st.start)){const d=diff(st.start,today)+1,len=num(st.length)||30;
+  $('#season').innerHTML=`Season ${esc(st.season||1)} · <b>Day ${Math.max(1,Math.min(d,len))} of ${len}</b> · ends ${esc(nice(add(st.start,len-1)))}${d>len?' · season over':''}`}
+ else $('#season').textContent='Season 1';
+ const k=st&&st.stakes?String(st.stakes):'';$('#stake').hidden=!k;$('#stake').textContent=k?'Stakes: '+k:'';
+}
+function render(){
+ season();const ids=order(),a=$('#arena');
+ if(!ids.length)a.innerHTML=`<div class="empty" style="grid-column:1/-1">${S.loaded?'No players yet.':'Loading players…'}</div>`;
+ else a.innerHTML=card(ids[0],0)+'<div class="vs">VS</div>'+(ids[1]?card(ids[1],1):'<div class="empty">Waiting for player 2</div>');
+ renderBoss(ids);renderBadges(ids);renderFeed(ids);renderPlaybook(ids);
+}
+function weekStart(d){const x=parse(d),k=(x.getDay()+6)%7;x.setDate(x.getDate()-k);return ymd(x)}
+function weekScore(id,ws){const s=stats(id),we=add(ws,6),r=s.rows.filter(x=>x.d>=ws&&x.d<=we);
+ const sales=r.reduce((a,x)=>a+x.sales,0),snaps=S.snaps[id]||{};let tot=0;
+ for(const d of Object.keys(snaps).sort())if(d<=we&&has(snaps[d].total))tot=num(snaps[d].total);
+ return{per:tot>0?sales/tot*1000:0,sales,any:r.length>0}}
+function renderBoss(ids){
+ const box=$('#boss'),h=$('#bosshist');if(!ids.length){box.innerHTML='';h.textContent='';return}
+ const ws=weekStart(today),left=6-diff(ws,today),sc=ids.map(id=>({id,...weekScore(id,ws)})),top=Math.max(0.01,...sc.map(x=>x.per));
+ const lead=sc.reduce((a,b)=>b.per>a.per?b:a,sc[0]);
+ box.innerHTML=sc.map(x=>`<div class="r ${x.id===lead.id&&x.per>0?'lead':''}"><b>${esc(S.players[x.id].name)}</b><div class="t"><i style="width:${(x.per/top*100).toFixed(1)}%"></i></div><span class="num">${x.per.toFixed(1)}</span></div>`).join('')+
+  `<p class="note">Week of ${esc(nice(ws))} · ${left===0?'last day':left+' days left'} · ${sc.map(x=>`${esc(S.players[x.id].name)} ${x.sales} sale${x.sales===1?'':'s'}`).join(', ')}</p>`;
+ const st=S.settings&&okDate(S.settings.start)?S.settings.start:null;if(!st){h.textContent='';return}
+ const res=[],wins={};for(let w=weekStart(st);w<ws;w=add(w,7)){const r=ids.map(id=>({id,...weekScore(id,w)})).filter(x=>x.any);if(!r.length)continue;
+  const win=r.reduce((a,b)=>b.per>a.per?b:a);wins[win.id]=(wins[win.id]||0)+1;res.push(`${nice(w)}: ${S.players[win.id].name}`)}
+ h.textContent=res.length?'Past weeks: '+res.join(' · ')+'. Wins: '+ids.map(i=>`${S.players[i].name} ${wins[i]||0}`).join(', '):'First weekly winner is decided Monday.';
+}
+function renderBadges(ids){
+ $('#badges').innerHTML=ids.map(id=>{const s=stats(id),got=BADGES.filter(b=>b[2](s)).length;
+  return `<div class="who">${esc(S.players[id].name)} · ${got}/${BADGES.length}</div><div class="badges">${BADGES.map(b=>`<div class="bd ${b[2](s)?'on':'off'}"><b>${b[0]}</b>${b[1]}</div>`).join('')}</div>`}).join('')||'<p class="note">Badges unlock as you play.</p>';
+}
+function renderFeed(ids){
+ const rows=ids.flatMap(id=>stats(id).rows).sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0).slice(0,14);
+ $('#feed').innerHTML=rows.length?rows.map(r=>{const n=esc(S.players[r.id].name);
+  const txt=r.listed>0?`${n} +${fmt(r.listed)} listings${r.hit?', quest hit':` (quest ${fmt(r.t)})`}`:`${n}'s count didn't go up`;
+  return `<li><span class="d">${esc(nice(r.d))}</span><span>${txt}${r.sales?`, ${r.sales} sale${r.sales>1?'s':''}`:''}${r.gap>1?` <span class="note">(${r.gap} days)</span>`:''}</span><span class="p ${r.pts<0?'neg':''}">${r.pts>0?'+':''}${r.pts}</span></li>`}).join('')
+  :'<li><span></span><span class="note">The first automatic check posts here.</span><span></span></li>';
+}
+const PHASES=[['Ignite',0,400],['Build',400,1650],['Accelerate',1650,3150],['Scale',3150,10000],['Expand',10000,25000]];
+function plan(id){
+ const p=S.players[id],s=stats(id),c=s.total,done=new Set(Array.isArray(p.done)?p.done.map(String):[]),dom=parse(today).getDate();
+ const ph=PHASES.findIndex(x=>c<x[2]),phase=PHASES[ph<0?4:ph],mk=c<400?50:c<1650?80:100;
+ const todo=[];const due=(k,t)=>{if(!done.has(k))todo.push(`<span class="due">Due</span>${t}`)};
+ if(c>=150&&c<250)due('basic','Buy the Basic Store ($27.95/mo) before you pass 250 listings.');
+ if(c>=700&&c<1000)due('premium','Upgrade to the Premium Store ($74.95/mo) before 1,000 listings.');
+ if(c>=700)due('business','Watch for "would cause you to exceed the amount you can list". When it shows, switch to a business account: Account Settings → Personal Information → Account Type → Sole Proprietorship.');
+ if(c>=400)due('sales','Run sale events: 10% off, back-to-back 3-day sales on all inventory, the whole month scheduled at once.');
+ if(c>=1800&&c<2000)todo.push('Offers unlock at 2,000: get ready to turn them on.');
+ if(c>=2000)due('offers','Offers on: 10% off, automated ON, counteroffers ON, 30 days.');
+ if(c>=10000)todo.push('At 10,000: check your selling limit. $1M or more → Anchor Store and 250/day to 25,000. Below → end 200 oldest never-sold and relist 200 daily.');
+ if(s.day>=14)todo.push('Every ~2 weeks: run the Stock Tracker (qty 0 or delete flagged listings).');
+ if(dom>=18&&dom<=20)todo.push('Seller level is re-graded on the 20th: check it in Seller Hub (aim for Above Standard).');
+ if(dom>=26)todo.push("Schedule next month's sale events before the 1st, with no gaps.");
+ const quiet=s.rows.slice(-7);if(c>=300&&quiet.length>=5&&quiet.every(r=>!r.sales))todo.push('No sales in a week: try 7% ads on new listings for a few days.');
+ const next=[[100,'100 club'],[250,'Basic Store'],[400,'80% markup'],[1000,'Premium'],[1650,'100% markup'],[2000,'Offers'],[3150,'Scale phase'],[5000,'5K'],[10000,'10K']].find(x=>c<x[0]);
+ return{p,s,c,phase,ph:ph<0?4:ph,mk,todo,next};
+}
+function renderPlaybook(ids){
+ $('#pb').innerHTML=ids.map(id=>{const x=plan(id),s=x.s;
+  return `<div class="card pb"><h2>${esc(x.p.name)}'s day</h2>
+  <div class="s">${x.p.store?esc(x.p.store):'store name coming'} · Day ${s.day} · ${x.phase[0]} phase</div>
+  <div class="steps">${PHASES.map((p,i)=>`<span class="${i<=x.ph?'on':''}"></span>`).join('')}</div><div class="phase">${PHASES.map(p=>`<span>${p[0]}</span>`).join('')}</div>
+  <div class="k"><div><span class="s">List today</span><b>${s.todayTarget}</b></div><div><span class="s">Markup</span><b>${x.mk}%</b></div><div><span class="s">Ad rate</span><b>5%</b></div></div>
+  <p class="s">${fmt(x.c)} live · ${fmt(s.sold)} sold${x.next?` · ${fmt(x.next[0]-x.c)} to ${esc(x.next[1])}`:''}</p>
+  <ol>
+   <li><b>Find links:</b> Seller Scanner with one seed: a no-name item, 100+ reviews, $15–30, not sponsored, not a big brand. Collect ~5 sellers, Amazon $15–30.</li>
+   <li><b>List ${s.todayTarget}:</b> Auto Lister at ${x.mk}% markup, 5% ads, Buy It Now only. Check the username card after Sync.</li>
+   <li><b>Batch check:</b> end auctions, big brands/VeRO, licensed characters, "Pack of 60" titles, wireless/Bluetooth/smart items, weapon or gun parts, aid items.</li>
+   <li><b>Orders:</b> Auto Fulfillment first (Max Loss $3). Flagged order: find the same item elsewhere or offer alternatives. Never cancel as "Out of stock".</li>
+   ${x.todo.map(t=>`<li>${t}</li>`).join('')}
+  </ol></div>`}).join('')||'<div class="empty">Playbooks appear when players are set up.</div>';
+}
+function route(){const pb=location.hash==='#playbook';$('#v-sb').hidden=pb;$('#v-sb2').hidden=pb;$('#v-pb').hidden=!pb;
+ $('#t-sb').toggleAttribute('aria-current',!pb);$('#t-pb').toggleAttribute('aria-current',pb);if(pb)$('#t-pb').setAttribute('aria-current','page');else $('#t-sb').setAttribute('aria-current','page')}
+window.addEventListener('hashchange',route);route();
+render();
+fetch('data.json?t='+Date.now(),{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{
+ S.settings=j.settings||null;S.players=j.players||{};S.snaps=j.snaps||{};S.loaded=true;
+ if(j.updated)$('#upd').textContent='Last automatic check: '+new Date(j.updated).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+ render()}).catch(()=>{S.loaded=true;$('#arena').innerHTML='<div class="empty" style="grid-column:1/-1">Couldn\'t load the scores. Refresh in a minute.</div>'});
+}
+</script>
+</body>
+</html>

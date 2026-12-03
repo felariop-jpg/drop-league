@@ -1,0 +1,44 @@
+{
+ "updated": "2026-12-03T15:00:00+01:00",
+ "settings": {
+  "season": 1,
+  "start": "2026-12-02",
+  "length": 54,
+  "stakes": "Loser pays the tab on a night out"
+ },
+ "players": {
+  "owen": {
+   "name": "Owen",
+   "store": "kestrelsupplyco",
+   "day1": "2026-11-01",
+   "order": 1,
+   "done": [
+    "basic",
+    "premium",
+    "business"
+   ],
+   "art": ""
+  },
+  "tate": {
+   "name": "Tate",
+   "store": "",
+   "day1": "2026-12-02",
+   "startTotal": 0,
+   "order": 2,
+   "done": [],
+   "art": ""
+  }
+ },
+ "snaps": {
+  "owen": {
+   "2026-12-01": {
+    "total": 832
+   },
+   "2026-12-02": {
+    "total": 944,
+    "sold": 9
+   }
+  },
+  "tate": {}
+ }
+}
