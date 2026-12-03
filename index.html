@@ -27,7 +27,8 @@ h2{font-size:clamp(18px,2.4vw,22px);line-height:1.1;margin:0 0 12px}
 .top{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:end;justify-content:space-between;margin-bottom:14px}
 .meta{color:var(--mute);font-weight:600}.meta b{color:var(--ink)}
 .stake{background:var(--red);color:#fff;font-weight:800;padding:4px 10px;transform:rotate(-1.5deg);display:inline-block}
-.tabs{display:flex;gap:8px;margin:0 0 16px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+@media(max-width:600px){.tabs a{flex:1 1 0;justify-content:center;text-align:center;padding:8px 6px;font-size:14px;white-space:nowrap}}
 .tabs a{font-weight:800;text-decoration:none;color:var(--ink);border:2px solid var(--line);padding:9px 16px;min-height:44px;display:inline-flex;align-items:center;background:var(--label)}
 .tabs a[aria-current=page]{background:var(--ink);color:var(--bg);box-shadow:3px 3px 0 var(--red)}
 .tabs a:focus-visible{outline:3px solid var(--red);outline-offset:2px}
@@ -270,7 +271,7 @@ const BADGES=[['First listing','Store is live',s=>s.total>=1],['First sale','Som
  ['100 club','100 live listings',s=>s.total>=100],['Basic Store','250 live listings',s=>s.total>=250],['Premium','1,000 live listings',s=>s.total>=1000],
  ['Accelerate','3,150 live listings',s=>s.total>=3150],['5K wall','5,000 live listings',s=>s.total>=5000],['10K legend','10,000 live listings',s=>s.total>=10000],
  ['Questmaster','10 daily quests',s=>s.quests>=10],['Week warrior','7-day streak',s=>s.best>=7],['Iron lister','30-day streak',s=>s.best>=30],
- ['10 sales','10 sold this season',s=>s.seasonSales>=10],['50 sales','50 sold this season',s=>s.seasonSales>=50],['Big day','5+ sales in a day',s=>s.bestDay>=5]];
+ ['Second store','Running 2 stores',s=>s.nLive>=2],['Double quest','Quest hit on both stores in one day',s=>s.dualQuests>=1],['Twin engines','Both stores up 7 days in a row',s=>s.dualBest>=7],['Twin 1K','Both stores past 1,000',s=>s.twinMin>=1000],['Two-store 5K','5,000 live across your stores',s=>s.nLive>=2&&s.total>=5000],['10 sales','10 sold this season',s=>s.seasonSales>=10],['50 sales','50 sold this season',s=>s.seasonSales>=50],['Big day','5+ sales in a day',s=>s.bestDay>=5]];
 const S={players:{},snaps:{},settings:null,loaded:false};
 
 const G={
@@ -333,15 +334,17 @@ function stats(id){
  if(C[id])return C[id];
  const p=S.players[id],A=accts(p).map(acct),m={};
  A.forEach(x=>x.rows.forEach(r=>{const o=m[r.d]||(m[r.d]={id,d:r.d,listed:0,t:0,sales:0,hit:true,up:false,base:0,gap:1});
-  o.listed+=r.listed;o.t+=r.t;o.sales+=r.sales;o.hit=o.hit&&r.hit;o.up=o.up||r.up;o.base+=r.base;o.gap=Math.max(o.gap,r.gap)}));
- const s={xp:0,streak:0,best:0,quests:0,seasonSales:0,bestDay:0,rows:[],A};
+  o.listed+=r.listed;o.t+=r.t;o.sales+=r.sales;o.hit=o.hit&&r.hit;o.up=o.up||r.up;o.base+=r.base;o.gap=Math.max(o.gap,r.gap);o.n=(o.n||0)+1;o.allUp=(o.allUp!==false)&&r.up}));
+ const s={xp:0,streak:0,best:0,quests:0,seasonSales:0,bestDay:0,rows:[],A,dualRun:0,dualBest:0,dualQuests:0};
  for(const o of Object.values(m).sort((a,b)=>a.d<b.d?-1:1)){
   if(o.up){s.streak+=o.gap;s.best=Math.max(s.best,s.streak)}else s.streak=0;
+  if(o.n>=2&&o.allUp){s.dualRun+=1;s.dualBest=Math.max(s.dualBest,s.dualRun)}else s.dualRun=0;
+  if(o.n>=2&&o.hit&&o.up)s.dualQuests++;
   o.pts=o.base+(o.up?Math.min(s.streak,10):0);if(o.hit&&o.up)s.quests++;
   s.xp+=o.pts;s.seasonSales+=o.sales;s.bestDay=Math.max(s.bestDay,o.sales);s.rows.push(o)}
  const L=A.filter(x=>live(x.a));
  s.total=L.reduce((t,x)=>t+x.total,0);s.sold=A.reduce((t,x)=>t+x.sold,0);s.todayTarget=L.reduce((t,x)=>t+x.todayTarget,0);
- s.stores=L.map(x=>x.a.store).filter(Boolean);s.day=L.length?L[0].day:0;s.live=L;
+ s.stores=L.map(x=>x.a.store).filter(Boolean);s.nLive=L.filter(x=>x.a.store).length;s.twinMin=s.nLive>=2?Math.min(...L.filter(x=>x.a.store).map(x=>x.total)):0;s.day=L.length?L[0].day:0;s.live=L;
  s.lv=levelOf(Math.max(0,s.xp));s.lo=need(s.lv);s.hi=need(s.lv+1);
  return C[id]=s;
 }
@@ -439,7 +442,7 @@ function renderChart(ids){
  const step=ymax>8000?2000:ymax>4000?1000:ymax>1500?500:ymax>600?200:100;let g='';
  for(let v=0;v<=ymax;v+=step)g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-opacity=".18"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="var(--mute)">${v>=1000?(v/1000)+'k':v}</text>`;
  const ticks=sm?[st,en]:[st,add(st,Math.round(span/3)),add(st,Math.round(2*span/3)),en];
- ticks.forEach(d=>g+=`<text x="${X(d)}" y="${H-8}" text-anchor="middle" font-size="11" fill="var(--mute)">${esc(nice(d))}</text>`);
+ ticks.forEach((d,i)=>{const a=i===0?'start':i===ticks.length-1?'end':'middle';g+=`<text x="${X(d)}" y="${H-8}" text-anchor="${a}" font-size="11" fill="var(--mute)">${esc(nice(d))}</text>`});
  if(today>=x0&&today<=en)g+=`<line x1="${X(today)}" x2="${X(today)}" y1="${T}" y2="${H-B}" stroke="var(--mute)" stroke-dasharray="2 4"/><text x="${X(today)+4}" y="${T+10}" font-size="11" fill="var(--mute)">today</text>`;
  const path=a=>a.map((p,i)=>`${i?'L':'M'}${X(p.d).toFixed(1)},${Y(p.v).toFixed(1)}`).join('');
  data.forEach((o,i)=>{if(o.pace.length>1)g+=`<path d="${path(o.pace)}" fill="none" stroke="${COL[i]}" stroke-width="2" stroke-dasharray="6 5" opacity=".55"/>`});
@@ -492,7 +495,7 @@ function renderFeed(ids){
 const PHASES=[['Ignite',0,400],['Build',400,1650],['Accelerate',1650,3150],['Scale',3150,10000],['Expand',10000,25000]];
 function plan(id,x){
  const p=S.players[id],s=stats(id),c=x.total,done=new Set((Array.isArray(x.a.done)?x.a.done:Array.isArray(p.done)&&x===s.live[0]?p.done:[]).map(String)),dom=parse(today).getDate();
- const ph=PHASES.findIndex(q=>c<q[2]),phase=PHASES[ph<0?4:ph],mk=c<400?50:c<1650?80:100;
+ const ph=PHASES.findIndex(q=>c<q[2]),phase=PHASES[ph<0?4:ph],mk=(x.day>=21||c>=1650)?100:(x.day>=11||c>=400)?80:50;
  const todo=[];const due=(k,t)=>{if(!done.has(k))todo.push(`<span class="due">Due</span>${t}`)};
  if(c>=150&&c<250)due('basic','Buy the '+g('store','Basic Store')+' ($27.95/mo) before you pass 250 listings.');
  if(c>=700&&c<1000)due('premium','Upgrade to the Premium Store ($74.95/mo) before 1,000 listings.');
