@@ -1,0 +1,36 @@
+name: Join the Drop League
+description: Ask Owen to add you to the league as a new player.
+title: "Join request: "
+labels: ["join-request"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Fill this in and Owen gets a notification. Once he approves, you get your own pixel character and your store starts scoring the next morning.
+
+        This page is public, so don't put your phone number or email here. Send those to Owen directly if you want the morning recap.
+  - type: input
+    id: name
+    attributes:
+      label: Your name
+      description: How it should show on the scoreboard.
+      placeholder: Tate
+    validations:
+      required: true
+  - type: input
+    id: store
+    attributes:
+      label: eBay username
+      description: Your store's eBay username (leave blank if you haven't made it yet).
+      placeholder: yourstorename
+  - type: input
+    id: day1
+    attributes:
+      label: Account Day 1
+      description: The day your account started on Dropanion (YYYY-MM-DD).
+      placeholder: 2026-12-10
+  - type: textarea
+    id: photo
+    attributes:
+      label: Photo for your character
+      description: Drag in a clear, front-facing photo (good light, no sunglasses or hat). It gets turned into your pixel fighter. Anyone can see this page, so skip it and send the photo to Owen directly if you'd rather.

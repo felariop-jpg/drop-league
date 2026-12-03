@@ -121,6 +121,19 @@ label{display:block;font-size:13px;font-weight:700;color:var(--mute)}
 input,select{width:100%;font:16px Archivo,sans-serif;padding:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px;margin-top:4px}
 input:focus,select:focus,button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
 button{font:800 16px Archivo,sans-serif;min-height:44px;padding:10px 18px;border:2px solid var(--line);background:var(--ink);color:var(--bg);cursor:pointer;box-shadow:3px 3px 0 var(--red)}
+[data-g]{border-bottom:2px dotted var(--red);cursor:help;text-decoration:none}
+[data-g]:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+#tipbox{position:fixed;z-index:30;max-width:min(300px,86vw);background:var(--ink);color:var(--bg);padding:10px 12px;font:600 14px/1.45 Archivo,sans-serif;box-shadow:3px 3px 0 var(--red);pointer-events:none;display:none}
+#tipbox b{display:block;font-weight:800;margin-bottom:2px;color:var(--kraft2)}
+.promo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:18px;margin-top:18px}
+.promo .card{display:grid;gap:10px;align-content:start;border-width:3px;box-shadow:5px 5px 0 var(--line)}
+.promo .card.hot{background:var(--red);color:#fff;border-color:var(--line)}
+.promo .card.hot .note,.promo .card.hot [data-g]{color:#fff}.promo .card.hot [data-g]{border-color:#fff}
+.promo h2{margin:0}.promo p{margin:0}
+.btn{display:inline-flex;align-items:center;justify-self:start;font-weight:800;min-height:44px;padding:10px 18px;border:2px solid var(--line);background:var(--ink);color:var(--bg);text-decoration:none;box-shadow:3px 3px 0 var(--kraft2)}
+.hot .btn{background:#fff;color:#1d1510;box-shadow:3px 3px 0 #1d1510}
+.btn:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.plus{display:inline-block;margin-left:6px;font-size:12px;font-weight:800;color:var(--red);text-decoration:none;border:2px solid var(--red);padding:0 6px;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -131,6 +144,15 @@ button{font:800 16px Archivo,sans-serif;min-height:44px;padding:10px 18px;border
  <div id="v-sb">
   <div id="arena" class="arena"><div class="empty">Loading players…</div></div>
   <p class="taunt" id="taunt" hidden></p>
+  <div class="promo">
+   <div class="card hot"><h2>More stores, more points</h2>
+    <p>Every store you run gets its own daily <span data-g="quest">quest</span>. A second store doubles the XP you can earn each day: +5 for listing, +10 for the quest and +3 per sale, on each store. Up to 2 stores per person.</p>
+    <a class="btn" href="#new-account">How to add a store</a></div>
+   <div class="card"><h2>Join the league</h2>
+    <p>Know someone starting on Dropanion? They send a join request, Owen approves it, and they get their own pixel fighter and a spot on the scoreboard.</p>
+    <a class="btn" href="https://github.com/felariop-jpg/drop-league/issues/new?template=join-league.yml" target="_blank" rel="noopener">Request to join</a>
+    <p class="note">Needs a free GitHub account. No account? Text Owen your name and eBay username instead.</p></div>
+  </div>
  </div>
 
  <div id="v-na" hidden>
@@ -138,44 +160,44 @@ button{font:800 16px Archivo,sans-serif;min-height:44px;padding:10px 18px;border
   <div class="card"><h2>Before you open one</h2>
    <ul class="ticks">
     <li><b>Allowed, with limits.</b> eBay lets one person run more than one account, but not to get around selling limits, restrictions, fees or a suspension. <a href="https://www.ebay.com/help/policies/identity-policies/multiple-accounts-policy?id=4232">eBay's multiple accounts policy</a></li>
-    <li><b>They're linked.</b> Every account is held to the same seller standards, and if one drops to Below Standard, all of your accounts can be affected. A suspension on one can take the others with it.</li>
+    <li><b>They're linked.</b> Every account is held to the same seller standards, and if one drops to <span data-g="level">Below Standard</span>, all of your accounts can be affected. A suspension on one can take the others with it.</li>
     <li><b>Keep it to 2.</b> The Dropanion founder's number: 2 accounts per person is the safer play, 3 at most. Past that, eBay starts to notice.</li>
     <li><b>Never as a fix.</b> If an account gets restricted or suspended, call eBay. Don't open a new one to keep selling: that's the one thing the policy names outright.</li>
     <li><b>Your name, your details.</b> Every account in your own name, with info that matches your ID, your own bank account and your own phone. Don't run accounts in a family member's name; if a parent wants one, it's theirs to run, bank and file taxes for.</li>
     <li><b>Don't disguise anything.</b> No VPNs, remote desktops or extra devices to make accounts look unrelated. eBay connects accounts anyway, and hiding the link is what turns one problem into all of them. Abroad? Just log in from where you are and pass the verification.</li>
-    <li><b>Different stores, different products.</b> eBay treats listings under different usernames as one seller for duplicate listings (some eBay sites spell out family members' accounts too), so the same item shouldn't be live in both stores. Use different seed sellers and niches for each. <a href="https://www.ebay.com/help/policies/listing-policies/duplicate-listings-policy?id=4255">Duplicate listings policy</a></li>
-    <li><b>Only if the first one is steady.</b> Above Standard, no open cases, and listing every day. A second store doubles the daily work and the orders to fulfil.</li>
+    <li><b>Different stores, different products.</b> eBay treats listings under different usernames as one seller for duplicate listings (some eBay sites spell out family members' accounts too), so the same item shouldn't be live in both stores. Use different <span data-g="seed">seed</span> sellers and niches for each. <a href="https://www.ebay.com/help/policies/listing-policies/duplicate-listings-policy?id=4255">Duplicate listings policy</a></li>
+    <li><b>Only if the first one is steady.</b> <span data-g="level">Above Standard</span>, no open cases, and listing every day. A second store doubles the daily work and the orders to fulfil.</li>
    </ul></div>
   <div class="card"><h2>Set it up (day 1)</h2>
    <ol>
-    <li><b>New email</b> just for this store, and a <b>Chrome profile</b> for it, so Dropanion always syncs the right eBay account.</li>
-    <li><b>Amazon:</b> a separate Amazon Prime account for this store (Prime for Young Adults if you're 18–24), your card on it, and one cheap test order.</li>
-    <li><b>eBay account:</b> 18+, details matching your ID, no VPN. Verify email and phone, opt into Seller Hub.</li>
-    <li><b>Test listing</b> to unlock business policies. Create shipping (free, 1–5 business days, 2-day handling, US only, no PO boxes), payment (immediate) and your return policy.</li>
-    <li><b>Turn on</b> Custom label (SKU) and HTML descriptions in the listing form's options.</li>
-    <li><b>Dropanion:</b> sign into the new eBay account in that Chrome profile, Sync, and check the username card says the new store. Set policies, image template, 50% markup, 5% ads.</li>
-    <li><b>First batch:</b> spot-check it says Buy It Now. A new account's form can default to Auction.</li>
+    <li><b>New email</b> just for this store, and a <b><span data-g="chromeprofile">Chrome profile</span></b> for it, so Dropanion always syncs the right eBay account.</li>
+    <li><b>Amazon:</b> a separate Amazon Prime account for this store (<span data-g="pya">Prime for Young Adults</span> if you're 18–24), your card on it, and one cheap test order.</li>
+    <li><b>eBay account:</b> 18+, details matching your ID, no VPN. Verify email and phone, opt into <span data-g="sellerhub">Seller Hub</span>.</li>
+    <li><b>Test listing</b> to unlock <span data-g="policies">business policies</span>. Create shipping (free, 1–5 business days, 2-day handling, US only, no PO boxes), payment (immediate) and your return policy.</li>
+    <li><b>Turn on</b> <span data-g="sku">Custom label (SKU)</span> and HTML descriptions in the listing form's options.</li>
+    <li><b>Dropanion:</b> sign into the new eBay account in that Chrome profile, Sync, and check the username card says the new store. Set policies, image template, 50% <span data-g="markup">markup</span>, 5% <span data-g="ads">ads</span>.</li>
+    <li><b>First batch:</b> spot-check it says <span data-g="bin">Buy It Now</span>. A new account's form can default to Auction.</li>
     <li><b>Add it to Drop League</b> below so it starts scoring.</li>
    </ol>
    <h2 style="margin-top:22px">First 30 days</h2>
    <table><tbody>
     <tr><td>Days 1–10</td><td>Ramp 5, 10, 15, 25, 35, 45, 55, 60, 70, 80 · 50% markup until 400 listings</td></tr>
-    <tr><td>Before 250</td><td>Basic Store ($27.95/mo)</td></tr>
-    <tr><td>Days 11–20</td><td>125 a day · 80% markup · sale events on (10% off, back-to-back 3-day)</td></tr>
+    <tr><td>Before 250</td><td><span data-g="store">Basic Store</span> ($27.95/mo)</td></tr>
+    <tr><td>Days 11–20</td><td>125 a day · 80% markup · <span data-g="sale">sale events</span> on (10% off, back-to-back 3-day)</td></tr>
     <tr><td>Before 1,000</td><td>Premium Store ($74.95/mo)</td></tr>
-    <tr><td>Limit message</td><td>Convert to a business account (Sole Proprietorship); the limit goes from about $50K to $500K</td></tr>
+    <tr><td><span data-g="limit">Limit message</span></td><td>Convert to a <span data-g="business">business account</span> (Sole Proprietorship); the limit goes from about $50K to $500K</td></tr>
     <tr><td>Days 21–30</td><td>150 a day · 100% markup (the ceiling)</td></tr>
    </tbody></table></div>
   <div class="card"><h2>Running two at once</h2>
    <ul class="ticks">
     <li><b>Both list every day.</b> A skipped day on either store costs more than doubling up the next day makes back.</li>
-    <li><b>Run the Auto Lister one store at a time</b>, each in its own Chrome profile, overnight if you can.</li>
+    <li><b>Run the <span data-g="autolister">Auto Lister</span> one store at a time</b>, each in its own Chrome profile, overnight if you can.</li>
     <li><b>Check both Seller Hubs every day</b> for orders, messages and cases. Fulfil from the matching Amazon account.</li>
     <li><b>Separate books:</b> track profit per store. eBay reports each account's sales under your name for taxes, so keep records for both.</li>
     <li><b>Watch the weaker one.</b> If either store slips toward Below Standard, fix that before listing more anywhere.</li>
    </ul></div>
   <div class="card"><h2>Add it to Drop League</h2>
-   <p class="note" style="margin-top:-6px">A second store gets its own daily quest on the ramp from its Day 1. Its XP adds to yours, and live listings and sales count together. A store you stop using drops out of your live count.</p>
+   <p class="note" style="margin-top:-6px">A second store gets its own daily quest on the ramp from its Day 1. Its XP adds to yours, and live listings and sales count together. A store you stop using drops out of your live count. Up to 2 stores per person.</p>
    <form id="naform">
     <div class="row2"><div><label for="na-p">Player</label><select id="na-p"></select></div>
     <div><label for="na-d">Account Day 1</label><input id="na-d" type="date" required></div></div>
@@ -192,15 +214,15 @@ button{font:800 16px Archivo,sans-serif;min-height:44px;padding:10px 18px;border
 <div id="v-sb2">
 <section class="band" style="padding-top:0"><div class="wrap grid2">
  <div class="card"><h2>Daily rounds</h2>
-  <p class="note" style="margin-top:-6px">More XP on the day wins the round.</p>
+  <p class="note" style="margin-top:-6px">More <span data-g="xp">XP</span> on the day wins the round.</p>
   <div id="rounds"></div></div>
  <div class="card boss"><h2>Monday showdown</h2>
-  <p class="note" style="margin-top:-6px">Sales per 1,000 live listings this week, so the smaller store can win. Leader's bar stays full; the other drains. New fight every Monday.</p>
+  <p class="note" style="margin-top:-6px"><span data-g="per1000">Sales per 1,000 live listings</span> this week, so the smaller store can win. Leader's bar stays full; the other drains. New fight every Monday.</p>
   <div id="boss"></div><div class="hist" id="bosshist"></div></div>
 </div></section>
 <section class="band" style="padding-top:0"><div class="wrap">
  <div class="card"><h2>Race to 10K</h2>
-  <p class="note" style="margin-top:-6px">Live listings each day, against the Listing Blueprint pace (dashed) from where each store started the season.</p>
+  <p class="note" style="margin-top:-6px">Live listings each day, against the <span data-g="blueprint">Listing Blueprint</span> pace (dashed) from where each store started the season.</p>
   <div class="fig" id="chart"><svg id="csvg" role="img" aria-label="Live listings over the season for each player, with Blueprint pace lines"></svg></div>
   <div class="legend" id="legend"></div><div class="proj" id="proj"></div></div>
 </div></section>
@@ -214,10 +236,10 @@ button{font:800 16px Archivo,sans-serif;min-height:44px;padding:10px 18px;border
  <details><summary>How scoring works (all automatic)</summary>
   <p class="note">Every morning at 9:13 (Luxembourg) a scheduled check reads each store's live listing count and items-sold count from eBay and scores the day before. Nobody enters anything.</p>
   <table><tbody>
-   <tr><td>Live listings went up</td><td class="n">+5</td></tr>
-   <tr><td>Daily quest: went up by at least your Listing Blueprint number (ramp 5→80 for the first 400, then 125 / 150 / 200 / 250 by count)</td><td class="n">+10</td></tr>
+   <tr><td><span data-g="live">Live listings</span> went up</td><td class="n">+5</td></tr>
+   <tr><td>Daily <span data-g="quest">quest</span>: went up by at least your <span data-g="blueprint">Listing Blueprint</span> number (ramp 5→80 for the first 400, then 125 / 150 / 200 / 250 by count)</td><td class="n">+10</td></tr>
    <tr><td>Each new sale</td><td class="n">+3</td></tr>
-   <tr><td>Streak bonus: days in a row your count went up, up to 10</td><td class="n">+1 to +10</td></tr>
+   <tr><td><span data-g="streak">Streak</span> bonus: days in a row your count went up, up to 10</td><td class="n">+1 to +10</td></tr>
    <tr><td>Count didn't go up (no listing that day)</td><td class="n neg">−10</td></tr>
   </tbody></table>
   <p class="note">Daily rounds: whoever scores more XP that day wins it; equal scores are a draw. If the check couldn't run (computer asleep), nothing is lost: the next check covers the missed days, with the quest scaled to match. Ending listings lowers your count, so end and relist on the same day.</p>
@@ -251,6 +273,40 @@ const BADGES=[['First listing','Store is live',s=>s.total>=1],['First sale','Som
  ['10 sales','10 sold this season',s=>s.seasonSales>=10],['50 sales','50 sold this season',s=>s.seasonSales>=50],['Big day','5+ sales in a day',s=>s.bestDay>=5]];
 const S={players:{},snaps:{},settings:null,loaded:false};
 
+const G={
+ xp:['XP','Experience points. Your store\'s daily numbers earn them, and they fill your level bar.'],
+ quest:['Daily quest','How many items the Listing Blueprint says to list today. Hit it and you get +10.'],
+ blueprint:['Listing Blueprint','Dropanion\'s plan for how many items to list each day: 5 on day 1, ramping to 125, then 150, 200 and 250 as your store grows.'],
+ live:['Live listings','Items up for sale in your store right now. Ending a listing lowers this number.'],
+ sold:['Items sold','Total items your store has sold, read from your public eBay profile.'],
+ streak:['Streak','Days in a row your live listings went up. Each day adds a bonus, up to +10.'],
+ per1000:['Sales per 1,000 listings','This week\'s sales divided by your live listings, times 1,000. It lets a small new store compete with a big one.'],
+ markup:['Markup','How far above the Amazon price you list. At 50%, a $20 Amazon item lists for $30.'],
+ ads:['Ad rate (Promoted Listings)','You pay eBay this % of the sale price, only when a promoted item sells. It pushes your listings higher in search.'],
+ seed:['Seed link','One Amazon product link you give the Seller Scanner. Pick a no-name item with 100+ reviews, $15–30.'],
+ scanner:['Seller Scanner','Dropanion tool: it finds the Amazon sellers of your seed item and pulls their other products, about 1,000 links to list.'],
+ autolister:['Auto Lister','Dropanion tool that turns the Amazon links into eBay listings for you. Run it with your computer awake, ideally overnight.'],
+ bin:['Buy It Now','A fixed price. The other format, Auction, is bidding with a low starting price. You only want Buy It Now.'],
+ vero:['VeRO','eBay\'s program for brand owners. Listing brands like Nike, Apple or Disney characters gets taken down and can strike your account.'],
+ batch:['Batch check','After each Auto Lister run, scan the new listings and end anything risky before it causes problems.'],
+ autofulfill:['Auto Fulfillment','When something sells, Dropanion orders it on Amazon and ships it straight to your buyer.'],
+ maxloss:['Max Loss','The most Auto Fulfillment will lose on one order. Above it, the order gets flagged for you to handle.'],
+ flagged:['Flagged order','An order Auto Fulfillment couldn\'t place by itself, for example out of stock or the price jumped. You sort it out by hand.'],
+ oos:['Never cancel "out of stock"','eBay counts that as a defect against you. Too many and your account drops to Below Standard.'],
+ store:['eBay Store','A monthly eBay subscription with more free listings and lower fees. Basic $27.95/mo, Premium $74.95/mo.'],
+ limit:['Selling limit','eBay caps how much a new account can have listed, about $50,000 or 5,000 items. It grows over time.'],
+ business:['Business account','Switching your account type to Sole Proprietorship. It raises your selling limit to about $500,000.'],
+ sale:['Sale events','Store-wide 10% off sales you schedule in Seller Hub, back to back. They bring in more sales.'],
+ offers:['Offers','Lets buyers send you a lower price offer. Turn on at 2,000 listings, with automatic accept and counter.'],
+ stocktracker:['Stock Tracker','Dropanion tool that finds listings whose Amazon item went out of stock or changed price.'],
+ level:['Seller level','eBay grades every seller monthly: Top Rated, Above Standard or Below Standard. Below Standard means far fewer sales.'],
+ sellerhub:['Seller Hub','Your eBay seller dashboard: orders, listings, messages and performance.'],
+ sku:['Custom label (SKU)','A code on each listing so Dropanion can match it to its Amazon item.'],
+ policies:['Business policies','Saved settings for shipping, returns and payment that every listing uses.'],
+ phase:['Blueprint phase','Stages of growth: Ignite (to 400), Build (to 1,650), Accelerate (to 3,150), Scale (to 10,000), Expand (to 25,000).'],
+ chromeprofile:['Chrome profile','A separate Chrome "person" with its own logins, so each store stays signed in on its own.'],
+ pya:['Prime for Young Adults','Amazon Prime for ages 18–24: a free trial, then half price.']};
+const g=(k,t)=>`<span data-g="${k}">${t}</span>`;
 const C={};
 const seasonStart=()=>S.settings&&okDate(S.settings.start)?S.settings.start:today;
 const accts=p=>(Array.isArray(p.accounts)&&p.accounts.length?p.accounts:[{store:p.store||'',day1:p.day1,startTotal:p.startTotal}]).filter(a=>a&&okDate(a.day1));
@@ -312,10 +368,10 @@ function card(id,i){
   <div class="s">${s.stores.length?esc(s.stores.join(' + ')):'store name coming'} · Day ${s.day}${s.live.length>1?` · ${s.live.length} accounts`:''}</div>
   <div class="lv">Lv ${s.lv} · ${TITLES[s.lv-1]}</div>
   <div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div>
-  <div class="s">${fmt(s.xp)} XP${s.lv<10?` · ${fmt(s.hi-Math.max(0,s.xp))} to Lv ${s.lv+1}`:''}</div>
-  <div class="chips"><span class="chip ${s.streak>=3?'hot':''}">Streak ${s.streak}d</span><span class="chip">${fmt(s.total)} live</span><span class="chip">${fmt(s.sold)} sold</span></div>
+  <div class="s">${fmt(s.xp)} ${g('xp','XP')}${s.lv<10?` · ${fmt(s.hi-Math.max(0,s.xp))} to Lv ${s.lv+1}`:''}</div>
+  <div class="chips"><span class="chip ${s.streak>=3?'hot':''}">${g('streak','Streak')} ${s.streak}d</span><span class="chip">${fmt(s.total)} ${g('live','live')}</span><span class="chip">${fmt(s.sold)} ${g('sold','sold')}</span></div>
   <div class="quest">${tr?`${tr.hit?'<span class="chip ok">Quest hit</span> ':''}Last check (${esc(nice(tr.d))}): ${tr.listed>=0?'+':''}${fmt(tr.listed)} listings${tr.sales?`, ${tr.sales} sale${tr.sales>1?'s':''}`:''}`:'Waiting for the first check'}</div>
-  <div class="s" style="margin-top:4px">Today's quest: list ${s.todayTarget}</div>
+  <div class="s" style="margin-top:4px">Today's ${g('quest','quest')}: list ${s.todayTarget}${s.live.length<2?` <a class="plus" href="#new-account">+ add a store</a>`:''}</div>
  </div></div>`;
 }
 function season(){const st=S.settings;
@@ -329,7 +385,7 @@ function render(){
  season();const ids=order(),a=$('#arena');
  if(!ids.length)a.innerHTML=`<div class="empty" style="grid-column:1/-1">${S.loaded?'No players yet.':'Loading players…'}</div>`;
  else a.innerHTML=card(ids[0],0)+'<div class="vs">VS</div>'+(ids[1]?card(ids[1],1):'<div class="empty">Waiting for player 2</div>');
- renderBoss(ids);renderRounds(ids);renderRace(ids);renderTaunt(ids);renderBadges(ids);renderFeed(ids);renderPlaybook(ids);
+ renderBoss(ids);renderRounds(ids);renderRace(ids);renderTaunt(ids);renderBadges(ids);renderFeed(ids);renderPlaybook(ids);prepTips();
 }
 function weekStart(d){const x=parse(d),k=(x.getDay()+6)%7;x.setDate(x.getDate()-k);return ymd(x)}
 function weekScore(id,ws){const s=stats(id),we=add(ws,6),r=s.rows.filter(x=>x.d>=ws&&x.d<=we);
@@ -438,15 +494,15 @@ function plan(id,x){
  const p=S.players[id],s=stats(id),c=x.total,done=new Set((Array.isArray(x.a.done)?x.a.done:Array.isArray(p.done)&&x===s.live[0]?p.done:[]).map(String)),dom=parse(today).getDate();
  const ph=PHASES.findIndex(q=>c<q[2]),phase=PHASES[ph<0?4:ph],mk=c<400?50:c<1650?80:100;
  const todo=[];const due=(k,t)=>{if(!done.has(k))todo.push(`<span class="due">Due</span>${t}`)};
- if(c>=150&&c<250)due('basic','Buy the Basic Store ($27.95/mo) before you pass 250 listings.');
+ if(c>=150&&c<250)due('basic','Buy the '+g('store','Basic Store')+' ($27.95/mo) before you pass 250 listings.');
  if(c>=700&&c<1000)due('premium','Upgrade to the Premium Store ($74.95/mo) before 1,000 listings.');
- if(c>=700)due('business','Watch for "would cause you to exceed the amount you can list". When it shows, switch to a business account: Account Settings → Personal Information → Account Type → Sole Proprietorship.');
- if(c>=400)due('sales','Run sale events: 10% off, back-to-back 3-day sales on all inventory, the whole month scheduled at once.');
+ if(c>=700)due('business',g('limit','Selling limit')+': watch for "would cause you to exceed the amount you can list". When it shows, switch to a '+g('business','business account')+': Account Settings → Personal Information → Account Type → Sole Proprietorship.');
+ if(c>=400)due('sales','Run '+g('sale','sale events')+': 10% off, back-to-back 3-day sales on all inventory, the whole month scheduled at once.');
  if(c>=1800&&c<2000)todo.push('Offers unlock at 2,000: get ready to turn them on.');
- if(c>=2000)due('offers','Offers on: 10% off, automated ON, counteroffers ON, 30 days.');
+ if(c>=2000)due('offers',g('offers','Offers')+' on: 10% off, automated ON, counteroffers ON, 30 days.');
  if(c>=10000)todo.push('At 10,000: check your selling limit. $1M or more → Anchor Store and 250/day to 25,000. Below → end 200 oldest never-sold and relist 200 daily.');
- if(x.day>=14)todo.push('Every ~2 weeks: run the Stock Tracker (qty 0 or delete flagged listings).');
- if(dom>=18&&dom<=20)todo.push('Seller level is re-graded on the 20th: check it in Seller Hub (aim for Above Standard).');
+ if(x.day>=14)todo.push('Every ~2 weeks: run the '+g('stocktracker','Stock Tracker')+' (qty 0 or delete flagged listings).');
+ if(dom>=18&&dom<=20)todo.push(g('level','Seller level')+' is re-graded on the 20th: check it in '+g('sellerhub','Seller Hub')+' (aim for Above Standard).');
  if(dom>=26)todo.push("Schedule next month's sale events before the 1st, with no gaps.");
  const quiet=x.rows.slice(-7);if(c>=300&&quiet.length>=5&&quiet.every(r=>!r.sales))todo.push('No sales in a week: try 7% ads on new listings for a few days.');
  const next=[[100,'100 club'],[250,'Basic Store'],[400,'80% markup'],[1000,'Premium'],[1650,'100% markup'],[2000,'Offers'],[3150,'Scale phase'],[5000,'5K'],[10000,'10K']].find(q=>c<q[0]);
@@ -455,15 +511,15 @@ function plan(id,x){
 function renderPlaybook(ids){
  $('#pb').innerHTML=ids.flatMap(id=>{const L=stats(id).live;return(L.length?L:[acct({store:'',day1:today})]).map(a=>{const x=plan(id,a);
   return `<div class="card pb"><h2>${esc(x.p.name)}'s day</h2>
-  <div class="s">${a.a.store?esc(a.a.store):'store name coming'} · Day ${a.day} · ${x.phase[0]} phase</div>
+  <div class="s">${a.a.store?esc(a.a.store):'store name coming'} · Day ${a.day} · ${g('phase',x.phase[0]+' phase')}</div>
   <div class="steps">${PHASES.map((q,i)=>`<span class="${i<=x.ph?'on':''}"></span>`).join('')}</div><div class="phase">${PHASES.map(q=>`<span>${q[0]}</span>`).join('')}</div>
-  <div class="k"><div><span class="s">List today</span><b>${a.todayTarget}</b></div><div><span class="s">Markup</span><b>${x.mk}%</b></div><div><span class="s">Ad rate</span><b>5%</b></div></div>
+  <div class="k"><div><span class="s">${g('quest','List today')}</span><b>${a.todayTarget}</b></div><div><span class="s">${g('markup','Markup')}</span><b>${x.mk}%</b></div><div><span class="s">${g('ads','Ad rate')}</span><b>5%</b></div></div>
   <p class="s">${fmt(x.c)} live · ${fmt(a.sold)} sold${x.next?` · ${fmt(x.next[0]-x.c)} to ${esc(x.next[1])}`:''}</p>
   <ol>
-   <li><b>Find links:</b> Seller Scanner with one seed: a no-name item, 100+ reviews, $15–30, not sponsored, not a big brand. Collect ~5 sellers, Amazon $15–30.</li>
-   <li><b>List ${a.todayTarget}:</b> Auto Lister at ${x.mk}% markup, 5% ads, Buy It Now only. Check the username card after Sync.</li>
-   <li><b>Batch check:</b> end auctions, big brands/VeRO, licensed characters, "Pack of 60" titles, wireless/Bluetooth/smart items, weapon or gun parts, aid items.</li>
-   <li><b>Orders:</b> Auto Fulfillment first (Max Loss $3). Flagged order: find the same item elsewhere or offer alternatives. Never cancel as "Out of stock".</li>
+   <li><b>Find links:</b> ${g('scanner','Seller Scanner')} with one ${g('seed','seed')}: a no-name item, 100+ reviews, $15–30, not sponsored, not a big brand. Collect ~5 sellers, Amazon $15–30.</li>
+   <li><b>List ${a.todayTarget}:</b> ${g('autolister','Auto Lister')} at ${x.mk}% ${g('markup','markup')}, 5% ${g('ads','ads')}, ${g('bin','Buy It Now')} only. Check the username card after Sync.</li>
+   <li><b>${g('batch','Batch check')}:</b> end auctions, big brands/${g('vero','VeRO')}, licensed characters, "Pack of 60" titles, wireless/Bluetooth/smart items, weapon or gun parts, aid items.</li>
+   <li><b>Orders:</b> ${g('autofulfill','Auto Fulfillment')} first (${g('maxloss','Max Loss')} $3). ${g('flagged','Flagged order')}: find the same item elsewhere or offer alternatives. Never cancel as ${g('oos','"Out of stock"')}.</li>
    ${x.todo.map(t=>`<li>${t}</li>`).join('')}
   </ol></div>`})}).join('')||'<div class="empty">Playbooks appear when players are set up.</div>';
 }
@@ -484,7 +540,22 @@ $('#naform').addEventListener('submit',e=>{e.preventDefault();
  const url='https://github.com/felariop-jpg/drop-league/issues/new?title='+encodeURIComponent(title)+'&body='+encodeURIComponent(body);
  const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();
  $('#na-note').textContent='Opened GitHub in a new tab. Press "Create" there to send it.'});
-window.addEventListener('hashchange',route);route();
+
+const tipbox=document.createElement('div');tipbox.id='tipbox';tipbox.setAttribute('role','tooltip');document.body.appendChild(tipbox);
+let tipEl=null;
+function showTip(el){const k=el.dataset.g;if(!G[k])return;tipEl=el;tipbox.innerHTML='';const b=document.createElement('b');b.textContent=G[k][0];tipbox.append(b,document.createTextNode(G[k][1]));
+ tipbox.style.display='block';const r=el.getBoundingClientRect(),w=tipbox.offsetWidth,h=tipbox.offsetHeight;
+ let x=Math.min(Math.max(8,r.left),innerWidth-w-8),y=r.bottom+8;if(y+h>innerHeight-8)y=Math.max(8,r.top-h-8);tipbox.style.left=x+'px';tipbox.style.top=y+'px'}
+function hideTip(){tipbox.style.display='none';tipEl=null}
+function prepTips(){document.querySelectorAll('[data-g]:not([tabindex])').forEach(el=>{el.tabIndex=0;el.setAttribute('aria-describedby','tipbox')})}
+document.addEventListener('mouseover',e=>{const el=e.target.closest&&e.target.closest('[data-g]');if(el)showTip(el)});
+document.addEventListener('mouseout',e=>{const el=e.target.closest&&e.target.closest('[data-g]');if(el&&!el.contains(e.relatedTarget))hideTip()});
+document.addEventListener('focusin',e=>{const el=e.target.closest&&e.target.closest('[data-g]');if(el)showTip(el)});
+document.addEventListener('focusout',hideTip);
+document.addEventListener('click',e=>{const el=e.target.closest&&e.target.closest('[data-g]');if(el){if(tipEl===el&&tipbox.style.display==='block')hideTip();else showTip(el)}else hideTip()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')hideTip()});
+addEventListener('scroll',hideTip,{passive:true});
+window.addEventListener('hashchange',()=>{route();prepTips()});route();
 const chartRO=new ResizeObserver(()=>renderChart(order()));chartRO.observe($('#chart'));
 render();
 fetch('data.json?t='+Date.now(),{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{
