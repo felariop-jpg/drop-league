@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-03T15:00:00+01:00",
+ "updated": "2026-12-04T18:05:00+01:00",
  "settings": {
   "season": 1,
   "start": "2026-12-02",
@@ -30,7 +30,7 @@
    "art": "tate.png",
    "accounts": [
     {
-     "store": "",
+     "store": "pinemontgoodsco",
      "day1": "2026-12-02",
      "startTotal": 0,
      "done": []
@@ -47,6 +47,16 @@
    "2026-12-02": {
     "total": 944,
     "sold": 9
+   },
+   "2026-12-03": {
+    "total": 1054,
+    "sold": 12
+   }
+  },
+  "pinemontgoodsco": {
+   "2026-12-03": {
+    "total": 20,
+    "sold": 0
    }
   }
  }
