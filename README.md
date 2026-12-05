@@ -1,18 +1,16 @@
 # Drop League
 
-Profit race between Dropanion eBay sellers. First player to **$10,000 total net profit** wins. No end date: the season runs until someone gets there. Milestones on the way go to whoever reaches them first. Stakes: loser pays the tab on a night out.
+Profit race between Dropanion eBay sellers. First player to **$10,000 total net profit** wins. No end date. Milestones and fun badges along the way. Loser pays the tab.
 
-Live site: https://felariop-jpg.github.io/drop-league/
+Hosted on Netlify (deploys from this repo on every push). The old GitHub Pages address forwards there.
 
 Net profit per day = revenue (incl. shipping charged) − source costs (Amazon item + tax + shipping) − eBay and ad fees − refunds.
 
-## Files
-- `data.json`: race settings and players. Each player has any number of `stores` (`name`, eBay `username`, `start`) and a `github` username that's allowed to report for them.
-- `entries/<username>.csv`: one row per day per store, columns `date,revenue,costs,fees,refunds,sales,listings`. Same date twice = the newer row replaces the older.
-- `index.html` + `app.js`: the scoreboard (static, no build step). It computes everything from the files above.
-- `reports.json`: public log of every report the Action logged (issue, sender, days, profit), shown as Recent reports.
-
-## Submitting
-- **Site forms** (Submit numbers tab) open a pre-filled GitHub issue titled `Report: …` or `New store: …`.
-- `.github/workflows/ingest.yml` runs `.github/scripts/ingest.py` on those issues: it checks the author is the store's player (or the repo owner), validates the rows, merges them into the CSV, commits, comments and closes the issue. Errors are commented and the issue stays open; editing it re-runs the check.
-- **Bots** can commit rows straight to `entries/<username>.csv`, or open a `Report: <username> <date>` issue with a ```csv block and a `Store: <username>` line.
+## How it works
+- `index.html` + `app.js`: the site (static, no build step).
+- `data.json`: race settings and players. Each player has a `keyHash` (SHA-256 of their private key; the key itself is never stored) and starting `stores`.
+- `netlify/functions/api.mjs`: the backend. Data lives in Netlify Blobs (store `league`): `entries/<username>` (daily rows), `log` (report history), `stores` (stores added from the site).
+  - `GET /api/data`, `POST /api/whoami`, `POST /api/report`, `POST /api/store`.
+  - Bots: `POST /api/report?store=<username>&key=<key>` with a `text/csv` body (`date,revenue,costs,fees,refunds,sales,listings`).
+- Players sign in by opening their private link once (`/?key=…`); it's remembered on that device. Each key can only report for its own player's stores; the admin (`settings.admin`) can report for anyone.
+- Join requests use a Netlify Form named `join` (email notification set up in Netlify).

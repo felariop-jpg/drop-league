@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0b0e16">
+<script>(function(){var N="__NETLIFY__";if(location.hostname==="felariop-jpg.github.io"&&N.indexOf("__")<0){location.replace(N+location.search+location.hash)}})();</script>
 <title>Drop League · Race to $10K</title>
 <meta name="description" content="Owen vs Tate: first to $10,000 net profit on eBay. Loser pays the tab.">
 <link rel="icon" type="image/png" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -131,7 +132,10 @@ input,select{width:100%;font:16px Archivo,sans-serif;padding:10px 12px;border:1p
 input::placeholder{color:#5c6479}
 textarea{width:100%;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;padding:12px;border:1px solid var(--line2);border-radius:10px;background:var(--bg);color:#c9cfdd;resize:vertical}
 .ai{border-color:rgba(58,209,197,.35);background:linear-gradient(160deg,rgba(58,209,197,.08),var(--panel) 50%)}
-.filled{box-shadow:0 0 0 2px var(--teal)!important}input[type=file]{padding:8px}
+.filled{box-shadow:0 0 0 2px var(--teal)!important}
+.me{display:block;padding:14px 18px;color:#c9cfdd}.me b{color:var(--ink)}
+.me .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--teal);box-shadow:0 0 10px var(--teal);margin-right:8px;vertical-align:1px}
+button.lnk{background:none;border:0;color:var(--teal);font:inherit;font-weight:700;cursor:pointer;padding:0;text-decoration:underline;text-underline-offset:3px}input[type=file]{padding:8px}
 input:focus,select:focus{border-color:var(--teal);outline:none;box-shadow:0 0 0 3px rgba(58,209,197,.2)}
 button.go{font:800 15px Archivo,sans-serif;min-height:44px;padding:10px 20px;border:0;border-radius:999px;background:var(--red);color:#1a0d08;cursor:pointer;box-shadow:0 8px 24px -10px var(--red);transition:transform .15s}
 button.go:hover{transform:translateY(-1px)}button.go:disabled{opacity:.35;cursor:not-allowed;transform:none;box-shadow:none}
@@ -165,7 +169,7 @@ a{color:var(--teal);font-weight:700;text-decoration-thickness:1px;text-underline
   <ol class="board" id="board"></ol>
   <div class="card"><h2>Milestones</h2><p class="note" style="margin:-6px 0 12px">First to each one claims it. $10,000 ends the season.</p><div class="ms" id="ms"></div></div>
   <div class="card"><h2>Profit over time</h2><div class="fig" id="chart"></div><div class="legend" id="legend"></div></div>
-  <div class="card"><h2>Recent reports</h2><p class="note" style="margin:-6px 0 10px">Every report links to the GitHub issue it came from, so anyone can check the numbers.</p><ul class="feed" id="feed"></ul></div>
+  <div class="card"><h2>Recent reports</h2><p class="note" style="margin:-6px 0 10px">Every report, with who sent it and when, so you can check each other.</p><ul class="feed" id="feed"></ul></div>
   <div class="card how">
    <details><summary>How the race works</summary>
     <ul class="rules">
@@ -189,9 +193,9 @@ a{color:var(--teal);font-weight:700;text-decoration-thickness:1px;text-underline
  </div>
 
  <div id="v-sub" hidden>
-  <p class="note" style="margin:-4px 0 16px">Each form opens a pre-filled GitHub issue in a new tab. Press <b>Create</b> there and the numbers are checked and added in about a minute. You need to be signed in to <span data-g="github">GitHub</span> with an account that's in the league.</p>
+  <div class="card me" id="me">Checking who you are…</div>
   <div class="card ai"><h2>Let your AI do it</h2>
-   <p style="margin:0 0 12px;color:#c9cfdd">Paste this into Claude (with Claude in Chrome on, so it can use your signed-in browser) or any AI agent that can browse. It pulls the day's numbers from Dropanion, eBay and Amazon and fills in the form for you. All you do is approve the GitHub step.</p>
+   <p style="margin:0 0 12px;color:#c9cfdd">Paste this into Claude (with Claude in Chrome on, so it can use your signed-in browser) or any AI agent that can browse. It pulls the day's numbers from Dropanion, eBay and Amazon and fills in the form and saves it for you. The prompt includes your private link, so keep it to yourself.</p>
    <div class="row"><div><label for="a-store">Store</label><select id="a-store"></select></div>
     <div><label for="a-date">Day</label><input id="a-date" type="date"></div></div>
    <textarea id="a-prompt" readonly rows="14" aria-label="Prompt to paste into your AI"></textarea>
@@ -237,7 +241,7 @@ a{color:var(--teal);font-weight:700;text-decoration-thickness:1px;text-underline
       <div><label for="c-file">CSV file</label><input id="c-file" type="file" accept=".csv,text/csv"></div></div>
      <div class="msg" id="c-msg" role="status"></div>
      <button class="go" id="c-go" type="button" disabled>Send CSV</button>
-     <p class="note">A bot with access to the repo can skip the form and commit straight to <code>entries/&lt;ebay-username&gt;.csv</code> (same columns, one row per day).</p>
+     <p class="note">Bots can post a CSV straight to <code>/api/report?store=&lt;ebay-username&gt;&amp;key=&lt;your key&gt;</code> with <code>Content-Type: text/csv</code>.</p>
     </div>
     <div class="card"><h2>Add a store</h2>
      <form id="fstore" novalidate>
@@ -248,9 +252,20 @@ a{color:var(--teal);font-weight:700;text-decoration-thickness:1px;text-underline
       <button class="go" type="submit">Add store</button>
       <div class="msg" id="s-msg" role="status"></div>
      </form>
-     <p class="note">Every store counts toward your total. New to the league? <a href="https://github.com/felariop-jpg/drop-league/issues/new?template=join-league.yml" target="_blank" rel="noopener">Request to join</a>.</p>
+     <p class="note">Every store counts toward your total.</p>
     </div>
    </div>
+  </div>
+  <div class="card" style="margin-top:16px"><h2>Join the league</h2>
+   <p style="margin:0 0 12px;color:#c9cfdd">Know someone starting on Dropanion? They fill this in, Owen gets an email, and once he approves they get their own pixel fighter and private link.</p>
+   <form id="fjoin" name="join" method="POST" data-netlify="true" netlify-honeypot="company">
+    <input type="hidden" name="form-name" value="join"><p hidden><label>Leave empty <input name="company"></label></p>
+    <div class="row"><div><label for="j-name">Name</label><input id="j-name" name="name" required maxlength="40"></div>
+     <div><label for="j-ebay">eBay username (if you have one)</label><input id="j-ebay" name="ebay" maxlength="64" autocapitalize="off"></div></div>
+    <div class="row"><div><label for="j-day1">Dropanion Day 1</label><input id="j-day1" name="day1" type="date"></div>
+     <div><label for="j-contact">How Owen can reach you</label><input id="j-contact" name="contact" maxlength="80" placeholder="phone, Instagram, email…"></div></div>
+    <button class="go" type="submit">Request to join</button><div class="msg" id="j-msg" role="status"></div>
+   </form>
   </div>
  </div>
  <p class="note" id="upd" style="margin-top:18px"></p>

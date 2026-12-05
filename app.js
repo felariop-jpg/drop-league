@@ -1,7 +1,7 @@
 /* Drop League scoreboard. Reads data.json, entries/<store>.csv and reports.json; everything shown is computed here. */
 const REPO='felariop-jpg/drop-league',COLS=['date','revenue','costs','fees','refunds','sales','listings'];
 const COLORS=['#ff6b4a','#3ad1c5','#9b8cff','#f5c451','#6fd07f','#ff8fc8'];
-let D,TZ='America/New_York',ROWS={},LOG=[],W,LP=null,CW=0;
+let D,TZ='America/New_York',ROWS={},LOG=[],W,LP=null,CW=0,ME=null,KEY=null,STATIC=false;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const usd=(x,c=2)=>(x<0?'−':'')+'$'+Math.abs(x).toLocaleString('en-US',{minimumFractionDigits:c,maximumFractionDigits:c});
@@ -23,7 +23,7 @@ const G={
  refunds:['Refunds','Money you sent back to buyers that day (returns, cancellations, cases).'],
  listings:['Live listings','How many items are for sale in your store right now. Your eBay page shows it as "Search all N items". Info only, not scored.'],
  pace:['Projected finish','At your last 7 days\' average daily profit, the day you\'d reach $10,000. It moves as you grow.'],
- github:['GitHub','Where this site lives. A free account lets you submit numbers; Owen adds your username to the league so only you can report for your stores.'],
+ privlink:['Private link','Your personal link to this site with a secret key in it. Open it once on each device and the site knows it\'s you. Don\'t share it: anyone with it can report as you.'],
  checkin:['Check-in','A store is checked in once yesterday\'s numbers (or today\'s) are in. A $0 day counts.'],
  milestone:['Milestone','Profit checkpoints on the way to $10,000. The first player to reach each one claims it for good.']
 };
@@ -56,7 +56,8 @@ function parseCSV(text){
  return Object.values(out).sort((a,b)=>a.date<b.date?-1:1);
 }
 const toCSV=rows=>[COLS.join(','),...rows.map(r=>COLS.map(c=>c==='date'?r.date:+(+r[c]).toFixed(2)).join(','))].join('\n');
-const issueURL=(title,body)=>'https://github.com/'+REPO+'/issues/new?title='+encodeURIComponent(title)+'&body='+encodeURIComponent(body);
+const api=async(path,body)=>{const r=await fetch('/api/'+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({key:KEY,...body})});
+ const j=await r.json().catch(()=>({ok:false,error:'The server didn\'t answer. Try again in a minute.'}));if(!r.ok||j.ok===false)throw new Error(j.error||'Something went wrong.');return j};
 
 /* numbers */
 const ebay=u=>'https://www.ebay.com/usr/'+encodeURIComponent(u);
@@ -175,9 +176,9 @@ function renderFeed(){
   const span=r.from===r.to?nice(r.from):nice(r.from)+'–'+nice(r.to);
   const when=new Date(r.at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:TZ});
   return '<li><div><b>'+esc(w.player)+'</b> · '+slink(r.store,w.store)+' · '+span+(r.replaced?' <span class="note">(correction)</span>':'')
-   +'<div class="w">sent by @'+esc(r.by)+', '+when+' ET'+(r.issue?' · <a href="https://github.com/'+REPO+'/issues/'+r.issue+'" target="_blank" rel="noopener">issue #'+r.issue+'</a>':'')+'</div></div>'
+   +'<div class="w">sent by '+esc(r.by)+', '+when+' ET'+(r.days>1?' · '+r.days+' days':'')+'</div></div>'
    +'<div class="p'+(r.profit<0?' neg':'')+'">'+usd(r.profit)+'</div></li>'}).join('')
-  :'<li><div class="note">No reports yet. Rows a bot commits straight to the CSV files don\'t show here.</div></li>'}
+  :'<li><div class="note">No reports yet.</div></li>'}
 
 function chart(P){
  const el=$('#chart'),S=D.settings,any=P.some(p=>p.stores.some(s=>s.rows.length));
@@ -258,11 +259,11 @@ function renderBadges(P){
 
 /* forms */
 let formsReady=false;
-const storeOptions=P=>P.map(p=>'<optgroup label="'+esc(p.name)+'">'+p.stores.map(s=>'<option value="'+esc(s.username)+'">'+esc(s.name)+'</option>').join('')+'</optgroup>').join('');
+const storeOptions=P=>P.filter(p=>!ME||ME.admin||p.id===ME.player).slice().sort((x,y)=>(ME&&y.id===ME.player)-(ME&&x.id===ME.player)).map(p=>'<optgroup label="'+esc(p.name)+'">'+p.stores.map(s=>'<option value="'+esc(s.username)+'">'+esc(s.name)+'</option>').join('')+'</optgroup>').join('');
 function fillForms(P){
  if(formsReady)return;formsReady=true;
  $('#d-store').innerHTML=$('#c-store').innerHTML=$('#a-store').innerHTML=storeOptions(P);
- $('#s-player').innerHTML=Object.entries(D.players).map(([id,p])=>'<option value="'+id+'">'+esc(p.name)+'</option>').join('');
+  $('#s-player').innerHTML=Object.entries(D.players).filter(([id])=>!ME||ME.admin||id===ME.player).map(([id,p])=>'<option value="'+id+'">'+esc(p.name)+'</option>').join('');
  $('#d-date').value=add(W.today,-1);$('#d-date').max=W.today;$('#d-date').min=D.settings.start;$('#s-start').value=W.today;$('#s-start').max=W.today;
  let armed=false;
  const lastListings=u=>{const s=storeStats(allStores().find(x=>x.username===u));return s.listings};
@@ -290,17 +291,19 @@ function fillForms(P){
    m.textContent=plural(rows.length,'day')+' ('+nice(rows[0].date)+' to '+nice(rows[rows.length-1].date)+') · net profit '+usd(p);
    $('#c-go').disabled=false;$('#c-go').onclick=()=>{const u=$('#c-store').value;send('Report: '+u+' '+rows[0].date+(rows.length>1?' to '+rows[rows.length-1].date:''),u,rows,m)}}
    catch(err){m.className='msg err';m.textContent=err.message}})};
- setupAI();prefillFromLink();
+ setupAI();prefillFromLink();setupJoin();
  $('#fstore').onsubmit=e=>{e.preventDefault();const m=$('#s-msg');m.className='msg err';
   const pid=$('#s-player').value,name=$('#s-name').value.trim(),user=$('#s-user').value.trim().toLowerCase().replace(/^@/,''),start=$('#s-start').value;
   if(!name)return m.textContent='Give the store a name.';
   if(!/^[a-z0-9][a-z0-9._-]{1,63}$/.test(user))return m.textContent='eBay username: letters, numbers, dots, dashes or underscores.';
   if(allStores().some(s=>s.username===user))return m.textContent='That store is already in the league.';
   if(!start||start>W.today)return m.textContent='Pick a start date that isn\'t in the future.';
-  const body='Player: '+pid+'\nStore name: '+name+'\neBay username: '+user+'\nStart date: '+start+'\n\nSent from the Drop League site.';
-  open(issueURL('New store: '+pid+' | '+name,body),'_blank','noopener');m.className='msg';m.textContent='GitHub opened in a new tab. Press Create and the store appears on the board in about a minute.'};
+  if(!KEY)return m.textContent='Open your private link first so the site knows who you are.';
+  m.className='msg';m.textContent='Adding…';
+  api('store',{player:pid,name,username:user,start}).then(j=>{m.className='msg';m.textContent='Added '+j.name+'. '+j.player+' now has '+plural(j.count,'store')+' in the race.';
+   $('#s-name').value='';$('#s-user').value='';formsReady=false;reload()}).catch(err=>{m.className='msg err';m.textContent=err.message})};
 }
-const SITE='https://felariop-jpg.github.io/drop-league/';
+const SITE=location.origin+location.pathname;
 function aiPrompt(u,d){
  const st=allStores().find(s=>s.username===u),owner=Object.values(D.players).find(p=>(p.stores||[]).includes(st));
  return `Get my Drop League numbers for one day and submit them for me.
@@ -317,9 +320,11 @@ Day: ${d} (${nice(d)}, US Eastern time)
    If the dashboard doesn't show one of these, get it from eBay Seller Hub instead: open each order; fees = what the buyer paid (minus tax) minus "Order earnings". Amazon costs are in my Amazon order history.
 2. Live listings: open https://www.ebay.com/usr/${u} and read the number in the search box ("Search all N items").
 3. Open this link with the numbers filled in (plain numbers, no $ or commas):
-   ${SITE}?report=${u},${d},REVENUE,COSTS,FEES,REFUNDS,SALES,LISTINGS#submit
-   Check the Daily report form shows the right store, day and numbers, press "Send report" (if every number is 0, press it twice to confirm a $0 day). A GitHub page opens: press "Create" to submit. I'm signed in to GitHub there.
-4. Tell me revenue, costs, fees, refunds, sales, listings and net profit (revenue - costs - fees - refunds), and give me the GitHub issue link.
+   ${SITE}?${KEY?'key='+KEY+'&':''}report=${u},${d},REVENUE,COSTS,FEES,REFUNDS,SALES,LISTINGS#submit
+   Check the Daily report form shows the right store, day and numbers, then press "Send report" (if every number is 0, press it twice to confirm a $0 day). It saves straight away and says "Saved".
+4. Tell me revenue, costs, fees, refunds, sales, listings and net profit (revenue - costs - fees - refunds).
+
+That link contains my private key. Use it only for this, and don't post it anywhere.
 
 Rules: only read in Dropanion, eBay and Amazon. Don't change any listing, order, price or setting, and don't message buyers. If a number is unclear, tell me instead of guessing.`}
 function setupAI(){
@@ -330,6 +335,11 @@ function setupAI(){
   try{await navigator.clipboard.writeText(t.value)}catch(e){t.select();document.execCommand('copy')}
   $('#a-msg').className='msg';$('#a-msg').textContent='Copied. Paste it into your AI.'};
 }
+function setupJoin(){const f=$('#fjoin'),m=$('#j-msg');if(!f)return;
+ f.onsubmit=e=>{e.preventDefault();if(!$('#j-name').value.trim()){m.className='msg err';m.textContent='Add your name.';return}
+  m.className='msg';m.textContent='Sending…';
+  fetch('/',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams(new FormData(f)).toString()})
+   .then(r=>{if(!r.ok)throw 0;f.reset();m.textContent='Sent. Owen will get back to you.'}).catch(()=>{m.className='msg err';m.textContent="Couldn't send that. Text Owen instead."})}}
 function prefillFromLink(){
  const q=new URLSearchParams(location.search).get('report');if(!q)return;
  const v=q.split(',').map(x=>x.trim().replace(/[$]/g,'')),m=$('#d-msg');
@@ -344,10 +354,11 @@ function prefillFromLink(){
  setTimeout(()=>$('#fday').scrollIntoView({behavior:'smooth',block:'center'}),300);
 }
 function send(title,u,rows,m){
- const body='Store: '+u+'\n\n```csv\n'+toCSV(rows)+'\n```\n\nSent from the Drop League site.';
- const url=issueURL(title,body);
- if(url.length>7800){m.className='msg err';m.textContent='Too many rows for one submission. Split the file, or commit it to entries/'+u+'.csv.';return}
- open(url,'_blank','noopener');m.className='msg';m.textContent='GitHub opened in a new tab. Press Create and the numbers are added in about a minute.'}
+ if(!KEY){m.className='msg err';m.textContent='Open your private link first so the site knows who you are.';return}
+ m.className='msg';m.textContent='Saving…';
+ api('report',{store:u,rows:rows.map(r=>Object.fromEntries(COLS.map(c=>[c,r[c]])))}).then(j=>{
+  m.className='msg';m.textContent='Saved ✓ '+plural(j.days,'day')+' for '+j.store+(j.replaced?' ('+j.replaced+' corrected)':'')+' · net profit '+usd(j.profit)+'. The scoreboard is updated.';
+  document.querySelectorAll('.filled').forEach(e=>e.classList.remove('filled'));reload()}).catch(err=>{m.className='msg err';m.textContent=err.message})}
 
 /* tabs */
 function route(){const v=location.hash==='#submit'?'sub':location.hash==='#badges'?'bd':'sb';
@@ -356,17 +367,40 @@ function route(){const v=location.hash==='#submit'?'sub':location.hash==='#badge
 addEventListener('hashchange',()=>{route();scrollTo(0,0)});
 let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{const w=$('#chart').clientWidth;if(LP&&w&&w!==CW)chart(LP)},150)});
 
+/* who's here: a private link (?key=) is remembered on this device */
+async function signIn(){
+ const q=new URLSearchParams(location.search),k=q.get('key');
+ try{if(k)localStorage.setItem('dl-key',k);KEY=k||localStorage.getItem('dl-key')}catch(e){KEY=k}
+ if(k){q.delete('key');history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+location.hash)}
+ if(!KEY||STATIC){ME=null;return}
+ try{ME=await api('whoami',{})}catch(e){ME=null;if(k)KEY=null;try{if(String(e.message).includes('valid'))localStorage.removeItem('dl-key')}catch(_){};KEY=null}
+}
+function renderMe(){
+ const el=$('#me');if(!el)return;
+ if(STATIC){el.innerHTML='<b>Preview mode.</b> Reports can\'t be saved from this copy of the site.';return}
+ el.innerHTML=ME?'<span class="dot"></span>Signed in as <b>'+esc(ME.name)+'</b> on this device'+(ME.admin?' (league admin: you can report for any store)':'')+'. <button class="lnk" id="signout" type="button">Sign out</button>'
+  :'<b>Open your <span data-g="privlink">private link</span> to submit.</b> Owen sends each player their own. Open it once on each device you use and the site remembers you.';
+ const so=$('#signout');if(so)so.onclick=()=>{try{localStorage.removeItem('dl-key')}catch(e){}KEY=null;ME=null;formsReady=false;render();renderMe()};
+ tipify();
+}
+async function fetchData(){
+ const bust='?t='+Date.now();
+ try{const r=await fetch('/api/data'+bust);if(!r.ok)throw 0;D=await r.json();STATIC=false;
+  ROWS={};for(const [u,rows] of Object.entries(D.entries||{}))ROWS[u]=rows.map(o=>({...o,profit:o.revenue-o.costs-o.fees-o.refunds})).sort((a,b)=>a.date<b.date?-1:1);
+  LOG=D.log||[]}
+ catch(e){STATIC=true;D=await (await fetch('data.json'+bust)).json();ROWS={};LOG=[];allStores().forEach(s=>ROWS[s.username]=[])}
+ TZ=D.settings.tz||TZ;
+}
+async function reload(){await fetchData();render();renderMe();
+ const last=Object.values(ROWS).flat().map(r=>r.date).sort().pop();
+ $('#upd').textContent=last?'Latest numbers: '+nice(last)+'. Profits are self-reported; every report is listed under Recent reports.':'No numbers reported yet.'}
+
 /* load */
 (async()=>{
  route();tipify();
  try{
-  const bust='?t='+Date.now();
-  D=await (await fetch('data.json'+bust)).json();TZ=D.settings.tz||TZ;
-  const [log]=await Promise.all([
-   fetch('reports.json'+bust).then(r=>r.ok?r.json():[]).catch(()=>[]),
-   ...allStores().map(async s=>{try{const r=await fetch('entries/'+encodeURIComponent(s.username)+'.csv'+bust);ROWS[s.username]=r.ok?parseCSV(await r.text()):[]}catch(e){ROWS[s.username]=[]}})]);
-  LOG=Array.isArray(log)?log:[];
-  render();
+  await fetchData();await signIn();
+  render();renderMe();
   const last=Object.values(ROWS).flat().map(r=>r.date).sort().pop();
   $('#upd').textContent=last?'Latest numbers: '+nice(last)+'. Profits are self-reported; every report is listed under Recent reports.':'No numbers reported yet.';
  }catch(e){$('#board').innerHTML='<li class="empty">Couldn\'t load the scoreboard. Refresh in a minute.</li>';console.error(e)}
