@@ -6,12 +6,15 @@
   "tz": "America/New_York",
   "stakes": "Loser pays the tab on a night out",
   "milestones": [
+   1,
    100,
    250,
    500,
+   750,
    1000,
    2500,
    5000,
+   7500,
    10000
   ]
  },

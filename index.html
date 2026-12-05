@@ -38,7 +38,7 @@ h2{font-size:13px;line-height:1.2;margin:0 0 14px;color:var(--mute);letter-spaci
 .tabs a{font-weight:700;text-decoration:none;color:var(--mute);padding:8px 18px;min-height:40px;display:inline-flex;align-items:center;justify-content:center;border-radius:999px;transition:color .2s,background .2s}
 .tabs a:hover{color:var(--ink)}
 .tabs a[aria-current=page]{background:var(--ink);color:var(--bg)}
-@media(max-width:600px){.tabs{display:flex}.tabs a{flex:1 1 0;padding:8px 6px}}
+@media(max-width:600px){.tabs{display:flex}.tabs a{flex:1 1 0;padding:8px 6px}.tabs .lg{display:none}}
 a:focus-visible,button:focus-visible,input:focus,select:focus{outline:2px solid var(--teal);outline-offset:2px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:clamp(16px,2.4vw,24px);margin-bottom:16px}
 /* race banner */
@@ -95,6 +95,17 @@ a:focus-visible,button:focus-visible,input:focus,select:focus{outline:2px solid 
 .ms b{display:block;font-size:17px;color:var(--ink);font-variant-numeric:tabular-nums}
 .ms .got{border-color:rgba(245,196,81,.55);background:linear-gradient(160deg,rgba(245,196,81,.2),rgba(245,196,81,.04));color:#ffe7a8}
 .ms .got b{color:var(--gold)}.ms .got b::after{content:" ★"}
+.ms i{display:block;font-style:normal;font-size:12px;font-weight:600;opacity:.8;margin-bottom:2px}
+.bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:12px;margin-bottom:16px}
+.bdg{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:grid;grid-template-columns:48px minmax(0,1fr);gap:4px 14px;align-items:start}
+.bdg .ic{grid-row:span 3;width:48px;height:48px;border-radius:12px;display:grid;place-items:center;font-size:26px;background:var(--panel2);border:1px solid var(--line2);filter:grayscale(1);opacity:.45}
+.bdg b{font-size:15px}.bdg p{margin:0;font-size:13px;color:var(--mute);line-height:1.4}
+.bdg .who{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.bdg .who span{font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;border:1px solid currentColor}
+.bdg .who .lock{color:var(--mute);border-style:dashed;font-weight:600}
+.bdg.on{border-color:rgba(245,196,81,.35);background:linear-gradient(160deg,rgba(245,196,81,.08),var(--panel) 55%)}
+.bdg.on .ic{filter:none;opacity:1;background:radial-gradient(circle,rgba(245,196,81,.25),var(--panel2) 70%);border-color:rgba(245,196,81,.5)}
+.tally{display:flex;flex-wrap:wrap;gap:8px 20px;font-weight:700}.tally span{font-family:"Rubik Mono One";font-size:22px}
 /* chart */
 .fig{position:relative}.fig svg{display:block;width:100%;height:auto;overflow:visible}
 .legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;font-weight:700;margin-top:10px}
@@ -145,7 +156,7 @@ a{color:var(--teal);font-weight:700;text-decoration-thickness:1px;text-underline
 <body>
 <section class="band"><div class="wrap">
  <div class="top"><div><h1>Drop League</h1><div class="meta" id="season">Race to $10,000 net profit · loading…</div></div><div class="stake" id="stake" hidden></div></div>
- <nav class="tabs"><a href="#scoreboard" id="t-sb">Scoreboard</a><a href="#submit" id="t-sub">Submit numbers</a></nav>
+ <nav class="tabs"><a href="#scoreboard" id="t-sb">Scoreboard</a><a href="#badges" id="t-bd">Badges</a><a href="#submit" id="t-sub">Submit<span class="lg">&nbsp;numbers</span></a></nav>
 
  <div id="v-sb">
   <div id="winner"></div>
@@ -169,6 +180,12 @@ a{color:var(--teal);font-weight:700;text-decoration-thickness:1px;text-underline
     </ul>
    </details>
   </div>
+ </div>
+
+ <div id="v-bd" hidden>
+  <div class="card race" id="bd-sum"></div>
+  <div class="bgrid" id="bd-grid"></div>
+  <p class="note">Badges are just for bragging. They don't count toward the race. They're worked out from your reports, so they show up the morning after you earn them.</p>
  </div>
 
  <div id="v-sub" hidden>
