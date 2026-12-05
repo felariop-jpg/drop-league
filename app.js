@@ -199,7 +199,7 @@ let formsReady=false;
 const storeOptions=P=>P.map(p=>'<optgroup label="'+esc(p.name)+'">'+p.stores.map(s=>'<option value="'+esc(s.username)+'">'+esc(s.name)+'</option>').join('')+'</optgroup>').join('');
 function fillForms(P){
  if(formsReady)return;formsReady=true;
- $('#d-store').innerHTML=$('#c-store').innerHTML=storeOptions(P);
+ $('#d-store').innerHTML=$('#c-store').innerHTML=$('#a-store').innerHTML=storeOptions(P);
  $('#s-player').innerHTML=Object.entries(D.players).map(([id,p])=>'<option value="'+id+'">'+esc(p.name)+'</option>').join('');
  $('#d-date').value=add(W.today,-1);$('#d-date').max=W.today;$('#d-date').min=D.settings.start;$('#s-start').value=W.today;$('#s-start').max=W.today;
  let armed=false;
@@ -228,6 +228,7 @@ function fillForms(P){
    m.textContent=plural(rows.length,'day')+' ('+nice(rows[0].date)+' to '+nice(rows[rows.length-1].date)+') · net profit '+usd(p);
    $('#c-go').disabled=false;$('#c-go').onclick=()=>{const u=$('#c-store').value;send('Report: '+u+' '+rows[0].date+(rows.length>1?' to '+rows[rows.length-1].date:''),u,rows,m)}}
    catch(err){m.className='msg err';m.textContent=err.message}})};
+ setupAI();prefillFromLink();
  $('#fstore').onsubmit=e=>{e.preventDefault();const m=$('#s-msg');m.className='msg err';
   const pid=$('#s-player').value,name=$('#s-name').value.trim(),user=$('#s-user').value.trim().toLowerCase().replace(/^@/,''),start=$('#s-start').value;
   if(!name)return m.textContent='Give the store a name.';
@@ -236,6 +237,49 @@ function fillForms(P){
   if(!start||start>W.today)return m.textContent='Pick a start date that isn\'t in the future.';
   const body='Player: '+pid+'\nStore name: '+name+'\neBay username: '+user+'\nStart date: '+start+'\n\nSent from the Drop League site.';
   open(issueURL('New store: '+pid+' | '+name,body),'_blank','noopener');m.className='msg';m.textContent='GitHub opened in a new tab. Press Create and the store appears on the board in about a minute.'};
+}
+const SITE='https://felariop-jpg.github.io/drop-league/';
+function aiPrompt(u,d){
+ const st=allStores().find(s=>s.username===u),owner=Object.values(D.players).find(p=>(p.stores||[]).includes(st));
+ return `Get my Drop League numbers for one day and submit them for me.
+
+Store: ${st.name} (eBay username: ${u})
+Day: ${d} (${nice(d)}, US Eastern time)
+
+1. Open Dropanion's Profit Dashboard for this eBay account and look at that day only. Add up, for the day:
+   - revenue = what buyers paid (item price + any shipping they paid), NOT sales tax
+   - costs = the Amazon order totals for those orders, including tax and shipping
+   - fees = eBay selling fees + Promoted Listings (ad) fees
+   - refunds = money sent back to buyers that day (0 if none)
+   - sales = number of orders
+   If the dashboard doesn't show one of these, get it from eBay Seller Hub instead: open each order; fees = what the buyer paid (minus tax) minus "Order earnings". Amazon costs are in my Amazon order history.
+2. Live listings: open https://www.ebay.com/usr/${u} and read the number in the search box ("Search all N items").
+3. Open this link with the numbers filled in (plain numbers, no $ or commas):
+   ${SITE}?report=${u},${d},REVENUE,COSTS,FEES,REFUNDS,SALES,LISTINGS#submit
+   Check the Daily report form shows the right store, day and numbers, press "Send report" (if every number is 0, press it twice to confirm a $0 day). A GitHub page opens: press "Create" to submit. I'm signed in to GitHub there.
+4. Tell me revenue, costs, fees, refunds, sales, listings and net profit (revenue - costs - fees - refunds), and give me the GitHub issue link.
+
+Rules: only read in Dropanion, eBay and Amazon. Don't change any listing, order, price or setting, and don't message buyers. If a number is unclear, tell me instead of guessing.`}
+function setupAI(){
+ $('#a-date').value=add(W.today,-1);$('#a-date').max=W.today;$('#a-date').min=D.settings.start;
+ const upd=()=>{$('#a-prompt').value=aiPrompt($('#a-store').value,$('#a-date').value||add(W.today,-1));$('#a-msg').textContent=''};
+ $('#a-store').onchange=upd;$('#a-date').oninput=upd;upd();
+ $('#a-copy').onclick=async()=>{const t=$('#a-prompt');
+  try{await navigator.clipboard.writeText(t.value)}catch(e){t.select();document.execCommand('copy')}
+  $('#a-msg').className='msg';$('#a-msg').textContent='Copied. Paste it into your AI.'};
+}
+function prefillFromLink(){
+ const q=new URLSearchParams(location.search).get('report');if(!q)return;
+ const v=q.split(',').map(x=>x.trim().replace(/[$]/g,'')),m=$('#d-msg');
+ const [u,d,...nums]=v;
+ if(!allStores().some(s=>s.username===u)){m.className='msg err';m.textContent='The link names a store that isn\'t in the league: '+u;return}
+ location.hash='#submit';
+ $('#d-store').value=u;$('#d-store').dispatchEvent(new Event('change'));
+ if(/^\d{4}-\d{2}-\d{2}$/.test(d||''))$('#d-date').value=d;
+ ['revenue','costs','fees','refunds','sales','listings'].forEach((c,i)=>{if(nums[i]!==undefined&&nums[i]!==''){const el=$('#d-'+c);el.value=nums[i];el.classList.add('filled')}});
+ $('#d-revenue').dispatchEvent(new Event('input'));
+ m.className='msg';m.textContent='Filled in from your link. Check the numbers, then press Send report.';
+ setTimeout(()=>$('#fday').scrollIntoView({behavior:'smooth',block:'center'}),300);
 }
 function send(title,u,rows,m){
  const body='Store: '+u+'\n\n```csv\n'+toCSV(rows)+'\n```\n\nSent from the Drop League site.';

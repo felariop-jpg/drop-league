@@ -116,7 +116,10 @@ summary{font-weight:700;cursor:pointer;min-height:40px;display:flex;align-items:
 .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:12px}
 label{display:block;font-size:13px;font-weight:600;color:var(--mute)}
 input,select{width:100%;font:16px Archivo,sans-serif;padding:10px 12px;border:1px solid var(--line2);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px;margin-top:5px}
-input::placeholder{color:#5c6479}input[type=file]{padding:8px}
+input::placeholder{color:#5c6479}
+textarea{width:100%;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;padding:12px;border:1px solid var(--line2);border-radius:10px;background:var(--bg);color:#c9cfdd;resize:vertical}
+.ai{border-color:rgba(58,209,197,.35);background:linear-gradient(160deg,rgba(58,209,197,.08),var(--panel) 50%)}
+.filled{box-shadow:0 0 0 2px var(--teal)!important}input[type=file]{padding:8px}
 input:focus,select:focus{border-color:var(--teal);outline:none;box-shadow:0 0 0 3px rgba(58,209,197,.2)}
 button.go{font:800 15px Archivo,sans-serif;min-height:44px;padding:10px 20px;border:0;border-radius:999px;background:var(--red);color:#1a0d08;cursor:pointer;box-shadow:0 8px 24px -10px var(--red);transition:transform .15s}
 button.go:hover{transform:translateY(-1px)}button.go:disabled{opacity:.35;cursor:not-allowed;transform:none;box-shadow:none}
@@ -169,6 +172,14 @@ a{color:var(--teal);font-weight:700;text-decoration-thickness:1px;text-underline
 
  <div id="v-sub" hidden>
   <p class="note" style="margin:-4px 0 16px">Each form opens a pre-filled GitHub issue in a new tab. Press <b>Create</b> there and the numbers are checked and added in about a minute. You need to be signed in to <span data-g="github">GitHub</span> with an account that's in the league.</p>
+  <div class="card ai"><h2>Let your AI do it</h2>
+   <p style="margin:0 0 12px;color:#c9cfdd">Paste this into Claude (with Claude in Chrome on, so it can use your signed-in browser) or any AI agent that can browse. It pulls the day's numbers from Dropanion, eBay and Amazon and fills in the form for you. All you do is approve the GitHub step.</p>
+   <div class="row"><div><label for="a-store">Store</label><select id="a-store"></select></div>
+    <div><label for="a-date">Day</label><input id="a-date" type="date"></div></div>
+   <textarea id="a-prompt" readonly rows="14" aria-label="Prompt to paste into your AI"></textarea>
+   <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px"><button class="go" id="a-copy" type="button">Copy prompt</button><span class="msg" id="a-msg" role="status" style="margin:0"></span></div>
+   <p class="note" style="margin-bottom:0">Want it hands-off? In Claude you can make it a scheduled task: paste the prompt and ask it to run every morning, with the day changed to "yesterday".</p>
+  </div>
   <div class="card guide"><h2>Where to find your numbers</h2>
    <div class="grid2" style="gap:6px 24px">
     <div><b>Easiest: Dropanion's Profit Dashboard</b>
