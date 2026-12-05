@@ -59,6 +59,8 @@ const toCSV=rows=>[COLS.join(','),...rows.map(r=>COLS.map(c=>c==='date'?r.date:+
 const issueURL=(title,body)=>'https://github.com/'+REPO+'/issues/new?title='+encodeURIComponent(title)+'&body='+encodeURIComponent(body);
 
 /* numbers */
+const ebay=u=>'https://www.ebay.com/usr/'+encodeURIComponent(u);
+const slink=(u,name,cls)=>'<a class="slink'+(cls?' '+cls:'')+'" href="'+ebay(u)+'" target="_blank" rel="noopener" title="Open '+esc(name)+' on eBay">'+esc(name)+'</a>';
 const allStores=()=>Object.values(D.players).flatMap(p=>p.stores||[]);
 const winLabel=()=>W.days<7?'Since '+nice(D.settings.start):'Last 7 days';
 function storeStats(s){
@@ -106,7 +108,7 @@ function renderCheckin(P){
  const y=add(W.today,-1);let missing=0;
  $('#checkin').innerHTML='<span class="lbl"><span data-g="checkin">Today\'s check-in</span></span>'+P.flatMap(p=>p.stores.map(s=>{
   const ok=(ROWS[s.username]||[]).some(r=>r.date>=y);if(!ok)missing++;
-  return '<span class="chip '+(ok?'in':'out')+'" title="'+(s.last?'Last report: '+nice(s.last):'No reports yet')+'"><span class="m" aria-hidden="true">'+(ok?'✓':'✗')+'</span><span class="sr">'+(ok?'In: ':'Missing: ')+'</span>'+esc(p.name)+' · '+esc(s.name)+'</span>'})).join('')
+  return '<span class="chip '+(ok?'in':'out')+'" title="'+(s.last?'Last report: '+nice(s.last):'No reports yet')+'"><span class="m" aria-hidden="true">'+(ok?'✓':'✗')+'</span><span class="sr">'+(ok?'In: ':'Missing: ')+'</span>'+esc(p.name)+' · '+slink(s.username,s.name)+'</span>'})).join('')
   +'<span class="note">'+(missing?'Waiting on ✗ for '+nice(y)+'. <a href="#submit">Send numbers</a>':'Everyone\'s in.')+'</span>'}
 function renderRace(P,tied){
  const S=D.settings,y=add(W.today,-1);let h;
@@ -146,7 +148,7 @@ function renderBoard(P,tied){
  document.querySelectorAll('.tog').forEach(b=>b.onclick=()=>{const o=b.getAttribute('aria-expanded')==='true';b.setAttribute('aria-expanded',!o);document.getElementById(b.getAttribute('aria-controls')).hidden=o});
 }
 function storePanel(s,one){
- const head='<div class="top2"><span>'+esc(s.name)+' <span class="note">'+esc(s.username)+'</span></span>'+(one?'<span class="note">'+(s.last?'Last report '+nice(s.last):'No reports yet')+'</span>':'<span class="'+(s.net<0?'neg':'')+'">'+usd(s.net)+'</span>')+'</div>';
+ const head='<div class="top2"><span>'+slink(s.username,s.name)+' <span class="note">'+esc(s.username)+' ↗</span></span>'+(one?'<span class="note">'+(s.last?'Last report '+nice(s.last):'No reports yet')+'</span>':'<span class="'+(s.net<0?'neg':'')+'">'+usd(s.net)+'</span>')+'</div>';
  const k=one?'':'<div class="k"><div><span>Revenue</span><b>'+usd(s.revenue)+'</b></div><div><span>Total costs</span><b>'+usd(s.costs)+'</b></div>'
    +'<div><span>Sales</span><b>'+s.sales+'</b></div><div><span>Avg profit / sale</span><b>'+(s.sales?usd(s.net/s.sales):'–')+'</b></div>'
    +'<div><span>'+winLabel()+'</span><b>'+usd(s.last7)+'</b></div><div><span>Live listings</span><b>'+s.listings.toLocaleString()+'</b></div>'
@@ -171,7 +173,7 @@ function renderFeed(){
  $('#feed').innerHTML=items.length?items.map(r=>{const w=byStore[r.store]||{store:r.store,player:''};
   const span=r.from===r.to?nice(r.from):nice(r.from)+'–'+nice(r.to);
   const when=new Date(r.at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:TZ});
-  return '<li><div><b>'+esc(w.player)+'</b> · '+esc(w.store)+' · '+span+(r.replaced?' <span class="note">(correction)</span>':'')
+  return '<li><div><b>'+esc(w.player)+'</b> · '+slink(r.store,w.store)+' · '+span+(r.replaced?' <span class="note">(correction)</span>':'')
    +'<div class="w">sent by @'+esc(r.by)+', '+when+' ET'+(r.issue?' · <a href="https://github.com/'+REPO+'/issues/'+r.issue+'" target="_blank" rel="noopener">issue #'+r.issue+'</a>':'')+'</div></div>'
    +'<div class="p'+(r.profit<0?' neg':'')+'">'+usd(r.profit)+'</div></li>'}).join('')
   :'<li><div class="note">No reports yet. Rows a bot commits straight to the CSV files don\'t show here.</div></li>'}
