@@ -1,63 +1,28 @@
 {
- "updated": "2026-12-04T18:05:00+01:00",
  "settings": {
   "season": 1,
+  "goal": 10000,
   "start": "2026-12-02",
-  "length": 54,
+  "end": "2027-01-24",
+  "tz": "America/New_York",
   "stakes": "Loser pays the tab on a night out"
  },
  "players": {
   "owen": {
    "name": "Owen",
-   "order": 1,
    "art": "owen.png",
-   "accounts": [
-    {
-     "store": "kestrelsupplyco",
-     "day1": "2026-11-01",
-     "done": [
-      "basic",
-      "premium",
-      "business"
-     ]
-    }
-   ],
-   "github": "felariop-jpg"
+   "github": "felariop-jpg",
+   "stores": [
+    {"name": "Kestrel Supply Co.", "username": "kestrelsupplyco", "start": "2026-11-01"}
+   ]
   },
   "tate": {
    "name": "Tate",
-   "order": 2,
    "art": "tate.png",
-   "accounts": [
-    {
-     "store": "pinemontgoodsco",
-     "day1": "2026-12-02",
-     "startTotal": 0,
-     "done": []
-    }
-   ],
-   "github": ""
-  }
- },
- "snaps": {
-  "kestrelsupplyco": {
-   "2026-12-01": {
-    "total": 832
-   },
-   "2026-12-02": {
-    "total": 944,
-    "sold": 9
-   },
-   "2026-12-03": {
-    "total": 1054,
-    "sold": 12
-   }
-  },
-  "pinemontgoodsco": {
-   "2026-12-03": {
-    "total": 20,
-    "sold": 0
-   }
+   "github": "",
+   "stores": [
+    {"name": "Pinemont Goods Co.", "username": "pinemontgoodsco", "start": "2026-12-02"}
+   ]
   }
  }
 }
