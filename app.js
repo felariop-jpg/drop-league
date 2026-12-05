@@ -1,6 +1,6 @@
 /* Drop League scoreboard. Reads data.json, entries/<store>.csv and reports.json; everything shown is computed here. */
 const REPO='felariop-jpg/drop-league',COLS=['date','revenue','costs','fees','refunds','sales','listings'];
-const COLORS=['var(--red)','var(--ink)','#3f7fbf','#2f9a52','#a35bc4','#c98a1b'];
+const COLORS=['#ff6b4a','#3ad1c5','#9b8cff','#f5c451','#6fd07f','#ff8fc8'];
 let D,TZ='America/New_York',ROWS={},LOG=[],W,LP=null,CW=0;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -113,7 +113,7 @@ function renderRace(P,tied){
  const champ=P.find(p=>p.crossed);
  $('#winner').innerHTML=champ?'<div class="winner">🏆 '+esc(champ.name)+' hit '+usd0(S.goal)+' on '+niceY(champ.crossed)+'. Season over. '+esc(P.filter(p=>p!==champ).map(p=>p.name).join(' & '))+' has the tab.</div>':'';
  if(tied)h='<div class="big">Dead even at '+usd(P[0].net)+'</div>';
- else{const gap=P[0].net-P[1].net;h='<div class="big">'+esc(P[0].name)+' leads by <em>'+usd(gap)+'</em></div>'}
+ else{const gap=P[0].net-P[1].net;h='<div class="big" style="--lead:'+P[0].color+'"><span style="color:'+P[0].color+'">'+esc(P[0].name)+'</span> leads by <em>'+usd(gap)+'</em></div>'}
  const ys=P.map(p=>({p,v:p.byDay[y]})).filter(o=>o.v!==undefined);
  let yl;
  if(!ys.length)yl='No numbers in for '+nice(y)+' yet.';
@@ -128,7 +128,7 @@ function renderBoard(P,tied){
   const next=(S.milestones||[]).find(m=>p.net<m);
   const fin=p.crossed?'Reached '+usd0(S.goal)+' on '+nice(p.crossed):p.finish?'<span data-g="pace">On pace</span> for ~<b>'+niceY(p.finish)+'</b>':'No pace yet: needs a profitable week';
   const one=p.stores.length===1;
-  return '<li class="pl'+(p.rank===1&&!tied&&p.net>0?' first':'')+'">'
+  return '<li class="pl'+(p.rank===1&&!tied&&p.net>0?' first':'')+'" style="--pc:'+p.color+'">'
   +'<div class="ph"><div class="rk">'+(tied?'=':p.rank)+'</div>'+(p.art?'<img class="art" src="'+esc(p.art)+'" alt="'+esc(p.name)+'\'s pixel character">':'<div></div>')
   +'<div><div class="nm"><span class="h">'+esc(p.name)+'</span><span class="note">'+plural(p.stores.length,'store')+'</span></div>'
   +'<div class="money'+(p.net<0?' neg':'')+'">'+usd(p.net)+'</div>'
@@ -178,18 +178,19 @@ function renderFeed(){
 
 function chart(P){
  const el=$('#chart'),S=D.settings,any=P.some(p=>p.stores.some(s=>s.rows.length));
- $('#legend').innerHTML=P.map(p=>'<span><i style="border-color:'+p.color+'"></i>'+esc(p.name)+'</span>').join('');
+ $('#legend').innerHTML=P.map(p=>'<span><i style="background:'+p.color+'"></i>'+esc(p.name)+'</span>').join('');
  if(!any){el.innerHTML='<div class="empty">No profit reported yet. The first report draws the first line.</div>';return}
  CW=el.clientWidth;const w=Math.max(300,CW),h=w<500?220:280,m={l:56,r:16,t:12,b:28},iw=w-m.l-m.r,ih=h-m.t-m.b;
  const n=Math.max(1,diff(S.start,W.end));
  let hi=0,lo=0;P.forEach(p=>p.series.forEach(([,v])=>{hi=Math.max(hi,v);lo=Math.min(lo,v)}));
  const step=[10,25,50,100,250,500,1000,2500].find(s=>(hi-lo)/s<=5)||2000;hi=Math.ceil(Math.max(hi,step)/step)*step;lo=Math.floor(lo/step)*step;
  const X=d=>m.l+diff(S.start,d)/n*iw,Y=v=>m.t+ih-(v-lo)/(hi-lo)*ih;
- let g='';for(let v=lo;v<=hi;v+=step)g+='<line x1="'+m.l+'" x2="'+(w-m.r)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="var(--line)" stroke-opacity="'+(v===0?.9:.18)+'"/><text x="'+(m.l-8)+'" y="'+(Y(v)+4)+'" text-anchor="end" font-size="12" fill="var(--mute)">'+usd0(v).replace('.00','')+'</text>';
+ let g='';for(let v=lo;v<=hi;v+=step)g+='<line x1="'+m.l+'" x2="'+(w-m.r)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="#fff" stroke-opacity="'+(v===0?.3:.07)+'"/><text x="'+(m.l-8)+'" y="'+(Y(v)+4)+'" text-anchor="end" font-size="12" fill="var(--mute)">'+usd0(v).replace('.00','')+'</text>';
  const ticks=[S.start,W.end];if(n>6)ticks.splice(1,0,add(S.start,Math.round(n/2)));
  ticks.forEach((d,i)=>g+='<text x="'+X(d)+'" y="'+(h-6)+'" font-size="12" fill="var(--mute)" text-anchor="'+(i===0?'start':i===ticks.length-1?'end':'middle')+'">'+nice(d)+'</text>');
  const lines=P.map(p=>{const pts=p.series.map(([d,v])=>X(d).toFixed(1)+','+Y(v).toFixed(1)).join(' ');const [ld,lv]=p.series[p.series.length-1];
-  return '<polyline fill="none" stroke="'+p.color+'" stroke-width="3" stroke-linejoin="round" points="'+pts+'"/><circle cx="'+X(ld)+'" cy="'+Y(lv)+'" r="4" fill="'+p.color+'"><title>'+esc(p.name)+': '+usd(lv)+' by '+nice(ld)+'</title></circle>'}).join('');
+  const area=pts+' '+X(ld).toFixed(1)+','+Y(Math.max(lo,0))+' '+X(S.start).toFixed(1)+','+Y(Math.max(lo,0));
+  return '<polygon points="'+area+'" fill="'+p.color+'" fill-opacity=".08"/><polyline fill="none" stroke="'+p.color+'" stroke-width="3" stroke-linejoin="round" points="'+pts+'"/><circle cx="'+X(ld)+'" cy="'+Y(lv)+'" r="4" fill="'+p.color+'"><title>'+esc(p.name)+': '+usd(lv)+' by '+nice(ld)+'</title></circle>'}).join('');
  el.innerHTML='<svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="Cumulative net profit by player">'+g+lines+'</svg>';
 }
 
