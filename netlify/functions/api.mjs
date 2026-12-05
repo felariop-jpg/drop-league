@@ -137,6 +137,12 @@ export default async (req) => {
       for (const p of Object.values(base.players)) delete p.keyHash;
       return json({ ...base, entries, log });
     }
+    if (req.method === "GET" && route === "ping") {
+      const t = new Date().toISOString();
+      await db.setJSON("ping", { t });
+      const back = await db.get("ping", { type: "json" });
+      return json({ ok: back && back.t === t, t });
+    }
     if (req.method !== "POST") return json({ error: "Not found" }, 404);
     const csv = (req.headers.get("content-type") || "").includes("text/csv");
     const body = csv
