@@ -129,6 +129,25 @@ def merge(username, rows):
     return replaced
 
 
+def log_report(username, author, days, profit, n, replaced):
+    """Public log so every player can check what was sent, by whom, and when."""
+    path = os.path.join(ROOT, "reports.json")
+    try:
+        with open(path) as f:
+            log = json.load(f)
+    except (FileNotFoundError, ValueError):
+        log = []
+    log.insert(0, {
+        "issue": int(os.environ.get("ISSUE_NUMBER", "0") or 0),
+        "store": username, "by": author, "from": days[0], "to": days[-1], "days": n,
+        "profit": round(profit, 2), "replaced": replaced,
+        "at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    })
+    with open(path, "w") as f:
+        json.dump(log[:200], f, indent=1)
+        f.write("\n")
+
+
 def do_report(data, title, body, author, repo_owner):
     username = (field(body, "Store") or title.split(":", 1)[1].split()[0]).lower()
     pid, player = owner_of(data, username)
@@ -142,6 +161,7 @@ def do_report(data, title, body, author, repo_owner):
     replaced = merge(username, rows)
     profit = sum(r["revenue"] - r["costs"] - r["fees"] - r["refunds"] for r in rows.values())
     days = sorted(rows)
+    log_report(username, author, days, profit, len(rows), replaced)
     span = days[0] if len(days) == 1 else f"{days[0]} to {days[-1]}"
     note = f" ({replaced} existing day(s) replaced)" if replaced else ""
     return (f"Logged {len(rows)} day(s) for **{store['name']}** ({span}){note}. "

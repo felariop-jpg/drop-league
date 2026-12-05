@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Drop League · Race to $10K</title>
+<meta name="description" content="Owen vs Tate: first to $10,000 net profit on eBay. Loser pays the tab.">
+<link rel="icon" type="image/png" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta property="og:title" content="Drop League · Race to $10K"><meta property="og:description" content="First to $10,000 net profit on eBay wins. Loser pays the tab.">
+<meta property="og:image" content="https://felariop-jpg.github.io/drop-league/og.png"><meta property="og:url" content="https://felariop-jpg.github.io/drop-league/"><meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Rubik+Mono+One&display=swap" rel="stylesheet">
 <style>
@@ -98,6 +102,20 @@ a{color:var(--red);font-weight:700}
 #tipbox{position:fixed;z-index:30;max-width:min(300px,86vw);background:var(--ink);color:var(--bg);padding:10px 12px;font:600 14px/1.45 Archivo,sans-serif;box-shadow:3px 3px 0 var(--red);pointer-events:none;display:none}
 #tipbox b{display:block;font-weight:800;margin-bottom:2px;color:var(--kraft2)}
 @media(prefers-reduced-motion:reduce){.bar i,.tog::after{transition:none}}
+.race{display:grid;gap:4px}.race .big{font-family:"Rubik Mono One";font-size:clamp(18px,2.6vw,24px);line-height:1.2}
+.race .big em{font-style:normal;color:var(--red)}.race .y{font-weight:700}
+.ms{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.ms div{border:2px solid var(--line);padding:8px 10px;font-size:13px;line-height:1.35}.ms b{display:block;font-size:16px}
+.ms .got{background:var(--kraft2);color:#1d1510}.ms .open{border-style:dashed;color:var(--mute)}.ms .open b{color:var(--ink)}
+.feed{list-style:none;padding:0;margin:0}.feed li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}
+.feed .w{font-size:13px;color:var(--mute)}.feed .p{font-weight:800;text-align:right;white-space:nowrap}
+.days{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.days th{text-align:right;font-size:12px;color:var(--mute);font-weight:700;padding:4px 6px;border-bottom:2px solid var(--line)}
+.days td{text-align:right;padding:6px;border-bottom:1px solid var(--line);white-space:nowrap}.days th:first-child,.days td:first-child{text-align:left}
+.tw{overflow-x:auto}.neg{color:var(--red)}
+.guide ol{padding-left:1.3em;margin:8px 0}.guide li{margin:7px 0}
+[data-g]:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 </style>
 </head>
 <body>
@@ -108,16 +126,21 @@ a{color:var(--red);font-weight:700}
  <div id="v-sb">
   <div class="card checkin" id="checkin"><span class="lbl">Today's check-in</span><span class="note">loading…</span></div>
   <div id="winner"></div>
+  <div class="card race" id="race"></div>
   <ol class="board" id="board"></ol>
+  <div class="card"><h2>Milestones</h2><p class="note" style="margin:-6px 0 12px">First to each one claims it. $10,000 ends the season.</p><div class="ms" id="ms"></div></div>
   <div class="card"><h2>Profit over time</h2><div class="fig" id="chart"></div><div class="legend" id="legend"></div></div>
+  <div class="card"><h2>Recent reports</h2><p class="note" style="margin:-6px 0 10px">Every report links to the GitHub issue it came from, so anyone can check the numbers.</p><ul class="feed" id="feed"></ul></div>
   <div class="card how">
    <details><summary>How the race works</summary>
     <ul class="rules">
-     <li><b>First to $10,000 in total <span data-g="net">net profit</span> wins.</b> If nobody gets there by the deadline, the most profit wins. Loser pays the tab.</li>
+     <li><b>First to $10,000 in total <span data-g="net">net profit</span> wins.</b> No end date: the season runs until someone gets there. Loser pays the tab.</li>
+     <li>Milestones on the way ($100, $250, $500, $1K, $2.5K, $5K) go to whoever reaches them first.</li>
      <li>Net profit for each day = <span data-g="revenue">revenue</span> − <span data-g="costs">source costs</span> − <span data-g="fees">eBay and ad fees</span> − <span data-g="refunds">refunds</span>.</li>
      <li>Every store you add counts toward your total, with no limit. Only days from the race start (or the store's start, if later) count.</li>
      <li><span data-g="listings">Live listings</span> are shown for info and don't score.</li>
-     <li><span data-g="pace">Projected finish</span> = what's left to $10,000 divided by your average daily profit over the last 7 days.</li>
+     <li><span data-g="pace">Projected finish</span> = what's left to $10,000 divided by your average daily profit over the last 7 days. It moves as you grow.</li>
+     <li>Profits are self-reported. Every report is public in Recent reports, so check each other.</li>
      <li>Report the same day twice and the newer numbers replace the old ones, so corrections are easy.</li>
     </ul>
    </details>
@@ -126,6 +149,20 @@ a{color:var(--red);font-weight:700}
 
  <div id="v-sub" hidden>
   <p class="note" style="margin:-4px 0 16px">Each form opens a pre-filled GitHub issue in a new tab. Press <b>Create</b> there and the numbers are checked and added in about a minute. You need to be signed in to <span data-g="github">GitHub</span> with an account that's in the league.</p>
+  <div class="card guide"><h2>Where to find your numbers</h2>
+   <div class="grid2" style="gap:6px 24px">
+    <div><b>Easiest: Dropanion's Profit Dashboard</b>
+     <ol><li>Open the Profit Dashboard and set it to yesterday only.</li>
+      <li>It logs every order Auto Fulfillment placed, with its profit. Total the day's sales, Amazon costs and fees from there. If it doesn't show one of those, get it the eBay way (right).</li>
+      <li>Anything you fulfilled by hand only shows up if you added it with Add Manual Order. Refunds and cancellations need the flag icon so they count.</li></ol></div>
+    <div><b>Or by order in eBay Seller Hub</b>
+     <ol><li><span data-g="revenue">Revenue</span>: what the buyer paid for the item and shipping, not counting sales tax.</li>
+      <li><span data-g="fees">Fees</span>: revenue minus the order's "Order earnings" (earnings already have eBay and ad fees taken out).</li>
+      <li><span data-g="costs">Source costs</span>: the matching Amazon order total, tax and shipping included.</li>
+      <li><span data-g="refunds">Refunds</span>: anything you sent back to a buyer that day.</li></ol></div>
+   </div>
+   <p class="note" style="margin-bottom:0">eBay dates orders in Pacific time, so "yesterday" there can be a few orders off from yours. Pick one way and stick with it. No sales? Send a $0 day anyway so your check-in turns green.</p>
+  </div>
   <div class="grid2">
    <div class="card"><h2>Daily report</h2>
     <form id="fday" novalidate>
@@ -170,220 +207,6 @@ a{color:var(--red);font-weight:700}
  <p class="note" id="upd" style="margin-top:18px"></p>
 </div></section>
 <div id="tipbox" role="tooltip"></div>
-<script>
-const REPO='felariop-jpg/drop-league',COLS=['date','revenue','costs','fees','refunds','sales','listings'];
-const COLORS=['var(--red)','var(--ink)','#3f7fbf','#2f9a52','#a35bc4','#c98a1b'];
-let D,TZ='America/New_York',ROWS={};
-const $=s=>document.querySelector(s);
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const usd=(x,c=2)=>(x<0?'−':'')+'$'+Math.abs(x).toLocaleString('en-US',{minimumFractionDigits:c,maximumFractionDigits:c});
-const usd0=x=>usd(x,Math.abs(x)>=1000?0:2);
-const dayET=(d=new Date())=>new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit'}).format(d);
-const add=(iso,n)=>{const d=new Date(iso+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
-const diff=(a,b)=>Math.round((Date.parse(b+'T12:00:00Z')-Date.parse(a+'T12:00:00Z'))/864e5);
-const nice=iso=>new Date(iso+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
-
-/* glossary for beginners */
-const G={
- net:['Net profit','What you actually keep: sale money minus everything it cost to make the sale.'],
- revenue:['Revenue','What buyers paid you on eBay: item price plus any shipping they paid. Leave out sales tax; eBay collects and pays that itself.'],
- costs:['Source costs','What the Amazon orders cost you: item price + tax + shipping. Check your Amazon order history for the day\'s orders.'],
- fees:['eBay + ad fees','eBay\'s selling fees plus Promoted Listings (ad) fees. Seller Hub → Payments → Transactions shows both for each order.'],
- refunds:['Refunds','Money you sent back to buyers that day (returns, cancellations, cases).'],
- listings:['Live listings','How many items are for sale in your store right now. Shown on your eBay page as "Search all N items". Info only, not scored.'],
- pace:['Projected finish','At your last 7 days\' average daily profit, the day you\'d reach $10,000.'],
- github:['GitHub','Where this site lives. A free account lets you submit numbers; Owen adds your username to the league so only you can report for your stores.'],
- checkin:['Check-in','A store is checked in once yesterday\'s numbers (or today\'s) are in.']
-};
-const tip=$('#tipbox');
-function showTip(el){const g=G[el.dataset.g];if(!g)return;tip.innerHTML='<b>'+g[0]+'</b>'+g[1];tip.style.display='block';
- const r=el.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight;
- tip.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left))+'px';tip.style.top=(r.bottom+8+h>innerHeight?r.top-h-8:r.bottom+8)+'px'}
-function hideTip(){tip.style.display='none'}
-document.addEventListener('mouseover',e=>{const t=e.target.closest('[data-g]');t?showTip(t):hideTip()});
-document.addEventListener('focusin',e=>{const t=e.target.closest('[data-g]');t?showTip(t):hideTip()});
-document.addEventListener('click',e=>{const t=e.target.closest('[data-g]');if(t&&t.tagName!=='LABEL'){showTip(t)}else if(!t)hideTip()});
-addEventListener('scroll',hideTip,{passive:true});
-
-/* CSV */
-function parseCSV(text){
- const lines=text.replace(/^﻿/,'').split(/\r?\n/).filter(l=>l.trim());
- const hi=lines.findIndex(l=>l.toLowerCase().replace(/\s/g,'').startsWith('date,'));
- if(hi<0)throw new Error('The first line must be the header: '+COLS.join(','));
- const head=lines[hi].split(',').map(h=>h.trim().toLowerCase());
- const miss=COLS.filter(c=>!head.includes(c));if(miss.length)throw new Error('Missing column(s): '+miss.join(', '));
- const out={};
- lines.slice(hi+1).forEach((l,i)=>{const v=l.split(',');const r={};head.forEach((h,j)=>r[h]=(v[j]||'').trim());
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(r.date))throw new Error('Line '+(i+2)+': date must look like 2026-12-05');
-  const o={date:r.date};
-  for(const c of COLS.slice(1)){const x=r[c]===''?0:Number(r[c].replace(/[$,]/g,''));
-   if(!isFinite(x)||x<0)throw new Error('Line '+(i+2)+': '+c+' must be a number ≥ 0');o[c]=x}
-  o.profit=o.revenue-o.costs-o.fees-o.refunds;out[o.date]=o});
- return Object.values(out).sort((a,b)=>a.date<b.date?-1:1);
-}
-const toCSV=rows=>[COLS.join(','),...rows.map(r=>COLS.map(c=>c==='date'?r.date:+(+r[c]).toFixed(2)).join(','))].join('\n');
-function issueURL(title,body){return 'https://github.com/'+REPO+'/issues/new?title='+encodeURIComponent(title)+'&body='+encodeURIComponent(body)}
-
-/* numbers */
-function storeStats(s){
- const S=D.settings,from=s.start>S.start?s.start:S.start;
- const rows=(ROWS[s.username]||[]).filter(r=>r.date>=from&&r.date<=S.end);
- const o={...s,rows,net:0,revenue:0,source:0,fees:0,refunds:0,sales:0,last7:0,listings:0,last:null};
- for(const r of rows){o.net+=r.profit;o.revenue+=r.revenue;o.source+=r.costs;o.fees+=r.fees;o.refunds+=r.refunds;o.sales+=r.sales;
-  if(r.date>W.from)o.last7+=r.profit}
- const lr=(ROWS[s.username]||[]).filter(r=>r.listings>0).pop();o.listings=lr?lr.listings:0;
- o.last=rows.length?rows[rows.length-1].date:null;o.costs=o.source+o.fees+o.refunds;return o}
-function playerStats(id){
- const p=D.players[id],stores=(p.stores||[]).map(storeStats);
- const t={id,...p,stores,net:0,revenue:0,costs:0,sales:0,last7:0,listings:0};
- for(const s of stores)for(const k of ['net','revenue','costs','sales','last7','listings'])t[k]+=s[k];
- t.avg=t.sales?t.net/t.sales:0;t.pace=t.last7/W.days;
- // cumulative by day
- const byDay={};for(const s of stores)for(const r of s.rows)byDay[r.date]=(byDay[r.date]||0)+r.profit;
- t.series=[];let c=0;for(let d=D.settings.start;d<=W.end;d=add(d,1)){c+=byDay[d]||0;t.series.push([d,c]);if(!t.crossed&&c>=D.settings.goal)t.crossed=d}
- if(t.net>=D.settings.goal)t.finish={won:true};
- else if(t.pace>0){const f=add(W.end,Math.ceil((D.settings.goal-t.net)/t.pace));t.finish={date:f,late:f>D.settings.end}}
- return t}
-
-let W;
-function windowNow(){
- const S=D.settings,today=dayET();let latest=add(today,-1);
- for(const u in ROWS)for(const r of ROWS[u])if(r.date>latest&&r.date<=today)latest=r.date;
- const end=latest>S.end?S.end:latest<S.start?S.start:latest;
- const days=Math.max(1,Math.min(7,diff(S.start,end)+1));
- return {today,end,from:add(end,-days),days}}
-
-/* render */
-function render(){
- const S=D.settings;W=windowNow();
- $('#season').innerHTML='Race to <b>'+usd0(S.goal)+'</b> net profit · Season '+S.season+' · '+nice(S.start)+' to <b>'+nice(S.end)+'</b>';
- if(S.stakes){$('#stake').textContent=S.stakes;$('#stake').hidden=false}
- const P=Object.keys(D.players).map(playerStats);
- P.sort((a,b)=>(a.crossed&&b.crossed)?(a.crossed<b.crossed?-1:1):a.crossed?-1:b.crossed?1:b.net-a.net);
- P.forEach((p,i)=>p.color=COLORS[Object.keys(D.players).indexOf(p.id)%COLORS.length]);
- // check-in
- const y=add(W.today,-1);
- $('#checkin').innerHTML='<span class="lbl"><span data-g="checkin">Today\'s check-in</span></span>'+P.flatMap(p=>p.stores.map(s=>{
-  const ok=(ROWS[s.username]||[]).some(r=>r.date>=y);
-  return '<span class="chip '+(ok?'in':'out')+'" title="'+(s.last?'Last report: '+nice(s.last):'No reports yet')+'"><span class="m">'+(ok?'✓':'✗')+'</span>'+esc(p.name)+' · '+esc(s.name)+'</span>'})).join('')
-  +'<span class="note">'+(P.flatMap(p=>p.stores).every(s=>(ROWS[s.username]||[]).some(r=>r.date>=y))?'Everyone\'s in.':'Waiting on ✗. <a href="#submit">Send numbers</a>')+'</span>';
- // winner
- const champ=P.find(p=>p.crossed),over=W.today>S.end;
- $('#winner').innerHTML=champ?'<div class="winner">🏆 '+esc(champ.name)+' hit '+usd0(S.goal)+' on '+nice(champ.crossed)+'. Race over.</div>'
-  :over?'<div class="winner">Deadline passed. '+esc(P[0].name)+' wins with '+usd(P[0].net)+'.</div>':'';
- // board
- $('#board').innerHTML=P.map((p,i)=>{
-  const pct=Math.max(0,Math.min(100,p.net/S.goal*100));
-  const fin=p.finish?.won?'Finished '+nice(p.crossed):p.finish?(p.finish.late?'On pace for ~'+nice(p.finish.date)+', after the deadline':'On pace to finish ~<b>'+nice(p.finish.date)+'</b>'):'No pace yet: needs a profitable week';
-  return '<li class="pl'+(i===0&&p.net>0?' first':'')+'">'
-  +'<div class="ph"><div class="rk">'+(i+1)+'</div>'+(p.art?'<img class="art" src="'+esc(p.art)+'" alt="'+esc(p.name)+'\'s pixel character">':'<div></div>')
-  +'<div><div class="nm"><span class="h">'+esc(p.name)+'</span><span class="note">'+p.stores.length+' store'+(p.stores.length===1?'':'s')+'</span></div>'
-  +'<div class="money'+(p.net<0?' neg':'')+'">'+usd(p.net)+'</div>'
-  +'<div class="bar" role="progressbar" aria-label="Progress to '+usd0(S.goal)+'" aria-valuenow="'+pct.toFixed(1)+'" aria-valuemin="0" aria-valuemax="100"><i style="width:'+pct+'%"></i></div>'
-  +'<div class="sub"><span>'+pct.toFixed(1)+'% of '+usd0(S.goal)+'</span><span class="f">'+fin+'</span></div></div></div>'
-  +'<div class="stats">'
-  +'<div><span><span data-g="revenue">Revenue</span></span><b>'+usd0(p.revenue)+'</b></div>'
-  +'<div><span><span data-g="costs">Total costs</span></span><b>'+usd0(p.costs)+'</b></div>'
-  +'<div><span>Sales</span><b>'+p.sales.toLocaleString()+'</b></div>'
-  +'<div><span>Avg profit / sale</span><b>'+(p.sales?usd(p.avg):'–')+'</b></div>'
-  +'<div><span>Last '+W.days+' days</span><b>'+usd0(p.last7)+'</b></div>'
-  +'<div><span><span data-g="listings">Live listings</span></span><b>'+p.listings.toLocaleString()+'</b></div></div>'
-  +'<button class="tog" aria-expanded="false" aria-controls="st-'+p.id+'">'+p.stores.length+' store'+(p.stores.length===1?'':'s')+'</button>'
-  +'<div class="stores" id="st-'+p.id+'" hidden>'+(p.stores.length?p.stores.map(s=>
-   '<div class="st"><div class="top2"><span>'+esc(s.name)+' <span class="note">'+esc(s.username)+'</span></span><span class="'+(s.net<0?'neg':'')+'">'+usd(s.net)+'</span></div>'
-   +'<div class="k"><div><span>Revenue</span><b>'+usd(s.revenue)+'</b></div><div><span>Total costs</span><b>'+usd(s.costs)+'</b></div>'
-   +'<div><span>Source / fees / refunds</span><b>'+usd0(s.source)+' / '+usd0(s.fees)+' / '+usd0(s.refunds)+'</b></div><div><span>Sales</span><b>'+s.sales+'</b></div>'
-   +'<div><span>Avg profit / sale</span><b>'+(s.sales?usd(s.net/s.sales):'–')+'</b></div><div><span>Last '+W.days+' days</span><b>'+usd(s.last7)+'</b></div>'
-   +'<div><span>Live listings</span><b>'+s.listings.toLocaleString()+'</b></div><div><span>Last report</span><b>'+(s.last?nice(s.last):'none yet')+'</b></div></div></div>').join('')
-   :'<div class="empty">No stores yet.</div>')+'</div></li>'}).join('');
- document.querySelectorAll('.tog').forEach(b=>b.onclick=()=>{const o=b.getAttribute('aria-expanded')==='true';b.setAttribute('aria-expanded',!o);document.getElementById(b.getAttribute('aria-controls')).hidden=o});
- LP=P;chart(P);
- fillForms(P);
-}
-
-function chart(P){
- const el=$('#chart'),S=D.settings,any=P.some(p=>p.stores.some(s=>s.rows.length));
- $('#legend').innerHTML=P.map(p=>'<span><i style="border-color:'+p.color+'"></i>'+esc(p.name)+'</span>').join('');
- if(!any){el.innerHTML='<div class="empty">No profit reported yet. The first report draws the first line.</div>';return}
- CW=el.clientWidth;const w=Math.max(300,CW),h=w<500?220:280,m={l:56,r:16,t:12,b:28},iw=w-m.l-m.r,ih=h-m.t-m.b;
- const n=Math.max(1,diff(S.start,W.end));
- let hi=0,lo=0;P.forEach(p=>p.series.forEach(([,v])=>{hi=Math.max(hi,v);lo=Math.min(lo,v)}));
- const step=[10,25,50,100,250,500,1000,2500,5000].find(s=>(hi-lo)/s<=5)||2000;hi=Math.ceil(Math.max(hi,step)/step)*step;lo=Math.floor(lo/step)*step;
- const X=d=>m.l+diff(S.start,d)/n*iw,Y=v=>m.t+ih-(v-lo)/(hi-lo)*ih;
- let g='';for(let v=lo;v<=hi;v+=step)g+='<line x1="'+m.l+'" x2="'+(w-m.r)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="var(--line)" stroke-opacity="'+(v===0?.9:.18)+'"/><text x="'+(m.l-8)+'" y="'+(Y(v)+4)+'" text-anchor="end" font-size="12" fill="var(--mute)">'+usd0(v).replace('.00','')+'</text>';
- const ticks=[S.start,W.end];if(n>6)ticks.splice(1,0,add(S.start,Math.round(n/2)));
- ticks.forEach((d,i)=>g+='<text x="'+X(d)+'" y="'+(h-6)+'" font-size="12" fill="var(--mute)" text-anchor="'+(i===0?'start':i===ticks.length-1?'end':'middle')+'">'+nice(d)+'</text>');
- const lines=P.map(p=>{const pts=p.series.map(([d,v])=>X(d).toFixed(1)+','+Y(v).toFixed(1)).join(' ');const [ld,lv]=p.series[p.series.length-1];
-  return '<polyline fill="none" stroke="'+p.color+'" stroke-width="3" stroke-linejoin="round" points="'+pts+'"/><circle cx="'+X(ld)+'" cy="'+Y(lv)+'" r="4" fill="'+p.color+'"><title>'+esc(p.name)+': '+usd(lv)+' on '+nice(ld)+'</title></circle>'}).join('');
- el.innerHTML='<svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="Cumulative net profit by player">'+g+lines+'</svg>';
-}
-
-/* forms */
-let formsReady=false;
-function storeOptions(P){return P.map(p=>'<optgroup label="'+esc(p.name)+'">'+p.stores.map(s=>'<option value="'+esc(s.username)+'">'+esc(s.name)+'</option>').join('')+'</optgroup>').join('')}
-function fillForms(P){
- if(formsReady)return;formsReady=true;
- $('#d-store').innerHTML=$('#c-store').innerHTML=storeOptions(P);
- $('#s-player').innerHTML=Object.entries(D.players).map(([id,p])=>'<option value="'+id+'">'+esc(p.name)+'</option>').join('');
- $('#d-date').value=add(W.today,-1);$('#d-date').max=W.today;$('#d-date').min=D.settings.start;$('#s-start').value=W.today;$('#s-start').max=W.today;
- // prefill listings with the store's last count
- const pre=()=>{const r=(ROWS[$('#d-store').value]||[]).filter(r=>r.listings>0).pop();$('#d-listings').placeholder=r?r.listings:'0'};
- $('#d-store').onchange=pre;pre();
- const num=id=>{const v=$(id).value.trim().replace(/[$,]/g,'');return v===''?0:Number(v)};
- const live=()=>{const x=num('#d-revenue')-num('#d-costs')-num('#d-fees')-num('#d-refunds');$('#d-net').textContent=isFinite(x)?usd(x):'–';$('#d-net').style.color=x<0?'var(--red)':''};
- ['#d-revenue','#d-costs','#d-fees','#d-refunds'].forEach(i=>$(i).oninput=live);
- $('#fday').onsubmit=e=>{e.preventDefault();const m=$('#d-msg');m.className='msg err';
-  const u=$('#d-store').value,d=$('#d-date').value,st=allStores().find(s=>s.username===u);
-  const r={date:d};for(const c of COLS.slice(1)){r[c]=num('#d-'+c);if(!isFinite(r[c])||r[c]<0)return m.textContent=c+' must be a number ≥ 0.'}
-  if(!$('#d-listings').value.trim()){const last=+$('#d-listings').placeholder||0;r.listings=last}
-  if(!d||d>W.today)return m.textContent='Pick a day that isn\'t in the future.';
-  const from=st.start>D.settings.start?st.start:D.settings.start;if(d<from)return m.textContent='That\'s before this store\'s race start ('+nice(from)+').';
-  if(r.sales%1||r.listings%1)return m.textContent='Sales and listings are whole numbers.';
-  if(r.revenue===0&&r.sales>0)return m.textContent='You entered sales but no revenue.';
-  send('Report: '+u+' '+d,u,[r],m)};
- $('#c-file').onchange=()=>{const f=$('#c-file').files[0],m=$('#c-msg');$('#c-go').disabled=true;m.textContent='';if(!f)return;
-  f.text().then(t=>{try{const rows=parseCSV(t);if(!rows.length)throw new Error('No data rows under the header.');
-   const p=rows.reduce((a,r)=>a+r.profit,0);m.className='msg';
-   m.textContent=rows.length+' day'+(rows.length>1?'s':'')+' ('+nice(rows[0].date)+' to '+nice(rows[rows.length-1].date)+') · net profit '+usd(p);
-   $('#c-go').disabled=false;$('#c-go').onclick=()=>{const u=$('#c-store').value;send('Report: '+u+' '+rows[0].date+(rows.length>1?' to '+rows[rows.length-1].date:''),u,rows,m)}}
-   catch(err){m.className='msg err';m.textContent=err.message}})};
- $('#fstore').onsubmit=e=>{e.preventDefault();const m=$('#s-msg');m.className='msg err';
-  const pid=$('#s-player').value,name=$('#s-name').value.trim(),user=$('#s-user').value.trim().toLowerCase().replace(/^@/,''),start=$('#s-start').value;
-  if(!name)return m.textContent='Give the store a name.';
-  if(!/^[a-z0-9][a-z0-9._-]{1,63}$/.test(user))return m.textContent='eBay username: letters, numbers, dots, dashes or underscores.';
-  if(allStores().some(s=>s.username===user))return m.textContent='That store is already in the league.';
-  if(!start||start>W.today)return m.textContent='Pick a start date that isn\'t in the future.';
-  const body='Player: '+pid+'\nStore name: '+name+'\neBay username: '+user+'\nStart date: '+start+'\n\nSent from the Drop League site.';
-  open(issueURL('New store: '+pid+' | '+name,body),'_blank','noopener');m.className='msg';m.textContent='GitHub opened in a new tab. Press Create and the store appears on the board in about a minute.'};
-}
-const allStores=()=>Object.values(D.players).flatMap(p=>p.stores||[]);
-function send(title,u,rows,m){
- const body='Store: '+u+'\n\n```csv\n'+toCSV(rows)+'\n```\n\nSent from the Drop League site.';
- const url=issueURL(title,body);
- if(url.length>7800){m.className='msg err';m.textContent='Too many rows for one submission. Split the file, or commit it to entries/'+u+'.csv.';return}
- open(url,'_blank','noopener');m.className='msg';m.textContent='GitHub opened in a new tab. Press Create and the numbers are added in about a minute.'}
-
-/* tabs */
-function route(){const sub=location.hash==='#submit';$('#v-sb').hidden=sub;$('#v-sub').hidden=!sub;
- $('#t-sb').setAttribute('aria-current',sub?'false':'page');$('#t-sub').setAttribute('aria-current',sub?'page':'false');
- if(!sub&&LP)chart(LP)}
-let LP=null,CW=0;
-addEventListener('hashchange',()=>{route();scrollTo(0,0)});
-let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{const w=$('#chart').clientWidth;if(LP&&w&&w!==CW)chart(LP)},150)});
-
-/* load */
-(async()=>{
- route();
- try{
-  D=await (await fetch('data.json?t='+Date.now())).json();TZ=D.settings.tz||TZ;
-  await Promise.all(allStores().map(async s=>{
-   try{const r=await fetch('entries/'+encodeURIComponent(s.username)+'.csv?t='+Date.now());ROWS[s.username]=r.ok?parseCSV(await r.text()):[]}
-   catch(e){ROWS[s.username]=[]}}));
-  render();
-  const last=Object.values(ROWS).flat().map(r=>r.date).sort().pop();
-  $('#upd').textContent=last?'Latest numbers: '+nice(last)+'. Profits are self-reported; corrections replace the old day.':'No numbers reported yet.';
- }catch(e){$('#board').innerHTML='<li class="empty">Couldn\'t load the scoreboard. Refresh in a minute.</li>';console.error(e)}
-})();
-</script>
+<script src="app.js"></script>
 </body>
 </html>

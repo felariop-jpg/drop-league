@@ -3,9 +3,17 @@
   "season": 1,
   "goal": 10000,
   "start": "2026-12-02",
-  "end": "2027-01-24",
   "tz": "America/New_York",
-  "stakes": "Loser pays the tab on a night out"
+  "stakes": "Loser pays the tab on a night out",
+  "milestones": [
+   100,
+   250,
+   500,
+   1000,
+   2500,
+   5000,
+   10000
+  ]
  },
  "players": {
   "owen": {
@@ -13,7 +21,15 @@
    "art": "owen.png",
    "github": "felariop-jpg",
    "stores": [
-    {"name": "Kestrel Supply Co.", "username": "kestrelsupplyco", "start": "2026-11-01"}
+    {
+     "name": "Kestrel Supply Co.",
+     "username": "kestrelsupplyco",
+     "start": "2026-11-01",
+     "listings": {
+      "count": 1054,
+      "date": "2026-12-03"
+     }
+    }
    ]
   },
   "tate": {
@@ -21,7 +37,15 @@
    "art": "tate.png",
    "github": "",
    "stores": [
-    {"name": "Pinemont Goods Co.", "username": "pinemontgoodsco", "start": "2026-12-02"}
+    {
+     "name": "Pinemont Goods Co.",
+     "username": "pinemontgoodsco",
+     "start": "2026-12-02",
+     "listings": {
+      "count": 20,
+      "date": "2026-12-03"
+     }
+    }
    ]
   }
  }

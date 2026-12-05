@@ -1,6 +1,6 @@
 # Drop League
 
-Profit race between Dropanion eBay sellers. First player to **$10,000 total net profit** wins; if nobody gets there by the deadline in `data.json`, the most profit wins. Stakes: loser pays the tab on a night out.
+Profit race between Dropanion eBay sellers. First player to **$10,000 total net profit** wins. No end date: the season runs until someone gets there. Milestones on the way go to whoever reaches them first. Stakes: loser pays the tab on a night out.
 
 Live site: https://felariop-jpg.github.io/drop-league/
 
@@ -9,7 +9,8 @@ Net profit per day = revenue (incl. shipping charged) − source costs (Amazon i
 ## Files
 - `data.json`: race settings and players. Each player has any number of `stores` (`name`, eBay `username`, `start`) and a `github` username that's allowed to report for them.
 - `entries/<username>.csv`: one row per day per store, columns `date,revenue,costs,fees,refunds,sales,listings`. Same date twice = the newer row replaces the older.
-- `index.html`: the scoreboard (static, no build step). It computes everything from the two above.
+- `index.html` + `app.js`: the scoreboard (static, no build step). It computes everything from the files above.
+- `reports.json`: public log of every report the Action logged (issue, sender, days, profit), shown as Recent reports.
 
 ## Submitting
 - **Site forms** (Submit numbers tab) open a pre-filled GitHub issue titled `Report: …` or `New store: …`.

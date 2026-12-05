@@ -1,0 +1,266 @@
+/* Drop League scoreboard. Reads data.json, entries/<store>.csv and reports.json; everything shown is computed here. */
+const REPO='felariop-jpg/drop-league',COLS=['date','revenue','costs','fees','refunds','sales','listings'];
+const COLORS=['var(--red)','var(--ink)','#3f7fbf','#2f9a52','#a35bc4','#c98a1b'];
+let D,TZ='America/New_York',ROWS={},LOG=[],W,LP=null,CW=0;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const usd=(x,c=2)=>(x<0?'−':'')+'$'+Math.abs(x).toLocaleString('en-US',{minimumFractionDigits:c,maximumFractionDigits:c});
+const usd0=x=>usd(x,Math.abs(x)>=1000?0:2);
+const short=x=>x>=1000?'$'+(x/1000).toLocaleString('en-US',{maximumFractionDigits:1})+'K':'$'+x;
+const dayET=(d=new Date())=>new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit'}).format(d);
+const add=(iso,n)=>{const d=new Date(iso+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
+const diff=(a,b)=>Math.round((Date.parse(b+'T12:00:00Z')-Date.parse(a+'T12:00:00Z'))/864e5);
+const nice=iso=>new Date(iso+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
+const niceY=iso=>new Date(iso+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
+const plural=(n,w)=>n+' '+w+(n===1?'':'s');
+
+/* glossary for beginners: hover, tap or tab to any dotted word */
+const G={
+ net:['Net profit','What you actually keep: sale money minus everything it cost to make the sale.'],
+ revenue:['Revenue','What buyers paid you on eBay: item price plus any shipping they paid. Leave out sales tax; eBay collects and pays that itself.'],
+ costs:['Source costs','What the Amazon orders cost you: item price + tax + shipping. Your Amazon order history shows each order total.'],
+ fees:['eBay + ad fees','eBay\'s selling fees plus Promoted Listings (ad) fees. Seller Hub → Payments → Transactions shows both for each order.'],
+ refunds:['Refunds','Money you sent back to buyers that day (returns, cancellations, cases).'],
+ listings:['Live listings','How many items are for sale in your store right now. Your eBay page shows it as "Search all N items". Info only, not scored.'],
+ pace:['Projected finish','At your last 7 days\' average daily profit, the day you\'d reach $10,000. It moves as you grow.'],
+ github:['GitHub','Where this site lives. A free account lets you submit numbers; Owen adds your username to the league so only you can report for your stores.'],
+ checkin:['Check-in','A store is checked in once yesterday\'s numbers (or today\'s) are in. A $0 day counts.'],
+ milestone:['Milestone','Profit checkpoints on the way to $10,000. The first player to reach each one claims it for good.']
+};
+const tip=$('#tipbox');
+function showTip(el){const g=G[el.dataset.g];if(!g)return;tip.innerHTML='<b>'+g[0]+'</b>'+g[1];tip.style.display='block';
+ const r=el.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight;
+ tip.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left))+'px';tip.style.top=(r.bottom+8+h>innerHeight?r.top-h-8:r.bottom+8)+'px'}
+function hideTip(){tip.style.display='none'}
+function tipify(){document.querySelectorAll('[data-g]:not([tabindex])').forEach(e=>{e.tabIndex=0;e.setAttribute('role','button');e.setAttribute('aria-label',(G[e.dataset.g]||[e.textContent])[0]+': what this means')})}
+document.addEventListener('mouseover',e=>{const t=e.target.closest('[data-g]');t?showTip(t):hideTip()});
+document.addEventListener('focusin',e=>{const t=e.target.closest('[data-g]');t?showTip(t):hideTip()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')hideTip()});
+document.addEventListener('click',e=>{const t=e.target.closest('[data-g]');t?showTip(t):hideTip()});
+addEventListener('scroll',hideTip,{passive:true});
+
+/* CSV */
+function parseCSV(text){
+ const lines=text.replace(/^﻿/,'').split(/\r?\n/).filter(l=>l.trim());
+ const hi=lines.findIndex(l=>l.toLowerCase().replace(/\s/g,'').startsWith('date,'));
+ if(hi<0)throw new Error('The first line must be the header: '+COLS.join(','));
+ const head=lines[hi].split(',').map(h=>h.trim().toLowerCase());
+ const miss=COLS.filter(c=>!head.includes(c));if(miss.length)throw new Error('Missing column(s): '+miss.join(', '));
+ const out={};
+ lines.slice(hi+1).forEach((l,i)=>{const v=l.split(',');const r={};head.forEach((h,j)=>r[h]=(v[j]||'').trim());
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(r.date))throw new Error('Line '+(i+2)+': date must look like 2026-12-05');
+  const o={date:r.date};
+  for(const c of COLS.slice(1)){const x=r[c]===''?0:Number(r[c].replace(/[$,]/g,''));
+   if(!isFinite(x)||x<0)throw new Error('Line '+(i+2)+': '+c+' must be a number ≥ 0');o[c]=x}
+  o.profit=o.revenue-o.costs-o.fees-o.refunds;out[o.date]=o});
+ return Object.values(out).sort((a,b)=>a.date<b.date?-1:1);
+}
+const toCSV=rows=>[COLS.join(','),...rows.map(r=>COLS.map(c=>c==='date'?r.date:+(+r[c]).toFixed(2)).join(','))].join('\n');
+const issueURL=(title,body)=>'https://github.com/'+REPO+'/issues/new?title='+encodeURIComponent(title)+'&body='+encodeURIComponent(body);
+
+/* numbers */
+const allStores=()=>Object.values(D.players).flatMap(p=>p.stores||[]);
+const winLabel=()=>W.days<7?'Since '+nice(D.settings.start):'Last 7 days';
+function storeStats(s){
+ const S=D.settings,from=s.start>S.start?s.start:S.start,all=ROWS[s.username]||[];
+ const rows=all.filter(r=>r.date>=from);
+ const o={...s,rows,net:0,revenue:0,source:0,fees:0,refunds:0,sales:0,last7:0,last:null};
+ for(const r of rows){o.net+=r.profit;o.revenue+=r.revenue;o.source+=r.costs;o.fees+=r.fees;o.refunds+=r.refunds;o.sales+=r.sales;
+  if(r.date>W.from&&r.date<=W.end)o.last7+=r.profit}
+ const lr=all.filter(r=>r.listings>0).pop(),fb=s.listings;
+ o.listings=lr&&(!fb||lr.date>=fb.date)?lr.listings:fb?fb.count:0;
+ o.last=rows.length?rows[rows.length-1].date:null;o.costs=o.source+o.fees+o.refunds;return o}
+function playerStats(id,i){
+ const p=D.players[id],stores=(p.stores||[]).map(storeStats),S=D.settings;
+ const t={id,...p,stores,net:0,revenue:0,costs:0,sales:0,last7:0,listings:0,color:COLORS[i%COLORS.length],byDay:{},hit:{}};
+ for(const s of stores)for(const k of ['net','revenue','costs','sales','last7','listings'])t[k]+=s[k];
+ t.avg=t.sales?t.net/t.sales:0;t.pace=t.last7/W.days;
+ for(const s of stores)for(const r of s.rows)t.byDay[r.date]=(t.byDay[r.date]||0)+r.profit;
+ t.series=[];let c=0;
+ for(let d=S.start;d<=W.end;d=add(d,1)){c+=t.byDay[d]||0;t.series.push([d,c]);
+  for(const m of S.milestones||[S.goal])if(c>=m&&!t.hit[m])t.hit[m]=d}
+ t.crossed=t.hit[S.goal];
+ if(!t.crossed&&t.pace>0)t.finish=add(W.end,Math.ceil((S.goal-t.net)/t.pace));
+ return t}
+function windowNow(){
+ const S=D.settings,today=dayET();let latest=add(today,-1);
+ for(const u in ROWS)for(const r of ROWS[u])if(r.date>latest&&r.date<=today)latest=r.date;
+ const end=latest<S.start?S.start:latest,days=Math.max(1,Math.min(7,diff(S.start,end)+1));
+ return {today,end,from:add(end,-days),days}}
+
+/* render */
+function render(){
+ const S=D.settings;W=windowNow();
+ const day=Math.max(1,diff(S.start,W.today)+1);
+ $('#season').innerHTML='Race to <b>'+usd0(S.goal)+'</b> net profit · Season '+S.season+' · <b>Day '+day+'</b> · first to '+short(S.goal)+' ends it';
+ if(S.stakes){$('#stake').textContent=S.stakes;$('#stake').hidden=false}
+ const P=Object.keys(D.players).map(playerStats);
+ P.sort((a,b)=>(a.crossed&&b.crossed)?(a.crossed<b.crossed?-1:1):a.crossed?-1:b.crossed?1:b.net-a.net);
+ // ranks with ties
+ P.forEach((p,i)=>p.rank=i&&Math.abs(p.net-P[i-1].net)<0.005&&!p.crossed?P[i-1].rank:i+1);
+ const tied=P.length>1&&P.every(p=>p.rank===1);
+ renderCheckin(P);renderRace(P,tied);renderBoard(P,tied);renderMilestones(P);
+ LP=P;chart(P);renderFeed();fillForms(P);tipify();
+}
+function renderCheckin(P){
+ const y=add(W.today,-1);let missing=0;
+ $('#checkin').innerHTML='<span class="lbl"><span data-g="checkin">Today\'s check-in</span></span>'+P.flatMap(p=>p.stores.map(s=>{
+  const ok=(ROWS[s.username]||[]).some(r=>r.date>=y);if(!ok)missing++;
+  return '<span class="chip '+(ok?'in':'out')+'" title="'+(s.last?'Last report: '+nice(s.last):'No reports yet')+'"><span class="m" aria-hidden="true">'+(ok?'✓':'✗')+'</span><span class="sr">'+(ok?'In: ':'Missing: ')+'</span>'+esc(p.name)+' · '+esc(s.name)+'</span>'})).join('')
+  +'<span class="note">'+(missing?'Waiting on ✗ for '+nice(y)+'. <a href="#submit">Send numbers</a>':'Everyone\'s in.')+'</span>'}
+function renderRace(P,tied){
+ const S=D.settings,y=add(W.today,-1);let h;
+ const champ=P.find(p=>p.crossed);
+ $('#winner').innerHTML=champ?'<div class="winner">🏆 '+esc(champ.name)+' hit '+usd0(S.goal)+' on '+niceY(champ.crossed)+'. Season over. '+esc(P.filter(p=>p!==champ).map(p=>p.name).join(' & '))+' has the tab.</div>':'';
+ if(tied)h='<div class="big">Dead even at '+usd(P[0].net)+'</div>';
+ else{const gap=P[0].net-P[1].net;h='<div class="big">'+esc(P[0].name)+' leads by <em>'+usd(gap)+'</em></div>'}
+ const ys=P.map(p=>({p,v:p.byDay[y]})).filter(o=>o.v!==undefined);
+ let yl;
+ if(!ys.length)yl='No numbers in for '+nice(y)+' yet.';
+ else{ys.sort((a,b)=>b.v-a.v);
+  yl=nice(y)+': '+ys.map(o=>esc(o.p.name)+' '+(o.v<0?'':'+')+usd(o.v)).join(' · ')+
+   (ys.length===P.length&&P.length>1?(ys[0].v-ys[1].v>0.004?' → '+esc(ys[0].p.name)+' took the day':' → even day'):' · waiting on '+esc(P.filter(p=>p.byDay[y]===undefined).map(p=>p.name).join(', ')))}
+ $('#race').innerHTML=h+'<div class="y">'+yl+'</div><div class="note">Day '+Math.max(1,diff(S.start,W.today)+1)+' of the race. No end date: it\'s over when someone reaches '+usd0(S.goal)+'.</div>'}
+function renderBoard(P,tied){
+ const S=D.settings;
+ $('#board').innerHTML=P.map((p,i)=>{
+  const pct=Math.max(0,Math.min(100,p.net/S.goal*100));
+  const next=(S.milestones||[]).find(m=>p.net<m);
+  const fin=p.crossed?'Reached '+usd0(S.goal)+' on '+nice(p.crossed):p.finish?'<span data-g="pace">On pace</span> for ~<b>'+niceY(p.finish)+'</b>':'No pace yet: needs a profitable week';
+  const one=p.stores.length===1;
+  return '<li class="pl'+(p.rank===1&&!tied&&p.net>0?' first':'')+'">'
+  +'<div class="ph"><div class="rk">'+(tied?'=':p.rank)+'</div>'+(p.art?'<img class="art" src="'+esc(p.art)+'" alt="'+esc(p.name)+'\'s pixel character">':'<div></div>')
+  +'<div><div class="nm"><span class="h">'+esc(p.name)+'</span><span class="note">'+plural(p.stores.length,'store')+'</span></div>'
+  +'<div class="money'+(p.net<0?' neg':'')+'">'+usd(p.net)+'</div>'
+  +'<div class="bar" role="progressbar" aria-label="'+esc(p.name)+'\'s progress to '+usd0(S.goal)+'" aria-valuenow="'+pct.toFixed(1)+'" aria-valuemin="0" aria-valuemax="100"><i style="width:'+pct+'%"></i></div>'
+  +'<div class="sub"><span>'+pct.toFixed(1)+'% of '+usd0(S.goal)+(next&&next<S.goal?' · next <span data-g="milestone">milestone</span> '+short(next)+' ('+usd(next-p.net)+' to go)':'')+'</span><span class="f">'+fin+'</span></div></div></div>'
+  +'<div class="stats">'
+  +'<div><span><span data-g="revenue">Revenue</span></span><b>'+usd0(p.revenue)+'</b></div>'
+  +'<div><span><span data-g="costs">Total costs</span></span><b>'+usd0(p.costs)+'</b></div>'
+  +'<div><span>Sales</span><b>'+p.sales.toLocaleString()+'</b></div>'
+  +'<div><span>Avg profit / sale</span><b>'+(p.sales?usd(p.avg):'–')+'</b></div>'
+  +'<div><span>'+winLabel()+'</span><b>'+usd0(p.last7)+'</b></div>'
+  +'<div><span><span data-g="listings">Live listings</span></span><b>'+p.listings.toLocaleString()+'</b></div></div>'
+  +'<button class="tog" aria-expanded="false" aria-controls="st-'+p.id+'">'+(one?'Daily numbers':plural(p.stores.length,'store')+' and daily numbers')+'</button>'
+  +'<div class="stores" id="st-'+p.id+'" hidden>'+(p.stores.length?p.stores.map(s=>storePanel(s,one)).join(''):'<div class="empty">No stores yet.</div>')+'</div></li>'}).join('');
+ document.querySelectorAll('.tog').forEach(b=>b.onclick=()=>{const o=b.getAttribute('aria-expanded')==='true';b.setAttribute('aria-expanded',!o);document.getElementById(b.getAttribute('aria-controls')).hidden=o});
+}
+function storePanel(s,one){
+ const head='<div class="top2"><span>'+esc(s.name)+' <span class="note">'+esc(s.username)+'</span></span>'+(one?'<span class="note">'+(s.last?'Last report '+nice(s.last):'No reports yet')+'</span>':'<span class="'+(s.net<0?'neg':'')+'">'+usd(s.net)+'</span>')+'</div>';
+ const k=one?'':'<div class="k"><div><span>Revenue</span><b>'+usd(s.revenue)+'</b></div><div><span>Total costs</span><b>'+usd(s.costs)+'</b></div>'
+   +'<div><span>Sales</span><b>'+s.sales+'</b></div><div><span>Avg profit / sale</span><b>'+(s.sales?usd(s.net/s.sales):'–')+'</b></div>'
+   +'<div><span>'+winLabel()+'</span><b>'+usd(s.last7)+'</b></div><div><span>Live listings</span><b>'+s.listings.toLocaleString()+'</b></div>'
+   +'<div><span>Source / fees / refunds</span><b>'+usd0(s.source)+' / '+usd0(s.fees)+' / '+usd0(s.refunds)+'</b></div><div><span>Last report</span><b>'+(s.last?nice(s.last):'none yet')+'</b></div></div>';
+ const rows=s.rows.slice(-7).reverse();
+ const tbl=rows.length?'<div class="tw" style="margin-top:10px"><table class="days"><thead><tr><th>Day</th><th>Revenue</th><th>Costs</th><th>Fees</th><th>Refunds</th><th>Sales</th><th>Profit</th></tr></thead><tbody>'
+  +rows.map(r=>'<tr><td>'+nice(r.date)+'</td><td>'+usd(r.revenue)+'</td><td>'+usd(r.costs)+'</td><td>'+usd(r.fees)+'</td><td>'+usd(r.refunds)+'</td><td>'+r.sales+'</td><td class="'+(r.profit<0?'neg':'')+'"><b>'+usd(r.profit)+'</b></td></tr>').join('')
+  +'</tbody></table></div>'+(s.rows.length>7?'<p class="note" style="margin:6px 0 0">Last 7 reported days. Full history: <a href="entries/'+encodeURIComponent(s.username)+'.csv">'+esc(s.username)+'.csv</a></p>':'')
+  :'<p class="note" style="margin:8px 0 0">No days reported yet.</p>';
+ return '<div class="st">'+head+k+tbl+'</div>'}
+function renderMilestones(P){
+ const S=D.settings,ms=S.milestones||[S.goal];
+ $('#ms').innerHTML=ms.map(m=>{
+  const got=P.filter(p=>p.hit[m]).sort((a,b)=>a.hit[m]<b.hit[m]?-1:a.hit[m]>b.hit[m]?1:0);
+  const first=got.filter(p=>p.hit[m]===got[0]?.hit[m]);
+  if(!got.length){const lead=P[0],need=m-lead.net;return '<div class="open"><b>'+short(m)+'</b>'+(lead.net>0?esc(lead.name)+' is '+usd0(need)+' away':'Unclaimed')+'</div>'}
+  return '<div class="got"><b>'+short(m)+'</b>'+esc(first.map(p=>p.name).join(' & '))+' · '+nice(first[0].hit[m])+'</div>'}).join('');
+}
+function renderFeed(){
+ const byStore={};for(const p of Object.values(D.players))for(const s of p.stores||[])byStore[s.username]={store:s.name,player:p.name};
+ const items=LOG.slice(0,12);
+ $('#feed').innerHTML=items.length?items.map(r=>{const w=byStore[r.store]||{store:r.store,player:''};
+  const span=r.from===r.to?nice(r.from):nice(r.from)+'–'+nice(r.to);
+  const when=new Date(r.at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:TZ});
+  return '<li><div><b>'+esc(w.player)+'</b> · '+esc(w.store)+' · '+span+(r.replaced?' <span class="note">(correction)</span>':'')
+   +'<div class="w">sent by @'+esc(r.by)+', '+when+' ET'+(r.issue?' · <a href="https://github.com/'+REPO+'/issues/'+r.issue+'" target="_blank" rel="noopener">issue #'+r.issue+'</a>':'')+'</div></div>'
+   +'<div class="p'+(r.profit<0?' neg':'')+'">'+usd(r.profit)+'</div></li>'}).join('')
+  :'<li><div class="note">No reports yet. Rows a bot commits straight to the CSV files don\'t show here.</div></li>'}
+
+function chart(P){
+ const el=$('#chart'),S=D.settings,any=P.some(p=>p.stores.some(s=>s.rows.length));
+ $('#legend').innerHTML=P.map(p=>'<span><i style="border-color:'+p.color+'"></i>'+esc(p.name)+'</span>').join('');
+ if(!any){el.innerHTML='<div class="empty">No profit reported yet. The first report draws the first line.</div>';return}
+ CW=el.clientWidth;const w=Math.max(300,CW),h=w<500?220:280,m={l:56,r:16,t:12,b:28},iw=w-m.l-m.r,ih=h-m.t-m.b;
+ const n=Math.max(1,diff(S.start,W.end));
+ let hi=0,lo=0;P.forEach(p=>p.series.forEach(([,v])=>{hi=Math.max(hi,v);lo=Math.min(lo,v)}));
+ const step=[10,25,50,100,250,500,1000,2500].find(s=>(hi-lo)/s<=5)||2000;hi=Math.ceil(Math.max(hi,step)/step)*step;lo=Math.floor(lo/step)*step;
+ const X=d=>m.l+diff(S.start,d)/n*iw,Y=v=>m.t+ih-(v-lo)/(hi-lo)*ih;
+ let g='';for(let v=lo;v<=hi;v+=step)g+='<line x1="'+m.l+'" x2="'+(w-m.r)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="var(--line)" stroke-opacity="'+(v===0?.9:.18)+'"/><text x="'+(m.l-8)+'" y="'+(Y(v)+4)+'" text-anchor="end" font-size="12" fill="var(--mute)">'+usd0(v).replace('.00','')+'</text>';
+ const ticks=[S.start,W.end];if(n>6)ticks.splice(1,0,add(S.start,Math.round(n/2)));
+ ticks.forEach((d,i)=>g+='<text x="'+X(d)+'" y="'+(h-6)+'" font-size="12" fill="var(--mute)" text-anchor="'+(i===0?'start':i===ticks.length-1?'end':'middle')+'">'+nice(d)+'</text>');
+ const lines=P.map(p=>{const pts=p.series.map(([d,v])=>X(d).toFixed(1)+','+Y(v).toFixed(1)).join(' ');const [ld,lv]=p.series[p.series.length-1];
+  return '<polyline fill="none" stroke="'+p.color+'" stroke-width="3" stroke-linejoin="round" points="'+pts+'"/><circle cx="'+X(ld)+'" cy="'+Y(lv)+'" r="4" fill="'+p.color+'"><title>'+esc(p.name)+': '+usd(lv)+' by '+nice(ld)+'</title></circle>'}).join('');
+ el.innerHTML='<svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="Cumulative net profit by player">'+g+lines+'</svg>';
+}
+
+/* forms */
+let formsReady=false;
+const storeOptions=P=>P.map(p=>'<optgroup label="'+esc(p.name)+'">'+p.stores.map(s=>'<option value="'+esc(s.username)+'">'+esc(s.name)+'</option>').join('')+'</optgroup>').join('');
+function fillForms(P){
+ if(formsReady)return;formsReady=true;
+ $('#d-store').innerHTML=$('#c-store').innerHTML=storeOptions(P);
+ $('#s-player').innerHTML=Object.entries(D.players).map(([id,p])=>'<option value="'+id+'">'+esc(p.name)+'</option>').join('');
+ $('#d-date').value=add(W.today,-1);$('#d-date').max=W.today;$('#d-date').min=D.settings.start;$('#s-start').value=W.today;$('#s-start').max=W.today;
+ let armed=false;
+ const lastListings=u=>{const s=storeStats(allStores().find(x=>x.username===u));return s.listings};
+ const pre=()=>{$('#d-listings').placeholder=lastListings($('#d-store').value)||'0';armed=false};
+ $('#d-store').onchange=pre;pre();
+ const num=id=>{const v=$(id).value.trim().replace(/[$,]/g,'');return v===''?0:Number(v)};
+ const live=()=>{armed=false;const x=num('#d-revenue')-num('#d-costs')-num('#d-fees')-num('#d-refunds');$('#d-net').textContent=isFinite(x)?usd(x):'–';$('#d-net').style.color=x<0?'var(--red)':''};
+ ['#d-revenue','#d-costs','#d-fees','#d-refunds','#d-sales','#d-date'].forEach(i=>$(i).addEventListener('input',live));
+ $('#fday').onsubmit=e=>{e.preventDefault();const m=$('#d-msg');m.className='msg err';
+  const u=$('#d-store').value,d=$('#d-date').value,st=allStores().find(s=>s.username===u);
+  const label={revenue:'Revenue',costs:'Source costs',fees:'Fees',refunds:'Refunds',sales:'Sales',listings:'Live listings'};
+  const r={date:d};for(const c of COLS.slice(1)){r[c]=num('#d-'+c);if(!isFinite(r[c])||r[c]<0)return m.textContent=label[c]+' must be a number, 0 or more.'}
+  if(!$('#d-listings').value.trim())r.listings=+$('#d-listings').placeholder||0;
+  if(!d||d>W.today)return m.textContent='Pick a day that isn\'t in the future.';
+  const from=st.start>D.settings.start?st.start:D.settings.start;if(d<from)return m.textContent='That\'s before this store\'s race start ('+nice(from)+').';
+  if(r.sales%1||r.listings%1)return m.textContent='Sales and live listings are whole numbers.';
+  if(r.revenue===0&&r.sales>0)return m.textContent='You entered sales but no revenue.';
+  if(r.sales===0&&r.revenue>0)return m.textContent='You entered revenue but 0 sales. How many orders was that?';
+  if(r.revenue+r.costs+r.fees+r.refunds===0&&!armed){armed=true;m.className='msg';
+   return m.textContent='Everything is $0. No sales on '+nice(d)+'? Press Send report again to log a $0 day.'}
+  armed=false;send('Report: '+u+' '+d,u,[r],m)};
+ $('#c-file').onchange=()=>{const f=$('#c-file').files[0],m=$('#c-msg');$('#c-go').disabled=true;m.textContent='';if(!f)return;
+  f.text().then(t=>{try{const rows=parseCSV(t);if(!rows.length)throw new Error('No data rows under the header.');
+   const p=rows.reduce((a,r)=>a+r.profit,0);m.className='msg';
+   m.textContent=plural(rows.length,'day')+' ('+nice(rows[0].date)+' to '+nice(rows[rows.length-1].date)+') · net profit '+usd(p);
+   $('#c-go').disabled=false;$('#c-go').onclick=()=>{const u=$('#c-store').value;send('Report: '+u+' '+rows[0].date+(rows.length>1?' to '+rows[rows.length-1].date:''),u,rows,m)}}
+   catch(err){m.className='msg err';m.textContent=err.message}})};
+ $('#fstore').onsubmit=e=>{e.preventDefault();const m=$('#s-msg');m.className='msg err';
+  const pid=$('#s-player').value,name=$('#s-name').value.trim(),user=$('#s-user').value.trim().toLowerCase().replace(/^@/,''),start=$('#s-start').value;
+  if(!name)return m.textContent='Give the store a name.';
+  if(!/^[a-z0-9][a-z0-9._-]{1,63}$/.test(user))return m.textContent='eBay username: letters, numbers, dots, dashes or underscores.';
+  if(allStores().some(s=>s.username===user))return m.textContent='That store is already in the league.';
+  if(!start||start>W.today)return m.textContent='Pick a start date that isn\'t in the future.';
+  const body='Player: '+pid+'\nStore name: '+name+'\neBay username: '+user+'\nStart date: '+start+'\n\nSent from the Drop League site.';
+  open(issueURL('New store: '+pid+' | '+name,body),'_blank','noopener');m.className='msg';m.textContent='GitHub opened in a new tab. Press Create and the store appears on the board in about a minute.'};
+}
+function send(title,u,rows,m){
+ const body='Store: '+u+'\n\n```csv\n'+toCSV(rows)+'\n```\n\nSent from the Drop League site.';
+ const url=issueURL(title,body);
+ if(url.length>7800){m.className='msg err';m.textContent='Too many rows for one submission. Split the file, or commit it to entries/'+u+'.csv.';return}
+ open(url,'_blank','noopener');m.className='msg';m.textContent='GitHub opened in a new tab. Press Create and the numbers are added in about a minute.'}
+
+/* tabs */
+function route(){const sub=location.hash==='#submit';$('#v-sb').hidden=sub;$('#v-sub').hidden=!sub;
+ $('#t-sb').setAttribute('aria-current',sub?'false':'page');$('#t-sub').setAttribute('aria-current',sub?'page':'false');
+ if(!sub&&LP)chart(LP)}
+addEventListener('hashchange',()=>{route();scrollTo(0,0)});
+let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{const w=$('#chart').clientWidth;if(LP&&w&&w!==CW)chart(LP)},150)});
+
+/* load */
+(async()=>{
+ route();tipify();
+ try{
+  const bust='?t='+Date.now();
+  D=await (await fetch('data.json'+bust)).json();TZ=D.settings.tz||TZ;
+  const [log]=await Promise.all([
+   fetch('reports.json'+bust).then(r=>r.ok?r.json():[]).catch(()=>[]),
+   ...allStores().map(async s=>{try{const r=await fetch('entries/'+encodeURIComponent(s.username)+'.csv'+bust);ROWS[s.username]=r.ok?parseCSV(await r.text()):[]}catch(e){ROWS[s.username]=[]}})]);
+  LOG=Array.isArray(log)?log:[];
+  render();
+  const last=Object.values(ROWS).flat().map(r=>r.date).sort().pop();
+  $('#upd').textContent=last?'Latest numbers: '+nice(last)+'. Profits are self-reported; every report is listed under Recent reports.':'No numbers reported yet.';
+ }catch(e){$('#board').innerHTML='<li class="empty">Couldn\'t load the scoreboard. Refresh in a minute.</li>';console.error(e)}
+})();
