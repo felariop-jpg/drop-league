@@ -490,7 +490,7 @@ ${list}
 
 Each run:
 ${preflight(sts)}
-1. See what's already saved: in the browser where you're logged in to Drop League, open ${SITE}api/data and look at "entries" for each of my stores (each row has a "date"). List every day from the store's start date (shown above) through yesterday (US Eastern) that has no row. Usually that's just yesterday; after missed runs it's several days, and they all get filled in now.
+1. See what's already saved: in the browser where you're logged in to Drop League, open ${SITE}api/data and look at "entries" for each of my stores (each row has a "date"). If it says "locked": true, that browser isn't logged in to Drop League: reload ${SITE} there once and try again, and if it's still locked, stop and tell me. List every day from the store's start date (shown above) through yesterday (US Eastern) that has no row. Usually that's just yesterday; after missed runs it's several days, and they all get filled in now.
 2. For each missing day and store, work out:
 ${defs()}
    A day that's skipped because of an unmatched or unshipped order stays missing, so the next run tries it again.
