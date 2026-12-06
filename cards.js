@@ -105,17 +105,17 @@ const DRAW={
    txt(c,'BEST DAY OF THE WEEK',104,880,{size:24,color:CK.gold,ls:3});
    txt(c,s.best.name+' '+money(s.best.profit,o.hide,true)+' on '+new Date(s.best.date+'T12:00:00Z').toLocaleDateString('en-US',{weekday:'long',timeZone:'UTC'}),104,940,{size:42,color:s.best.color,maxW:870})}},
  async player(c,s,o){
-  panel(c,72,170,936,810,{r:36,stroke:hexA(s.color,.7),lw:4,fill:CK.panel});
-  const g=c.createLinearGradient(0,170,0,980);g.addColorStop(0,hexA(s.color,.16));g.addColorStop(1,hexA(s.color,0));rr(c,72,170,936,810,36);c.fillStyle=g;c.fill();
-  const img=await loadImg(s.art);photo(c,img,112,210,330,440,28,{text:initials2(s.name),size:110,color:s.color});
-  txt(c,'#'+s.rank+' of '+s.n,480,262,{w:'mono',size:30,color:CK.mute});
-  txt(c,s.name.toUpperCase(),480,340,{w:'mono',size:62,color:s.color,maxW:490});
-  if(s.trash)txt(c,'“'+s.trash+'”',480,392,{w:600,size:28,color:CK.mute,maxW:490});
-  txt(c,o.hide?s.pct.toFixed(1)+'%':money(s.net,false),480,512,{size:92,maxW:490});
-  txt(c,o.hide?'of the way to $10K':'net profit',484,556,{w:600,size:26,color:CK.mute});
-  bar(c,480,590,490,22,s.pct,s.color);txt(c,s.pct.toFixed(1)+'% of $10K',480,646,{w:600,size:24,color:CK.mute});
+  panel(c,72,172,936,788,{r:36,stroke:hexA(s.color,.7),lw:4,fill:CK.panel});
+  const g=c.createLinearGradient(0,172,0,960);g.addColorStop(0,hexA(s.color,.16));g.addColorStop(1,hexA(s.color,0));rr(c,72,172,936,788,36);c.fillStyle=g;c.fill();
+  const img=await loadImg(s.art);photo(c,img,112,212,330,420,28,{text:initials2(s.name),size:110,color:s.color});
+  txt(c,'#'+s.rank+' of '+s.n,480,258,{w:'mono',size:30,color:CK.mute});
+  txt(c,s.name.toUpperCase(),480,330,{w:'mono',size:62,color:s.color,maxW:490});
+  if(s.trash)txt(c,'“'+s.trash+'”',480,380,{w:600,size:28,color:CK.mute,maxW:490});
+  txt(c,o.hide?s.pct.toFixed(1)+'%':money(s.net,false),480,494,{size:88,maxW:490});
+  txt(c,o.hide?'of the way to $10K':'net profit',484,538,{w:600,size:26,color:CK.mute});
+  bar(c,480,572,490,20,s.pct,s.color);txt(c,s.pct.toFixed(1)+'% of $10K',480,624,{w:600,size:24,color:CK.mute});
   const st=[['Sales',String(s.sales)],['Avg / sale',s.sales?money(s.avg,o.hide):'–'],['Last 7 days',money(s.last7,o.hide,true)],['Live listings',(s.listings||0).toLocaleString()],['Badges',String(s.badges)],['Pace',s.finish?'$10K '+new Date(s.finish+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',year:'numeric',timeZone:'UTC'}):'–']];
-  st.forEach(([l,v],i)=>{const x=112+(i%3)*292,y=696+Math.floor(i/3)*130;panel(c,x,y,272,112,{r:20,fill:CK.panel2});txt(c,l,x+20,y+40,{w:600,size:22,color:CK.mute});txt(c,v,x+20,y+88,{size:36,maxW:236})})},
+  st.forEach(([l,v],i)=>{const x=112+(i%3)*292,y=666+Math.floor(i/3)*136;panel(c,x,y,272,116,{r:20,fill:CK.panel2});txt(c,l,x+22,y+42,{w:600,size:22,color:CK.mute});txt(c,v,x+22,y+90,{size:36,maxW:232})})},
  async milestone(c,s,o){
   const g=c.createRadialGradient(540,520,0,540,520,520);g.addColorStop(0,hexA(CK.gold,.22));g.addColorStop(1,hexA(CK.gold,0));c.fillStyle=g;c.fillRect(0,150,1080,850);
   txt(c,'★',540,400,{size:170,color:CK.gold,align:'center'});
@@ -249,8 +249,8 @@ async function openCard(spec,o={}){
   +'<div class="ctools"><div class="seg2" role="group" aria-label="Size"><button type="button" data-sz="square" aria-pressed="true">Square</button><button type="button" data-sz="story" aria-pressed="false">Story</button></div>'
   +'<label class="tgl"><input type="checkbox" id="chide"> Hide $ amounts</label></div>'
   +'<div class="mfoot cbtns">'+(canSend?'<button class="go" type="button" id="csend">Send to chat</button>':'')
-  +'<button class="'+(canSend?'pill':'go')+'" type="button" id="cshare">'+(navigator.canShare?'Share / Save to Photos':'Download image')+'</button>'
-  +(navigator.canShare?'<button class="pill ghost" type="button" id="csave">Download</button>':'')+'</div>'
+  +'<button class="'+(canSend?'pill':'go')+'" type="button" id="cshare">'+(navigator.canShare?'Share / Save':'Download image')+'</button>'
+  +(navigator.canShare?'<button class="pill ghost dl" type="button" id="csave" aria-label="Download image" title="Download image"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/></svg></button>':'')+'</div>'
   +'<p class="note cnote">'+(canSend?'Chat shows the full numbers to league players only. ':'')+'Shared images go wherever you send them; turn on "Hide $ amounts" for public posts.</p></div>';
  if(!dlg.open)dlg.showModal();
  dlg.querySelector('.x').onclick=closeModal;
