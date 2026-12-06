@@ -294,6 +294,23 @@ body.locked #v-sb,body.locked #v-bd,body.locked #v-sub{position:relative}
 .lock-cta.inline{margin:14px 0 4px;padding:16px}
 .chat-lock{position:relative;min-height:100%}.chat-blur{filter:blur(6px);user-select:none;pointer-events:none;padding-top:8px}
 .chat-lock .lock-cta{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);width:min(300px,86%)}
+
+/* phones */
+.av{text-decoration:none}
+@media(max-width:600px){
+ .me-btn .me-name{display:none}.me-btn{padding:4px}
+ .stake{font-size:12px;padding:5px 10px;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
+ body.locked .stake{display:none}
+ .bgrid{grid-template-columns:1fr 1fr;gap:8px}
+ .bdg{grid-template-columns:1fr;padding:12px;gap:3px}
+ .bdg .ic{grid-row:auto;width:36px;height:36px;font-size:20px;border-radius:10px;margin-bottom:4px}
+ .bdg b{font-size:14px}.bdg p{font-size:12px}
+ .bdg .who span,.bdg .who a{font-size:11px}
+ .stores .days th:nth-child(5),.stores .days td:nth-child(5),.stores .days th:nth-child(6),.stores .days td:nth-child(6){display:none}
+ .stores .days{font-size:13px}.stores .days th,.stores .days td{padding-left:4px;padding-right:4px}
+ .row:has(#s2-agent){grid-template-columns:1fr}
+}
+@media(max-width:370px){.stake::before{content:""}}
 </style>
 </head>
 <body>
