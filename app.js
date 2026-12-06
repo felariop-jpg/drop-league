@@ -358,10 +358,10 @@ function renderSetup(){
 }
 
 /* ---------- league chat ---------- */
-let CHAT=[],CHAT_AT=0,CHAT_T=null,CHAT_BUSY=false;
+let CHAT=[],CHAT_AT=0,CHAT_T=null,CHAT_BUSY=false,CHAT_OPEN=false;
 const chatSeen=()=>{try{return +localStorage.getItem('dl-chat-seen')||0}catch(e){return 0}};
 function markChatSeen(){const last=CHAT.length?CHAT[CHAT.length-1].at:0;try{localStorage.setItem('dl-chat-seen',String(last))}catch(e){}renderChatBadge()}
-function renderChatBadge(){const t=$('#t-chat');if(!t)return;const seen=chatSeen();
+function renderChatBadge(){const t=$('#chat-btn');if(!t)return;const seen=chatSeen();
  const n=CHAT.filter(m=>m.at>seen&&!(ME&&m.pid===ME.player&&!m.system)).length;
  let b=t.querySelector('.cbadge');if(!n){if(b)b.remove();return}
  if(!b){b=document.createElement('span');b.className='cbadge';t.appendChild(b)}b.textContent=n>9?'9+':n;b.setAttribute('aria-label',n+' new messages')}
@@ -369,11 +369,11 @@ async function loadChat(){
  if(CHAT_BUSY||STATIC)return;CHAT_BUSY=true;
  try{const r=await fetch('/api/chat?since='+CHAT_AT);if(!r.ok)throw 0;const j=await r.json();
   if(j.messages.length){const ids=new Set(CHAT.map(m=>m.id));j.messages.forEach(m=>{if(!ids.has(m.id))CHAT.push(m)});CHAT.sort((a,b)=>a.at-b.at);CHAT_AT=CHAT[CHAT.length-1].at;
-   if(location.hash==='#chat'){renderChat(true);if(!document.hidden)markChatSeen()}else renderChatBadge()}
+   if(CHAT_OPEN){renderChat(true);if(!document.hidden)markChatSeen()}else renderChatBadge()}
   else if(!$('#chat-list').dataset.ready)renderChat(true);
  }catch(e){}finally{CHAT_BUSY=false}}
-function chatLoop(){clearTimeout(CHAT_T);const fast=location.hash==='#chat'&&!document.hidden;CHAT_T=setTimeout(async()=>{await loadChat();chatLoop()},fast?6000:45000)}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){loadChat();chatLoop();if(location.hash==='#chat')markChatSeen()}});
+function chatLoop(){clearTimeout(CHAT_T);const fast=CHAT_OPEN&&!document.hidden;CHAT_T=setTimeout(async()=>{await loadChat();chatLoop()},fast?6000:20000)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){loadChat();chatLoop();if(CHAT_OPEN)markChatSeen()}});
 const chatTime=ms=>new Date(ms).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 function renderChat(scroll){
  const el=$('#chat-list');if(!el)return;el.dataset.ready=1;
@@ -393,7 +393,14 @@ function renderChat(scroll){
  const f=$('#chat-f'),inp=$('#chat-in');
  if(!ME){f.classList.add('locked');inp.disabled=true;inp.placeholder='Log in to chat';}else{f.classList.remove('locked');inp.disabled=false;inp.placeholder='Talk your talk…'}
 }
+function openChat(){const p=$('#chat-panel');if(!p)return;CHAT_OPEN=true;p.hidden=false;$('#chat-scrim').hidden=innerWidth<=600;
+ const b=$('#chat-btn');if(b)b.setAttribute('aria-expanded','true');renderChat(true);markChatSeen();loadChat();chatLoop();
+ setTimeout(()=>{const i=$('#chat-in');if(i&&!i.disabled&&innerWidth>600)i.focus()},50)}
+function closeChat(){CHAT_OPEN=false;$('#chat-panel').hidden=true;$('#chat-scrim').hidden=true;const b=$('#chat-btn');if(b){b.setAttribute('aria-expanded','false');b.focus()}chatLoop()}
+const toggleChat=()=>CHAT_OPEN?closeChat():openChat();
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&CHAT_OPEN&&!$('#modal').open)closeChat()});
 function setupChat(){
+ $('#chat-close').onclick=closeChat;$('#chat-scrim').onclick=closeChat;
  const f=$('#chat-f'),inp=$('#chat-in');if(!f||f.dataset.on)return;f.dataset.on=1;
  f.onsubmit=async e=>{e.preventDefault();if(!ME){openModal('login');return}const t=inp.value.trim();if(!t)return;
   inp.disabled=true;try{await api('chat',{text:t});inp.value='';await loadChat();renderChat(true);markChatSeen()}catch(err){toast(err.message)}finally{inp.disabled=false;inp.focus()}};
@@ -528,9 +535,11 @@ function send(title,u,rows,m){
   document.querySelectorAll('.filled').forEach(e=>e.classList.remove('filled'));reload()}).catch(err=>{m.className='msg err';m.textContent=err.message})}
 
 /* tabs */
-function route(){const h=location.hash,v=h==='#submit'?'sub':h==='#badges'?'bd':h==='#chat'?'chat':h.startsWith('#u/')?'pf':'sb';
- for(const k of ['sb','bd','chat','sub','pf']){$('#v-'+k).hidden=k!==v;const t=$('#t-'+k);if(t)t.setAttribute('aria-current',k===v?'page':'false')}
- if(v==='sb'&&LP)chart(LP);if(v==='pf'&&D)renderProfile();if(v==='chat'&&D){renderChat(true);markChatSeen();loadChat();chatLoop()}}
+function route(){let h=location.hash;
+ if(h==='#chat'){openChat();history.replaceState(null,'',location.pathname+location.search);h=''}
+ const v=h==='#submit'?'sub':h==='#badges'?'bd':h.startsWith('#u/')?'pf':'sb';
+ for(const k of ['sb','bd','sub','pf']){$('#v-'+k).hidden=k!==v;const t=$('#t-'+k);if(t)t.setAttribute('aria-current',k===v?'page':'false')}
+ if(v==='sb'&&LP)chart(LP);if(v==='pf'&&D)renderProfile()}
 addEventListener('hashchange',()=>{route();scrollTo(0,0)});
 let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{const w=$('#chart').clientWidth;if(LP&&w&&w!==CW)chart(LP)},150)});
 
@@ -563,10 +572,11 @@ function renderAcct(){
  const el=$('#acct');if(!el)return;
  if(STATIC){el.innerHTML='';return}
  const p=meP();
- if(!ME||!p){el.innerHTML='<button class="pill" type="button" data-open="login">Log in</button><button class="pill ghost" type="button" data-open="signup">Sign up</button>';}
- else el.innerHTML='<button class="me-btn" type="button" aria-haspopup="menu" aria-expanded="false" id="me-btn">'+face(p,'mini')+'<span>'+esc(p.name)+'</span></button>'
+ if(!ME||!p){el.innerHTML='<button class="icon-btn" type="button" id="chat-btn" aria-label="League chat" aria-expanded="'+CHAT_OPEN+'" aria-controls="chat-panel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z"/></svg></button>'+'<button class="pill" type="button" data-open="login">Log in</button><button class="pill ghost" type="button" data-open="signup">Sign up</button>';}
+ else el.innerHTML='<button class="icon-btn" type="button" id="chat-btn" aria-label="League chat" aria-expanded="'+CHAT_OPEN+'" aria-controls="chat-panel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z"/></svg></button>'+'<button class="me-btn" type="button" aria-haspopup="menu" aria-expanded="false" id="me-btn">'+face(p,'mini')+'<span>'+esc(p.name)+'</span></button>'
   +'<div class="menu" id="me-menu" role="menu" hidden><a role="menuitem" href="#u/'+p.id+'">My profile</a><button role="menuitem" type="button" data-open="edit">Edit profile</button><button role="menuitem" type="button" data-open="password">Change password</button><button role="menuitem" type="button" id="logout">Log out</button></div>';
  el.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{closeMenu();openModal(b.dataset.open)});
+ const cb=$('#chat-btn');if(cb)cb.onclick=e=>{e.stopPropagation();toggleChat()};renderChatBadge();
  const mb=$('#me-btn'),mm=$('#me-menu');
  if(mb){mb.onclick=e=>{e.stopPropagation();const o=mm.hidden;mm.hidden=!o;mb.setAttribute('aria-expanded',o)};
   mm.querySelectorAll('a').forEach(x=>x.onclick=closeMenu);$('#logout').onclick=()=>{closeMenu();logout();toast('Logged out.')}}
