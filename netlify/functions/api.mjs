@@ -46,6 +46,19 @@ const USER_RE = /^[a-z0-9][a-z0-9._-]{2,23}$/;
 /* ---------- storage helpers ---------- */
 const db = () => getStore({ name: "league", consistency: "strong" });
 const getJ = (s, k, d = null) => s.get(k, { type: "json" }).then((v) => (v == null ? d : v));
+// Private data lives under a new prefix. Old Netlify deploys (still reachable at their own deploy URLs)
+// read the old keys without any login check, so the old keys are moved here and deleted.
+const K = { entries: "p1/entries/", log: "p1/log", chat: "p1/chat" };
+async function migratePrivate(s, base) {
+  if (await getJ(s, "p1/migrated")) return;
+  const users = Object.values(base.players).flatMap((p) => p.stores || []).map((st) => st.username);
+  const moves = [...users.map((u) => ["entries/" + u, K.entries + u]), ["log", K.log], ["chat", K.chat]];
+  for (const [from, to] of moves) {
+    const old = await getJ(s, from);
+    if (old != null) { if ((await getJ(s, to)) == null) await s.setJSON(to, old); await s.delete(from); }
+  }
+  await s.setJSON("p1/migrated", { at: new Date().toISOString() });
+}
 
 async function secret(s) {
   let v = await s.get("secret");
@@ -174,7 +187,7 @@ function parseCSV(text) {
 async function lockedData(s, base) {
   const players = {};
   await Promise.all(Object.entries(base.players).map(async ([pid, p]) => {
-    players[pid] = { name: p.name, art: p.art, profile: await publicProfile(s, pid), stores: (p.stores || []).map((st, i) => ({ name: "Store " + (i + 1), username: "hidden-" + pid + "-" + (i + 1), start: st.start })) };
+    players[pid] = { name: p.name, art: p.art, profile: await publicProfile(s, pid), stores: [{ name: "Store", username: "hidden-" + pid, start: base.settings.start }] };
   }));
   const { admin, ...settings } = base.settings;
   return json({ settings, players, entries: {}, log: [], locked: true });
@@ -183,11 +196,11 @@ async function routeData(s, base, a) {
   if (!a) return await lockedData(s, base);
   const entries = {}, profiles = {};
   await Promise.all([
-    ...Object.values(base.players).flatMap((p) => p.stores || []).map(async (st) => { entries[st.username] = await getJ(s, "entries/" + st.username, []); }),
+    ...Object.values(base.players).flatMap((p) => p.stores || []).map(async (st) => { entries[st.username] = await getJ(s, K.entries + st.username, []); }),
     ...Object.keys(base.players).map(async (pid) => { profiles[pid] = await publicProfile(s, pid); }),
   ]);
   for (const [pid, p] of Object.entries(base.players)) { delete p.keyHash; p.profile = profiles[pid]; }
-  return json({ ...base, entries, log: await getJ(s, "log", []) });
+  return json({ ...base, entries, log: await getJ(s, K.log, []) });
 }
 
 async function claim(s, base, b) {
@@ -354,14 +367,14 @@ async function admin(s, base, a, route, b) {
 }
 
 async function chatPost(s, base, entry) {
-  const chat = await getJ(s, "chat", []);
+  const chat = await getJ(s, K.chat, []);
   chat.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), ...entry });
-  await s.setJSON("chat", chat.slice(-500));
+  await s.setJSON(K.chat, chat.slice(-500));
 }
 async function chat(s, base, a, b) {
   const text = clean(b.text, 500);
   if (!text) throw new Bad("Type a message first.");
-  const chatLog = await getJ(s, "chat", []);
+  const chatLog = await getJ(s, K.chat, []);
   const mine = chatLog.filter((m) => m.pid === a.pid);
   if (mine.length && Date.now() - mine[mine.length - 1].at < 600) throw new Bad("Slow down a sec.", 429);
   await chatPost(s, base, { pid: a.pid, text });
@@ -375,17 +388,17 @@ async function report(s, base, a, body) {
   if (own.pid !== a.pid && !isAdmin(base, a.pid)) throw new Bad(`${own.s.name} belongs to ${own.p.name}. You can only report for your own stores.`, 403);
   const floor = own.s.start > base.settings.start ? own.s.start : base.settings.start;
   const rows = cleanRows(body.rows, floor);
-  const k = "entries/" + username;
+  const k = K.entries + username;
   const map = Object.fromEntries((await getJ(s, k, [])).map((r) => [r.date, r]));
   const replaced = rows.filter((r) => map[r.date]).length;
   for (const r of rows) map[r.date] = r;
   await s.setJSON(k, Object.values(map).sort((x, y) => (x.date < y.date ? -1 : 1)));
   const profit = rows.reduce((t, r) => t + r.revenue - r.costs - r.fees - r.refunds, 0);
   const days = rows.map((r) => r.date).sort();
-  const log = await getJ(s, "log", []);
+  const log = await getJ(s, K.log, []);
   log.unshift({ store: username, by: base.players[a.pid].name, byId: a.pid, from: days[0], to: days[days.length - 1], days: rows.length,
     profit: Math.round(profit * 100) / 100, replaced, at: new Date().toISOString().slice(0, 19) + "Z" });
-  await s.setJSON("log", log.slice(0, 300));
+  await s.setJSON(K.log, log.slice(0, 300));
   const p2 = Math.round(profit * 100) / 100, who2 = own.p.name;
   await chatPost(s, base, { pid: own.pid, system: true,
     text: `${who2} logged ${rows.length === 1 ? days[0] : rows.length + " days (" + days[0] + " to " + days[days.length - 1] + ")"} for ${own.s.name}: ${p2 < 0 ? "-" : "+"}$${Math.abs(p2).toFixed(2)}${replaced ? " (correction)" : ""}` });
@@ -417,11 +430,12 @@ export default async (req) => {
       return json({ ok: (await getJ(s, "ping"))?.t === t, t });
     }
     const { base, extraStores } = await loadLeague(url, s);
+    await migratePrivate(s, base);
     if (req.method === "GET" && route === "data") return await routeData(s, base, await auth(req, s, true));
     if (req.method === "GET" && route === "chat") {
       if (!(await auth(req, s, true))) return json({ ok: true, locked: true, messages: [], now: Date.now() });
       const since = Number(url.searchParams.get("since") || 0);
-      const all = await getJ(s, "chat", []);
+      const all = await getJ(s, K.chat, []);
       return json({ ok: true, messages: (since ? all.filter((m) => m.at > since) : all).slice(-200), now: Date.now() });
     }
     if (req.method === "GET" && route === "me") return await me(s, base, await needAuth(req, s));
