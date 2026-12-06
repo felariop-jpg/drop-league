@@ -1,49 +1,119 @@
-// Drop League backend: one Netlify Function, data kept in Netlify Blobs.
-// Routes (all under /api/):
-//   GET  data              everything the scoreboard needs
-//   POST whoami   {key}    which player a private key belongs to
-//   POST report   {key, store, rows:[{date,revenue,costs,fees,refunds,sales,listings}]}
-//        or text/csv body with ?key=&store=  (for bots)
-//   POST store    {key, player, name, username, start}
-// Keys are never stored: data.json holds only their SHA-256 hashes.
+// Drop League backend: one Netlify Function, everything kept in Netlify Blobs (store "league").
+//
+// Accounts
+//   POST claim     {key, username, password}  first login for an existing player, using their one-time setup link
+//   POST login     {username, password}       -> {token}
+//   POST signup    {username, password, name, ebay, day1, contact}  -> waits for the admin to approve
+//   GET  me        (auth)                     -> own account
+//   POST profile   (auth) {name, bio, trash, photo (data URL) | removePhoto}
+//   POST password  (auth) {old, new}
+//   GET  photo/<player>                       -> profile photo
+// Admin (settings.admin)
+//   GET  admin/pending                        -> signups waiting
+//   POST admin/approve {username} | admin/decline {username}
+//   POST admin/reset {player}                 -> new one-time setup link (forgotten password)
+// League
+//   GET  data                                 everything the scoreboard needs (no secrets)
+//   POST report   (auth) {store, rows}        or text/csv body with ?store=
+//   POST store    (auth) {player, name, username, start}
+//
+// Passwords are stored as scrypt hashes; sessions are HMAC-signed tokens. Setup keys are only stored as SHA-256 hashes.
 import { getStore } from "@netlify/blobs";
-import { createHash } from "node:crypto";
+import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 
 const COLS = ["date", "revenue", "costs", "fees", "refunds", "sales", "listings"];
 const MONEY = ["revenue", "costs", "fees", "refunds"];
-const MAX_ROWS = 400;
+const MAX_ROWS = 400, SESSION_DAYS = 120;
 
-class Bad extends Error {}
+class Bad extends Error { constructor(m, s = 400) { super(m); this.status = s; } }
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 const sha = (s) => createHash("sha256").update(String(s)).digest("hex");
+const b64u = (b) => Buffer.from(b).toString("base64url");
 const todayET = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 const addDays = (iso, n) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const clean = (s, n) => String(s ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, n);
+const USER_RE = /^[a-z0-9][a-z0-9._-]{2,23}$/;
 
-async function loadBase(url, db) {
+/* ---------- storage helpers ---------- */
+const db = () => getStore({ name: "league", consistency: "strong" });
+const getJ = (s, k, d = null) => s.get(k, { type: "json" }).then((v) => (v == null ? d : v));
+
+async function secret(s) {
+  let v = await s.get("secret");
+  if (!v) { v = randomBytes(32).toString("hex"); await s.set("secret", v); }
+  return v;
+}
+async function loadLeague(url, s) {
   const base = await (await fetch(new URL("/data.json", url), { headers: { "cache-control": "no-cache" } })).json();
-  const extra = (await db.get("stores", { type: "json" })) || {};
-  for (const [pid, list] of Object.entries(extra)) {
-    const p = base.players[pid];
-    if (!p) continue;
+  const extraPlayers = await getJ(s, "players-extra", {});
+  for (const [pid, p] of Object.entries(extraPlayers)) if (!base.players[pid]) base.players[pid] = { ...p, stores: [...(p.stores || [])] };
+  const extraStores = await getJ(s, "stores", {});
+  for (const [pid, list] of Object.entries(extraStores)) {
+    const p = base.players[pid]; if (!p) continue;
     p.stores = p.stores || [];
-    for (const s of list) if (!p.stores.some((x) => x.username === s.username)) p.stores.push(s);
+    for (const st of list) if (!p.stores.some((x) => x.username === st.username)) p.stores.push(st);
   }
-  return { base, extra };
+  return { base, extraStores, extraPlayers };
 }
-
-function who(base, key) {
-  if (!key || String(key).length < 16) return null;
-  const h = sha(key);
-  for (const [pid, p] of Object.entries(base.players)) if (p.keyHash && p.keyHash === h) return pid;
-  return null;
-}
-const isAdmin = (base, pid) => pid && base.settings.admin === pid;
+const isAdmin = (base, pid) => !!pid && base.settings.admin === pid;
 function ownerOf(base, username) {
-  for (const [pid, p] of Object.entries(base.players)) for (const s of p.stores || []) if (s.username === username) return { pid, p, s };
+  for (const [pid, p] of Object.entries(base.players)) for (const st of p.stores || []) if (st.username === username) return { pid, p, s: st };
   return null;
 }
 
+/* ---------- passwords and sessions ---------- */
+function hashPw(pw, salt = randomBytes(16).toString("hex")) { return { salt, hash: scryptSync(pw, salt, 64).toString("hex") }; }
+function checkPw(pw, rec) {
+  const a = Buffer.from(scryptSync(pw, rec.salt, 64).toString("hex")), b = Buffer.from(rec.hash);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+function validPw(pw) {
+  if (typeof pw !== "string" || pw.length < 8) throw new Bad("Password needs at least 8 characters.");
+  if (pw.length > 200) throw new Bad("That password is too long.");
+}
+function validUser(u) {
+  if (!USER_RE.test(u)) throw new Bad("Username: 3–24 characters, lowercase letters, numbers, dots, dashes or underscores.");
+}
+async function makeToken(s, pid, username) {
+  const body = b64u(JSON.stringify({ p: pid, u: username, i: Date.now(), e: Date.now() + SESSION_DAYS * 864e5 }));
+  return body + "." + createHmac("sha256", await secret(s)).update(body).digest("base64url");
+}
+async function auth(req, s) {
+  const t = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  const [body, sig] = t.split(".");
+  if (!body || !sig) return null;
+  const want = createHmac("sha256", await secret(s)).update(body).digest("base64url");
+  if (want.length !== sig.length || !timingSafeEqual(Buffer.from(want), Buffer.from(sig))) return null;
+  let d; try { d = JSON.parse(Buffer.from(body, "base64url").toString()); } catch { return null; }
+  if (!d.e || d.e < Date.now()) return null;
+  const user = await getJ(s, "users/" + d.u);
+  // A password change or reset sets user.since, which logs out every older session.
+  if (!user || user.pid !== d.p || (user.since && (d.i || 0) < user.since - 1000)) return null;
+  return { pid: d.p, username: d.u, user };
+}
+async function needAuth(req, s) { const a = await auth(req, s); if (!a) throw new Bad("Please log in again.", 401); return a; }
+
+async function throttle(s, username, failed) {
+  const k = "fails/" + username, f = await getJ(s, k, { n: 0, until: 0 });
+  if (f.until > Date.now()) throw new Bad("Too many tries. Wait 15 minutes and try again.", 429);
+  if (failed) { f.n += 1; if (f.n >= 8) { f.n = 0; f.until = Date.now() + 15 * 60e3; } await s.setJSON(k, f); }
+  else if (f.n) await s.setJSON(k, { n: 0, until: 0 });
+}
+
+/* ---------- profiles ---------- */
+async function publicProfile(s, pid) {
+  const pr = await getJ(s, "profiles/" + pid, {});
+  return { username: pr.username || null, displayName: pr.name || null, bio: pr.bio || "", trash: pr.trash || "", photo: pr.photo ? "/api/photo/" + pid + "?v=" + pr.photo : null, joined: pr.joined || null };
+}
+async function createAccount(s, pid, username, pw) {
+  const pr = await getJ(s, "profiles/" + pid, {});
+  if (pr.username && pr.username !== username) await s.delete("users/" + pr.username);
+  await s.setJSON("users/" + username, { username, pid, ...hashPw(pw), created: new Date().toISOString(), since: Date.now() });
+  await s.setJSON("profiles/" + pid, { ...pr, username, joined: pr.joined || todayET() });
+}
+
+/* ---------- rows ---------- */
 function num(v, col, line) {
   const t = String(v ?? "").trim().replace(/[$,]/g, "");
   if (t === "") return 0;
@@ -63,11 +133,7 @@ function cleanRows(raw, floor) {
     if (d < floor) throw new Bad(`Line ${line}: ${d} is before this store's race start (${floor}).`);
     const o = { date: d };
     for (const c of MONEY) o[c] = Math.round(num(r[c], c, line) * 100) / 100;
-    for (const c of ["sales", "listings"]) {
-      const x = num(r[c], c, line);
-      if (!Number.isInteger(x)) throw new Bad(`Line ${line}: ${c} must be a whole number.`);
-      o[c] = x;
-    }
+    for (const c of ["sales", "listings"]) { const x = num(r[c], c, line); if (!Number.isInteger(x)) throw new Bad(`Line ${line}: ${c} must be a whole number.`); o[c] = x; }
     out[d] = o;
   });
   return Object.values(out);
@@ -82,82 +148,209 @@ function parseCSV(text) {
   return lines.slice(hi + 1).map((l) => { const v = l.split(","), r = {}; head.forEach((h, j) => (r[h] = (v[j] || "").trim())); return r; });
 }
 
-async function report(db, base, key, body) {
-  const pid = who(base, key);
-  if (!pid) throw new Bad("That private link isn't valid. Ask Owen for yours.");
+/* ---------- routes ---------- */
+async function routeData(s, base) {
+  const entries = {}, profiles = {};
+  await Promise.all([
+    ...Object.values(base.players).flatMap((p) => p.stores || []).map(async (st) => { entries[st.username] = await getJ(s, "entries/" + st.username, []); }),
+    ...Object.keys(base.players).map(async (pid) => { profiles[pid] = await publicProfile(s, pid); }),
+  ]);
+  for (const [pid, p] of Object.entries(base.players)) { delete p.keyHash; p.profile = profiles[pid]; }
+  return json({ ...base, entries, log: await getJ(s, "log", []) });
+}
+
+async function claim(s, base, b) {
+  const key = String(b.key || "");
+  if (key.length < 16) throw new Bad("That setup link isn't valid.");
+  const h = sha(key);
+  if (await getJ(s, "usedkeys/" + h)) throw new Bad("That setup link was already used. Log in instead, or ask Owen for a new one.");
+  const resets = await getJ(s, "resets", {});
+  let pid = Object.keys(base.players).find((id) => base.players[id].keyHash === h);
+  const reset = !pid && Object.keys(resets).find((id) => resets[id] === h);
+  pid = pid || reset;
+  if (!pid) throw new Bad("That setup link isn't valid.");
+  const pr = await getJ(s, "profiles/" + pid, {});
+  if (!reset && pr.username) throw new Bad("This player already has a login. Log in instead.");
+  const username = String(b.username || "").trim().toLowerCase();
+  validUser(username); validPw(b.password);
+  const taken = await getJ(s, "users/" + username);
+  if (taken && taken.pid !== pid) throw new Bad("That username is taken.");
+  if ((await getJ(s, "pending", [])).some((p) => p.username === username)) throw new Bad("That username is taken.");
+  await createAccount(s, pid, username, b.password);
+  await s.setJSON("usedkeys/" + h, true);
+  if (reset) { delete resets[pid]; await s.setJSON("resets", resets); }
+  return json({ ok: true, token: await makeToken(s, pid, username), player: pid, name: base.players[pid].name, admin: isAdmin(base, pid) });
+}
+
+async function login(s, base, b) {
+  const username = String(b.username || "").trim().toLowerCase();
+  if (!username || !b.password) throw new Bad("Enter your username and password.");
+  await throttle(s, username, false);
+  const rec = await getJ(s, "users/" + username);
+  if (!rec || !checkPw(String(b.password), rec)) {
+    await throttle(s, username, true);
+    if (!rec && (await getJ(s, "pending", [])).some((p) => p.username === username)) throw new Bad("Your sign-up is waiting for Owen to approve it.", 401);
+    throw new Bad("Wrong username or password.", 401);
+  }
+  return json({ ok: true, token: await makeToken(s, rec.pid, username), player: rec.pid, name: base.players[rec.pid]?.name, admin: isAdmin(base, rec.pid) });
+}
+
+async function signup(s, base, b) {
+  const username = String(b.username || "").trim().toLowerCase();
+  validUser(username); validPw(b.password);
+  const name = clean(b.name, 30);
+  if (!name) throw new Bad("Add your name.");
+  const pending = await getJ(s, "pending", []);
+  if ((await getJ(s, "users/" + username)) || pending.some((p) => p.username === username)) throw new Bad("That username is taken.");
+  if (pending.length > 50) throw new Bad("Sign-ups are full right now. Text Owen.");
+  const ebay = clean(b.ebay, 64).toLowerCase().replace(/^@/, "");
+  if (ebay && !/^[a-z0-9][a-z0-9._-]{1,63}$/.test(ebay)) throw new Bad("eBay username: letters, numbers, dots, dashes or underscores.");
+  if (ebay && ownerOf(base, ebay)) throw new Bad("That eBay store is already in the league.");
+  const day1 = /^\d{4}-\d{2}-\d{2}$/.test(b.day1 || "") ? b.day1 : "";
+  pending.push({ username, name, ebay, day1, contact: clean(b.contact, 80), ...hashPw(b.password), at: new Date().toISOString() });
+  await s.setJSON("pending", pending);
+  return json({ ok: true });
+}
+
+async function me(s, base, a) {
+  const p = base.players[a.pid];
+  return json({ ok: true, player: a.pid, username: a.username, name: p?.name, admin: isAdmin(base, a.pid), profile: await publicProfile(s, a.pid) });
+}
+
+async function profile(s, a, b) {
+  const k = "profiles/" + a.pid, pr = await getJ(s, k, {});
+  if ("name" in b) pr.name = clean(b.name, 30) || null;
+  if ("bio" in b) pr.bio = clean(b.bio, 280);
+  if ("trash" in b) pr.trash = clean(b.trash, 80);
+  if (b.removePhoto) { pr.photo = null; await s.delete("photos/" + a.pid); }
+  if (b.photo) {
+    const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(b.photo));
+    if (!m) throw new Bad("Photo must be a JPG, PNG or WebP image.");
+    if (m[2].length > 700000) throw new Bad("That photo is too big. Try a smaller one.");
+    await s.setJSON("photos/" + a.pid, { type: m[1], data: m[2] });
+    pr.photo = Date.now();
+  }
+  await s.setJSON(k, pr);
+  return json({ ok: true, profile: await publicProfile(s, a.pid) });
+}
+
+async function changePw(s, a, b) {
+  if (!checkPw(String(b.old || ""), a.user)) throw new Bad("Your current password is wrong.");
+  validPw(b.new);
+  const since = Date.now();
+  await s.setJSON("users/" + a.username, { ...a.user, ...hashPw(b.new), since });
+  return json({ ok: true, token: await makeToken(s, a.pid, a.username) });
+}
+
+async function photo(s, pid) {
+  const p = await getJ(s, "photos/" + pid);
+  if (!p) return new Response("Not found", { status: 404 });
+  return new Response(Buffer.from(p.data, "base64"), { headers: { "content-type": p.type, "cache-control": "public, max-age=31536000, immutable" } });
+}
+
+async function admin(s, base, a, route, b) {
+  if (!isAdmin(base, a.pid)) throw new Bad("Only the league admin can do that.", 403);
+  const pending = await getJ(s, "pending", []);
+  if (route === "admin/pending") return json({ ok: true, pending: pending.map(({ salt, hash, ...rest }) => rest) });
+  if (route === "admin/decline") {
+    await s.setJSON("pending", pending.filter((p) => p.username !== b.username));
+    return json({ ok: true });
+  }
+  if (route === "admin/approve") {
+    const p = pending.find((x) => x.username === b.username);
+    if (!p) throw new Bad("That request is gone.");
+    if (await getJ(s, "users/" + p.username)) throw new Bad("That username is taken now.");
+    let pid = p.username.replace(/[^a-z0-9]/g, "").slice(0, 16) || "player";
+    while (base.players[pid]) pid += Math.floor(Math.random() * 10);
+    const extra = await getJ(s, "players-extra", {});
+    const start = p.day1 && p.day1 <= todayET() ? p.day1 : todayET();
+    extra[pid] = { name: p.name, stores: p.ebay && !ownerOf(base, p.ebay) ? [{ name: p.ebay, username: p.ebay, start }] : [] };
+    await s.setJSON("players-extra", extra);
+    await s.setJSON("users/" + p.username, { username: p.username, pid, salt: p.salt, hash: p.hash, created: new Date().toISOString(), since: Date.now() });
+    await s.setJSON("profiles/" + pid, { username: p.username, joined: todayET() });
+    await s.setJSON("pending", pending.filter((x) => x.username !== p.username));
+    return json({ ok: true, player: pid, name: p.name });
+  }
+  if (route === "admin/reset") {
+    const pid = String(b.player || "");
+    if (!base.players[pid]) throw new Bad("No such player.");
+    const key = randomBytes(18).toString("base64url");
+    const resets = await getJ(s, "resets", {});
+    resets[pid] = sha(key);
+    await s.setJSON("resets", resets);
+    return json({ ok: true, link: "/?setup=" + key });
+  }
+  throw new Bad("Not found", 404);
+}
+
+async function report(s, base, a, body) {
   const username = String(body.store || "").toLowerCase();
   const own = ownerOf(base, username);
   if (!own) throw new Bad(`"${username}" isn't a store in the league.`);
-  if (own.pid !== pid && !isAdmin(base, pid)) throw new Bad(`${own.s.name} belongs to ${own.p.name}. You can only report for your own stores.`);
+  if (own.pid !== a.pid && !isAdmin(base, a.pid)) throw new Bad(`${own.s.name} belongs to ${own.p.name}. You can only report for your own stores.`, 403);
   const floor = own.s.start > base.settings.start ? own.s.start : base.settings.start;
   const rows = cleanRows(body.rows, floor);
   const k = "entries/" + username;
-  const have = (await db.get(k, { type: "json" })) || [];
-  const map = Object.fromEntries(have.map((r) => [r.date, r]));
+  const map = Object.fromEntries((await getJ(s, k, [])).map((r) => [r.date, r]));
   const replaced = rows.filter((r) => map[r.date]).length;
   for (const r of rows) map[r.date] = r;
-  await db.setJSON(k, Object.values(map).sort((a, b) => (a.date < b.date ? -1 : 1)));
-  const profit = rows.reduce((a, r) => a + r.revenue - r.costs - r.fees - r.refunds, 0);
+  await s.setJSON(k, Object.values(map).sort((x, y) => (x.date < y.date ? -1 : 1)));
+  const profit = rows.reduce((t, r) => t + r.revenue - r.costs - r.fees - r.refunds, 0);
   const days = rows.map((r) => r.date).sort();
-  const log = (await db.get("log", { type: "json" })) || [];
-  log.unshift({ store: username, by: base.players[pid].name, from: days[0], to: days[days.length - 1], days: rows.length,
+  const log = await getJ(s, "log", []);
+  log.unshift({ store: username, by: base.players[a.pid].name, byId: a.pid, from: days[0], to: days[days.length - 1], days: rows.length,
     profit: Math.round(profit * 100) / 100, replaced, at: new Date().toISOString().slice(0, 19) + "Z" });
-  await db.setJSON("log", log.slice(0, 300));
-  return { ok: true, store: own.s.name, days: rows.length, replaced, profit: Math.round(profit * 100) / 100 };
+  await s.setJSON("log", log.slice(0, 300));
+  return json({ ok: true, store: own.s.name, days: rows.length, replaced, profit: Math.round(profit * 100) / 100 });
 }
 
-async function addStore(db, base, extra, key, body) {
-  const pid = who(base, key);
-  if (!pid) throw new Bad("That private link isn't valid. Ask Owen for yours.");
-  const target = String(body.player || pid);
+async function addStore(s, base, extraStores, a, b) {
+  const target = String(b.player || a.pid);
   if (!base.players[target]) throw new Bad("That player isn't in the league.");
-  if (target !== pid && !isAdmin(base, pid)) throw new Bad("You can only add stores for yourself.");
-  const name = String(body.name || "").trim(), username = String(body.username || "").trim().toLowerCase().replace(/^@/, ""), start = String(body.start || "");
-  if (!name || name.length > 60) throw new Bad("Store name is missing or longer than 60 characters.");
+  if (target !== a.pid && !isAdmin(base, a.pid)) throw new Bad("You can only add stores for yourself.", 403);
+  const name = clean(b.name, 60), username = String(b.username || "").trim().toLowerCase().replace(/^@/, ""), start = String(b.start || "");
+  if (!name) throw new Bad("Store name is missing.");
   if (!/^[a-z0-9][a-z0-9._-]{1,63}$/.test(username)) throw new Bad("eBay username: letters, numbers, dots, dashes or underscores.");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || start > addDays(todayET(), 1)) throw new Bad("Start date must be a real date that isn't in the future.");
   if (ownerOf(base, username)) throw new Bad(`"${username}" is already in the league.`);
-  (extra[target] = extra[target] || []).push({ name, username, start });
-  await db.setJSON("stores", extra);
-  return { ok: true, player: base.players[target].name, name, username, start, count: (base.players[target].stores || []).length + 1 };
+  (extraStores[target] = extraStores[target] || []).push({ name, username, start });
+  await s.setJSON("stores", extraStores);
+  return json({ ok: true, player: base.players[target].name, name, username, start, count: (base.players[target].stores || []).length + 1 });
 }
 
 export default async (req) => {
   const url = new URL(req.url);
   const route = url.pathname.replace(/^\/api\/?/, "").replace(/\/$/, "");
-  const db = getStore({ name: "league", consistency: "strong" });
+  const s = db();
   try {
-    const { base, extra } = await loadBase(url, db);
-    if (req.method === "GET" && route === "data") {
-      const entries = {};
-      await Promise.all(Object.values(base.players).flatMap((p) => p.stores || []).map(async (s) => {
-        entries[s.username] = (await db.get("entries/" + s.username, { type: "json" })) || [];
-      }));
-      const log = (await db.get("log", { type: "json" })) || [];
-      for (const p of Object.values(base.players)) delete p.keyHash;
-      return json({ ...base, entries, log });
-    }
+    if (req.method === "GET" && route.startsWith("photo/")) return await photo(s, route.slice(6).replace(/[^a-z0-9]/g, ""));
     if (req.method === "GET" && route === "ping") {
-      const t = new Date().toISOString();
-      await db.setJSON("ping", { t });
-      const back = await db.get("ping", { type: "json" });
-      return json({ ok: back && back.t === t, t });
+      const t = new Date().toISOString(); await s.setJSON("ping", { t });
+      return json({ ok: (await getJ(s, "ping"))?.t === t, t });
     }
+    const { base, extraStores } = await loadLeague(url, s);
+    if (req.method === "GET" && route === "data") return await routeData(s, base);
+    if (req.method === "GET" && route === "me") return await me(s, base, await needAuth(req, s));
+    if (req.method === "GET" && route === "admin/pending") return await admin(s, base, await needAuth(req, s), route, {});
     if (req.method !== "POST") return json({ error: "Not found" }, 404);
+    if (Number(req.headers.get("content-length") || 0) > 1_000_000) throw new Bad("That's too much data in one go.");
     const csv = (req.headers.get("content-type") || "").includes("text/csv");
-    const body = csv
-      ? { key: url.searchParams.get("key"), store: url.searchParams.get("store"), rows: parseCSV(await req.text()) }
+    const b = csv ? { store: url.searchParams.get("store"), rows: parseCSV(await req.text()) }
       : await req.json().catch(() => { throw new Bad("Couldn't read that request."); });
-    const key = body.key || url.searchParams.get("key");
-    if (route === "whoami") {
-      const pid = who(base, key);
-      return pid ? json({ ok: true, player: pid, name: base.players[pid].name, admin: isAdmin(base, pid) }) : json({ ok: false, error: "That private link isn't valid." }, 401);
+    switch (route) {
+      case "claim": return await claim(s, base, b);
+      case "login": return await login(s, base, b);
+      case "signup": return await signup(s, base, b);
+      case "profile": return await profile(s, await needAuth(req, s), b);
+      case "password": return await changePw(s, await needAuth(req, s), b);
+      case "report": return await report(s, base, await needAuth(req, s), b);
+      case "store": return await addStore(s, base, extraStores, await needAuth(req, s), b);
+      default:
+        if (route.startsWith("admin/")) return await admin(s, base, await needAuth(req, s), route, b);
+        return json({ error: "Not found" }, 404);
     }
-    if (route === "report") return json(await report(db, base, key, body));
-    if (route === "store") return json(await addStore(db, base, extra, key, body));
-    return json({ error: "Not found" }, 404);
   } catch (e) {
-    if (e instanceof Bad) return json({ ok: false, error: e.message }, 400);
+    if (e instanceof Bad) return json({ ok: false, error: e.message }, e.status);
     console.error(e);
     return json({ ok: false, error: "Something went wrong on the server. Try again in a minute." }, 500);
   }

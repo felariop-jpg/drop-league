@@ -1,7 +1,7 @@
 /* Drop League scoreboard. Reads data.json, entries/<store>.csv and reports.json; everything shown is computed here. */
 const REPO='felariop-jpg/drop-league',COLS=['date','revenue','costs','fees','refunds','sales','listings'];
 const COLORS=['#ff6b4a','#3ad1c5','#9b8cff','#f5c451','#6fd07f','#ff8fc8'];
-let D,TZ='America/New_York',ROWS={},LOG=[],W,LP=null,CW=0,ME=null,KEY=null,STATIC=false;
+let D,TZ='America/New_York',ROWS={},LOG=[],W,LP=null,CW=0,ME=null,TOKEN=null,STATIC=false,PL=[];
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const usd=(x,c=2)=>(x<0?'−':'')+'$'+Math.abs(x).toLocaleString('en-US',{minimumFractionDigits:c,maximumFractionDigits:c});
@@ -56,7 +56,9 @@ function parseCSV(text){
  return Object.values(out).sort((a,b)=>a.date<b.date?-1:1);
 }
 const toCSV=rows=>[COLS.join(','),...rows.map(r=>COLS.map(c=>c==='date'?r.date:+(+r[c]).toFixed(2)).join(','))].join('\n');
-const api=async(path,body)=>{const r=await fetch('/api/'+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({key:KEY,...body})});
+const api=async(path,body)=>{const h={'content-type':'application/json'};if(TOKEN)h.authorization='Bearer '+TOKEN;
+ const r=await fetch('/api/'+path,body===undefined?{headers:h}:{method:'POST',headers:h,body:JSON.stringify(body)});
+ if(r.status===401&&TOKEN&&!['login','claim','signup'].includes(path)){logout(true)}
  const j=await r.json().catch(()=>({ok:false,error:'The server didn\'t answer. Try again in a minute.'}));if(!r.ok||j.ok===false)throw new Error(j.error||'Something went wrong.');return j};
 
 /* numbers */
@@ -75,7 +77,8 @@ function storeStats(s){
  o.last=rows.length?rows[rows.length-1].date:null;o.costs=o.source+o.fees+o.refunds;return o}
 function playerStats(id,i){
  const p=D.players[id],stores=(p.stores||[]).map(storeStats),S=D.settings;
- const t={id,...p,stores,net:0,revenue:0,costs:0,sales:0,last7:0,listings:0,color:COLORS[i%COLORS.length],byDay:{},hit:{}};
+ const pr=p.profile||{};
+ const t={id,...p,name:pr.displayName||p.name,realName:p.name,pr,stores,net:0,revenue:0,costs:0,sales:0,last7:0,listings:0,color:COLORS[i%COLORS.length],byDay:{},hit:{}};
  for(const s of stores)for(const k of ['net','revenue','costs','sales','last7','listings'])t[k]+=s[k];
  t.avg=t.sales?t.net/t.sales:0;t.pace=t.last7/W.days;
  for(const s of stores)for(const r of s.rows)t.byDay[r.date]=(t.byDay[r.date]||0)+r.profit;
@@ -102,21 +105,21 @@ function render(){
  // ranks with ties
  P.forEach((p,i)=>p.rank=i&&Math.abs(p.net-P[i-1].net)<0.005&&!p.crossed?P[i-1].rank:i+1);
  const tied=P.length>1&&P.every(p=>p.rank===1);
- renderCheckin(P);renderRace(P,tied);renderBoard(P,tied);renderMilestones(P);
- LP=P;chart(P);renderFeed();renderBadges(P);fillForms(P);tipify();
+ PL=P;renderCheckin(P);renderRace(P,tied);renderBoard(P,tied);renderMilestones(P);
+ LP=P;chart(P);renderFeed();renderBadges(P);fillForms(P);if(location.hash.startsWith('#u/'))renderProfile();tipify();
 }
 function renderCheckin(P){
  const y=add(W.today,-1);let missing=0;
  $('#checkin').innerHTML='<span class="lbl"><span data-g="checkin">Today\'s check-in</span></span>'+P.flatMap(p=>p.stores.map(s=>{
   const ok=(ROWS[s.username]||[]).some(r=>r.date>=y);if(!ok)missing++;
-  return '<span class="chip '+(ok?'in':'out')+'" title="'+(s.last?'Last report: '+nice(s.last):'No reports yet')+'"><span class="m" aria-hidden="true">'+(ok?'✓':'✗')+'</span><span class="sr">'+(ok?'In: ':'Missing: ')+'</span>'+esc(p.name)+' · '+slink(s.username,s.name)+'</span>'})).join('')
+  return '<span class="chip '+(ok?'in':'out')+'" title="'+(s.last?'Last report: '+nice(s.last):'No reports yet')+'"><span class="m" aria-hidden="true">'+(ok?'✓':'✗')+'</span><span class="sr">'+(ok?'In: ':'Missing: ')+'</span>'+plink(p)+' · '+slink(s.username,s.name)+'</span>'})).join('')
   +'<span class="note">'+(missing?'Waiting on ✗ for '+nice(y)+'. <a href="#submit">Send numbers</a>':'Everyone\'s in.')+'</span>'}
 function renderRace(P,tied){
  const S=D.settings,y=add(W.today,-1);let h;
  const champ=P.find(p=>p.crossed);
  $('#winner').innerHTML=champ?'<div class="winner">🏆 '+esc(champ.name)+' hit '+usd0(S.goal)+' on '+niceY(champ.crossed)+'. Season over. '+esc(P.filter(p=>p!==champ).map(p=>p.name).join(' & '))+' has the tab.</div>':'';
  if(tied)h='<div class="big">Dead even at '+usd(P[0].net)+'</div>';
- else{const gap=P[0].net-P[1].net;h='<div class="big" style="--lead:'+P[0].color+'"><span style="color:'+P[0].color+'">'+esc(P[0].name)+'</span> leads by <em>'+usd(gap)+'</em></div>'}
+ else{const gap=P[0].net-P[1].net;h='<div class="big" style="--lead:'+P[0].color+'">'+plink(P[0])+' leads by <em>'+usd(gap)+'</em></div>'}
  const ys=P.map(p=>({p,v:p.byDay[y]})).filter(o=>o.v!==undefined);
  let yl;
  if(!ys.length)yl='No numbers in for '+nice(y)+' yet.';
@@ -132,8 +135,8 @@ function renderBoard(P,tied){
   const fin=p.crossed?'Reached '+usd0(S.goal)+' on '+nice(p.crossed):p.finish?'<span data-g="pace">On pace</span> for ~<b>'+niceY(p.finish)+'</b>':'No pace yet: needs a profitable week';
   const one=p.stores.length===1;
   return '<li class="pl'+(p.rank===1&&!tied&&p.net>0?' first':'')+'" style="--pc:'+p.color+'">'
-  +'<div class="ph"><div class="rk">'+(tied?'=':p.rank)+'</div>'+(p.art?'<img class="art" src="'+esc(p.art)+'" alt="'+esc(p.name)+'\'s pixel character">':'<div></div>')
-  +'<div><div class="nm"><span class="h">'+esc(p.name)+'</span><span class="note">'+plural(p.stores.length,'store')+'</span></div>'
+  +'<div class="ph"><div class="rk">'+(tied?'=':p.rank)+'</div>'+'<a class="artlink" href="#u/'+p.id+'" aria-label="'+esc(p.name)+'\'s profile">'+avatar(p,'art')+'</a>'
+  +'<div><div class="nm"><a class="h plink" href="#u/'+p.id+'">'+esc(p.name)+'</a><span class="note">'+plural(p.stores.length,'store')+'</span></div>'+(p.pr.trash?'<div class="trash">“'+esc(p.pr.trash)+'”</div>':'')
   +'<div class="money'+(p.net<0?' neg':'')+'">'+usd(p.net)+'</div>'
   +'<div class="bar" role="progressbar" aria-label="'+esc(p.name)+'\'s progress to '+usd0(S.goal)+'" aria-valuenow="'+pct.toFixed(1)+'" aria-valuemin="0" aria-valuemax="100"><i style="width:'+pct+'%"></i></div>'
   +'<div class="sub"><span>'+pct.toFixed(1)+'% of '+usd0(S.goal)+(next&&next<S.goal?' · next <span data-g="milestone">milestone</span> '+short(next)+' ('+usd(next-p.net)+' to go)':'')+'</span><span class="f">'+fin+'</span></div></div></div>'
@@ -167,15 +170,15 @@ function renderMilestones(P){
   const got=P.filter(p=>p.hit[m]).sort((a,b)=>a.hit[m]<b.hit[m]?-1:a.hit[m]>b.hit[m]?1:0);
   const first=got.filter(p=>p.hit[m]===got[0]?.hit[m]);
   if(!got.length){const lead=P[0],need=m-lead.net;return '<div class="open"><b>'+short(m)+'</b><i>'+(MSN[m]||'')+'</i>'+(lead.net>0?esc(lead.name)+' is '+usd0(need)+' away':'Unclaimed')+'</div>'}
-  return '<div class="got"><b>'+short(m)+'</b><i>'+(MSN[m]||'')+'</i>'+esc(first.map(p=>p.name).join(' & '))+' · '+nice(first[0].hit[m])+'</div>'}).join('');
+  return '<div class="got"><b>'+short(m)+'</b><i>'+(MSN[m]||'')+'</i>'+first.map(p=>plink(p)).join(' & ')+' · '+nice(first[0].hit[m])+'</div>'}).join('');
 }
 function renderFeed(){
- const byStore={};for(const p of Object.values(D.players))for(const s of p.stores||[])byStore[s.username]={store:s.name,player:p.name};
+ const byStore={};for(const p of Object.values(D.players))for(const s of p.stores||[])byStore[s.username]={store:s.name,player:p.name,pid:Object.keys(D.players).find(k=>D.players[k]===p)};
  const items=LOG.slice(0,12);
  $('#feed').innerHTML=items.length?items.map(r=>{const w=byStore[r.store]||{store:r.store,player:''};
   const span=r.from===r.to?nice(r.from):nice(r.from)+'–'+nice(r.to);
   const when=new Date(r.at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:TZ});
-  return '<li><div><b>'+esc(w.player)+'</b> · '+slink(r.store,w.store)+' · '+span+(r.replaced?' <span class="note">(correction)</span>':'')
+  const pp=PL.find(x=>x.id===w.pid);return '<li><div><b>'+(pp?plink(pp):esc(w.player))+'</b> · '+slink(r.store,w.store)+' · '+span+(r.replaced?' <span class="note">(correction)</span>':'')
    +'<div class="w">sent by '+esc(r.by)+', '+when+' ET'+(r.days>1?' · '+r.days+' days':'')+'</div></div>'
    +'<div class="p'+(r.profit<0?' neg':'')+'">'+usd(r.profit)+'</div></li>'}).join('')
   :'<li><div class="note">No reports yet.</div></li>'}
@@ -250,11 +253,12 @@ function renderBadges(P){
    const cum=X.map(x=>({x,c:x.series.find(s=>s[0]===dt)?.[1]??0}));const top=Math.max(...cum.map(o=>o.c));
    cum.forEach(o=>{if(o.c<top-0.004)behind[o.x.id]=true;else if(behind[o.x.id]&&cum.filter(q=>q.c===top).length===1&&!o.x.comeback)o.x.comeback=dt})}}
  const rows=BADGES.map(([ic,name,desc,fn])=>{const got=X.map(x=>({x,d:fn(x)})).filter(o=>o.d);return {ic,name,desc,got}});
+ window.BROWS=rows;
  rows.sort((a,b)=>(b.got.length>0)-(a.got.length>0));
  const tally=X.map(x=>({x,n:rows.filter(r=>r.got.some(o=>o.x===x)).length})).sort((a,b)=>b.n-a.n);
- $('#bd-sum').innerHTML='<div class="big">Badge case</div><div class="tally">'+tally.map(t=>'<div style="color:'+t.x.color+'"><span>'+t.n+'</span> / '+BADGES.length+' · '+esc(t.x.name)+'</div>').join('')+'</div><div class="note">Collect them all. Zero points, maximum bragging rights.</div>';
+ $('#bd-sum').innerHTML='<div class="big">Badge case</div><div class="tally">'+tally.map(t=>'<div style="color:'+t.x.color+'"><span>'+t.n+'</span> / '+BADGES.length+' · '+plink(t.x)+'</div>').join('')+'</div><div class="note">Collect them all. Zero points, maximum bragging rights.</div>';
  $('#bd-grid').innerHTML=rows.map(r=>'<div class="bdg'+(r.got.length?' on':'')+'"><div class="ic" aria-hidden="true">'+r.ic+'</div><b>'+esc(r.name)+'</b><p>'+esc(r.desc)+'</p><div class="who">'
-  +(r.got.length?r.got.map(o=>'<span style="color:'+o.x.color+'">'+esc(o.x.name)+' · '+nice(o.d)+'</span>').join(''):'<span class="lock">Locked</span>')+'</div></div>').join('');
+  +(r.got.length?r.got.map(o=>'<a class="bchip" href="#u/'+o.x.id+'" style="color:'+o.x.color+'">'+esc(o.x.name)+' · '+nice(o.d)+'</a>').join(''):'<span class="lock">Locked</span>')+'</div></div>').join('');
 }
 
 /* forms */
@@ -291,14 +295,14 @@ function fillForms(P){
    m.textContent=plural(rows.length,'day')+' ('+nice(rows[0].date)+' to '+nice(rows[rows.length-1].date)+') · net profit '+usd(p);
    $('#c-go').disabled=false;$('#c-go').onclick=()=>{const u=$('#c-store').value;send('Report: '+u+' '+rows[0].date+(rows.length>1?' to '+rows[rows.length-1].date:''),u,rows,m)}}
    catch(err){m.className='msg err';m.textContent=err.message}})};
- setupAI();prefillFromLink();setupJoin();
+ setupAI();prefillFromLink();
  $('#fstore').onsubmit=e=>{e.preventDefault();const m=$('#s-msg');m.className='msg err';
   const pid=$('#s-player').value,name=$('#s-name').value.trim(),user=$('#s-user').value.trim().toLowerCase().replace(/^@/,''),start=$('#s-start').value;
   if(!name)return m.textContent='Give the store a name.';
   if(!/^[a-z0-9][a-z0-9._-]{1,63}$/.test(user))return m.textContent='eBay username: letters, numbers, dots, dashes or underscores.';
   if(allStores().some(s=>s.username===user))return m.textContent='That store is already in the league.';
   if(!start||start>W.today)return m.textContent='Pick a start date that isn\'t in the future.';
-  if(!KEY)return m.textContent='Open your private link first so the site knows who you are.';
+  if(!TOKEN)return m.textContent='Log in first.';
   m.className='msg';m.textContent='Adding…';
   api('store',{player:pid,name,username:user,start}).then(j=>{m.className='msg';m.textContent='Added '+j.name+'. '+j.player+' now has '+plural(j.count,'store')+' in the race.';
    $('#s-name').value='';$('#s-user').value='';formsReady=false;reload()}).catch(err=>{m.className='msg err';m.textContent=err.message})};
@@ -320,11 +324,9 @@ Day: ${d} (${nice(d)}, US Eastern time)
    If the dashboard doesn't show one of these, get it from eBay Seller Hub instead: open each order; fees = what the buyer paid (minus tax) minus "Order earnings". Amazon costs are in my Amazon order history.
 2. Live listings: open https://www.ebay.com/usr/${u} and read the number in the search box ("Search all N items").
 3. Open this link with the numbers filled in (plain numbers, no $ or commas):
-   ${SITE}?${KEY?'key='+KEY+'&':''}report=${u},${d},REVENUE,COSTS,FEES,REFUNDS,SALES,LISTINGS#submit
-   Check the Daily report form shows the right store, day and numbers, then press "Send report" (if every number is 0, press it twice to confirm a $0 day). It saves straight away and says "Saved".
+   ${SITE}?report=${u},${d},REVENUE,COSTS,FEES,REFUNDS,SALES,LISTINGS#submit
+   I'm logged in to the Drop League site in this browser. Check the Daily report form shows the right store, day and numbers, then press "Send report" (if every number is 0, press it twice to confirm a $0 day). It saves straight away and says "Saved". If it asks you to log in, stop and tell me.
 4. Tell me revenue, costs, fees, refunds, sales, listings and net profit (revenue - costs - fees - refunds).
-
-That link contains my private key. Use it only for this, and don't post it anywhere.
 
 Rules: only read in Dropanion, eBay and Amazon. Don't change any listing, order, price or setting, and don't message buyers. If a number is unclear, tell me instead of guessing.`}
 function setupAI(){
@@ -354,35 +356,175 @@ function prefillFromLink(){
  setTimeout(()=>$('#fday').scrollIntoView({behavior:'smooth',block:'center'}),300);
 }
 function send(title,u,rows,m){
- if(!KEY){m.className='msg err';m.textContent='Open your private link first so the site knows who you are.';return}
+ if(!TOKEN){m.className='msg err';m.textContent='Log in first.';openModal('login');return}
  m.className='msg';m.textContent='Saving…';
  api('report',{store:u,rows:rows.map(r=>Object.fromEntries(COLS.map(c=>[c,r[c]])))}).then(j=>{
   m.className='msg';m.textContent='Saved ✓ '+plural(j.days,'day')+' for '+j.store+(j.replaced?' ('+j.replaced+' corrected)':'')+' · net profit '+usd(j.profit)+'. The scoreboard is updated.';
   document.querySelectorAll('.filled').forEach(e=>e.classList.remove('filled'));reload()}).catch(err=>{m.className='msg err';m.textContent=err.message})}
 
 /* tabs */
-function route(){const v=location.hash==='#submit'?'sub':location.hash==='#badges'?'bd':'sb';
- for(const k of ['sb','bd','sub']){$('#v-'+k).hidden=k!==v;$('#t-'+k).setAttribute('aria-current',k===v?'page':'false')}
- if(v==='sb'&&LP)chart(LP)}
+function route(){const h=location.hash,v=h==='#submit'?'sub':h==='#badges'?'bd':h.startsWith('#u/')?'pf':'sb';
+ for(const k of ['sb','bd','sub','pf']){$('#v-'+k).hidden=k!==v;const t=$('#t-'+k);if(t)t.setAttribute('aria-current',k===v?'page':'false')}
+ if(v==='sb'&&LP)chart(LP);if(v==='pf'&&D)renderProfile()}
 addEventListener('hashchange',()=>{route();scrollTo(0,0)});
 let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{const w=$('#chart').clientWidth;if(LP&&w&&w!==CW)chart(LP)},150)});
 
-/* who's here: a private link (?key=) is remembered on this device */
-async function signIn(){
- const q=new URLSearchParams(location.search),k=q.get('key');
- try{if(k)localStorage.setItem('dl-key',k);KEY=k||localStorage.getItem('dl-key')}catch(e){KEY=k}
- if(k){q.delete('key');history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+location.hash)}
- if(!KEY||STATIC){ME=null;return}
- try{ME=await api('whoami',{})}catch(e){ME=null;if(k)KEY=null;try{if(String(e.message).includes('valid'))localStorage.removeItem('dl-key')}catch(_){};KEY=null}
+/* ---------- accounts: who's logged in ---------- */
+const initials=n=>String(n||'?').trim().split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
+function avatar(p,cls){
+ if(p.art)return '<img class="'+cls+'" src="'+esc(p.art)+'" alt="'+esc(p.name)+'\'s pixel character">';
+ if(p.pr&&p.pr.photo)return '<img class="'+cls+' photo" src="'+esc(p.pr.photo)+'" alt="'+esc(p.name)+'">';
+ return '<span class="'+cls+' ini" style="--pc:'+p.color+'">'+esc(initials(p.name))+'</span>'}
+function face(p,cls){ // round photo for menus and profile headers
+ if(p.pr&&p.pr.photo)return '<img class="'+cls+'" src="'+esc(p.pr.photo)+'" alt="">';
+ return '<span class="'+cls+' ini" style="--pc:'+(p.color||'var(--red)')+'">'+esc(initials(p.name))+'</span>'}
+const plink=p=>'<a class="plink" href="#u/'+p.id+'" style="color:'+p.color+'">'+esc(p.name)+'</a>';
+const meP=()=>ME&&PL.find(p=>p.id===ME.player);
+
+async function restoreSession(){
+ try{TOKEN=localStorage.getItem('dl-token')}catch(e){TOKEN=null}
+ if(!TOKEN||STATIC){ME=null;return}
+ try{ME=await api('me')}catch(e){ME=null}
 }
+function saveSession(j){TOKEN=j.token;try{localStorage.setItem('dl-token',j.token);localStorage.removeItem('dl-key')}catch(e){}}
+function logout(expired){TOKEN=null;ME=null;try{localStorage.removeItem('dl-token')}catch(e){}
+ formsReady=false;if(D){render();renderMe();renderAcct()}
+ if(expired)toast('You were logged out. Log in again.')}
+function toast(t){let el=$('#toast');if(!el){el=document.createElement('div');el.id='toast';el.setAttribute('role','status');document.body.appendChild(el)}
+ el.textContent=t;el.classList.add('on');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('on'),3200)}
+
+function renderAcct(){
+ const el=$('#acct');if(!el)return;
+ if(STATIC){el.innerHTML='';return}
+ const p=meP();
+ if(!ME||!p){el.innerHTML='<button class="pill" type="button" data-open="login">Log in</button><button class="pill ghost" type="button" data-open="signup">Sign up</button>';}
+ else el.innerHTML='<button class="me-btn" type="button" aria-haspopup="menu" aria-expanded="false" id="me-btn">'+face(p,'mini')+'<span>'+esc(p.name)+'</span></button>'
+  +'<div class="menu" id="me-menu" role="menu" hidden><a role="menuitem" href="#u/'+p.id+'">My profile</a><button role="menuitem" type="button" data-open="edit">Edit profile</button><button role="menuitem" type="button" data-open="password">Change password</button><button role="menuitem" type="button" id="logout">Log out</button></div>';
+ el.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{closeMenu();openModal(b.dataset.open)});
+ const mb=$('#me-btn'),mm=$('#me-menu');
+ if(mb){mb.onclick=e=>{e.stopPropagation();const o=mm.hidden;mm.hidden=!o;mb.setAttribute('aria-expanded',o)};
+  mm.querySelectorAll('a').forEach(x=>x.onclick=closeMenu);$('#logout').onclick=()=>{closeMenu();logout();toast('Logged out.')}}
+}
+function closeMenu(){const m=$('#me-menu');if(m){m.hidden=true;$('#me-btn').setAttribute('aria-expanded','false')}}
+document.addEventListener('click',e=>{if(!e.target.closest('#acct'))closeMenu()});
+
 function renderMe(){
  const el=$('#me');if(!el)return;
  if(STATIC){el.innerHTML='<b>Preview mode.</b> Reports can\'t be saved from this copy of the site.';return}
- el.innerHTML=ME?'<span class="dot"></span>Signed in as <b>'+esc(ME.name)+'</b> on this device'+(ME.admin?' (league admin: you can report for any store)':'')+'. <button class="lnk" id="signout" type="button">Sign out</button>'
-  :'<b>Open your <span data-g="privlink">private link</span> to submit.</b> Owen sends each player their own. Open it once on each device you use and the site remembers you.';
- const so=$('#signout');if(so)so.onclick=()=>{try{localStorage.removeItem('dl-key')}catch(e){}KEY=null;ME=null;formsReady=false;render();renderMe()};
+ const p=meP();
+ el.innerHTML=p?face(p,'mini')+'<span>Logged in as <b>'+esc(p.name)+'</b>'+(ME.admin?' · league admin, so you can report for any store':'')+'</span>'
+  :'<span><b>Log in to send numbers.</b> New here? Sign up and Owen approves you.</span><span class="btns"><button class="pill" type="button" data-open="login">Log in</button><button class="pill ghost" type="button" data-open="signup">Sign up</button></span>';
+ el.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openModal(b.dataset.open));
+}
+
+/* ---------- modal forms ---------- */
+const field=(id,label,type='text',extra='')=>'<div><label for="'+id+'">'+label+'</label><input id="'+id+'" type="'+type+'" '+extra+'></div>';
+const MODALS={
+ login:{title:'Log in',body:()=>field('m-user','Username','text','autocomplete="username" autocapitalize="off" spellcheck="false"')+field('m-pass','Password','password','autocomplete="current-password"')
+  +'<p class="note">Forgot it? Ask Owen for a reset link.</p>',go:'Log in',
+  run:async()=>{const j=await api('login',{username:$('#m-user').value,password:$('#m-pass').value});saveSession(j);await afterLogin('Welcome back, '+j.name+'.')},
+  foot:'No account? <button class="lnk" type="button" data-open="signup">Sign up</button>'},
+ signup:{title:'Join the league',body:()=>'<p class="sub2">Pick a login, tell Owen who you are. He gets an email and approves you, then you can log in.</p>'
+  +'<div class="row">'+field('m-name','Your name','text','maxlength="30" autocomplete="name"')+field('m-user','Username','text','autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="24"')+'</div>'
+  +field('m-pass','Password (8+ characters)','password','autocomplete="new-password"')
+  +'<div class="row">'+field('m-ebay','eBay username (if you have one)','text','autocapitalize="off" maxlength="64"')+field('m-day1','Dropanion Day 1','date')+'</div>'
+  +field('m-contact','How Owen can reach you','text','maxlength="80" placeholder="phone, Instagram, email…"'),go:'Request to join',
+  run:async()=>{const b={username:$('#m-user').value,password:$('#m-pass').value,name:$('#m-name').value,ebay:$('#m-ebay').value,day1:$('#m-day1').value,contact:$('#m-contact').value};
+   await api('signup',b);
+   // also ping Netlify Forms so Owen gets an email
+   fetch('/',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({'form-name':'join',name:b.name,ebay:b.ebay,day1:b.day1,contact:b.contact+' (username: '+b.username.toLowerCase()+')'}).toString()}).catch(()=>{});
+   closeModal();toast('Request sent. You can log in once Owen approves it.')},
+  foot:'Already approved? <button class="lnk" type="button" data-open="login">Log in</button>'},
+ claim:{title:'Create your login',body:()=>'<p class="sub2">Pick the username and password you\'ll use from now on. This setup link only works once.</p>'
+  +field('m-user','Username','text','autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="24"')+field('m-pass','Password (8+ characters)','password','autocomplete="new-password"')+field('m-pass2','Password again','password','autocomplete="new-password"'),go:'Create login',
+  run:async()=>{if($('#m-pass').value!==$('#m-pass2').value)throw new Error('The passwords don\'t match.');
+   const j=await api('claim',{key:SETUP,username:$('#m-user').value,password:$('#m-pass').value});saveSession(j);SETUP=null;
+   await afterLogin('You\'re in, '+j.name+'. Add a photo and bio so Tate knows who he\'s up against.');openModal('edit')}},
+ edit:{title:'Edit profile',body:()=>{const p=meP()||{pr:{}};return '<div class="photo-row">'+face(p,'big-face')+'<div><label class="pill" for="m-photo" tabindex="0">'+(p.pr.photo?'Change photo':'Add a photo')+'</label><input id="m-photo" type="file" accept="image/*" hidden>'
+  +(p.pr.photo?' <button class="lnk" type="button" id="m-nophoto">Remove</button>':'')+'<p class="note" style="margin:6px 0 0">Shows on your profile and in the menu.</p></div></div>'
+  +field('m-name','Display name','text','maxlength="30" value="'+esc(p.name||'')+'"')
+  +'<div><label for="m-bio">Bio</label><textarea id="m-bio" rows="3" maxlength="280" placeholder="Where you\'re at, your niche, your goal…">'+esc(p.pr.bio||'')+'</textarea></div>'
+  +field('m-trash','Trash talk (shows on the scoreboard)','text','maxlength="80" placeholder="Enjoy second place." value="'+esc(p.pr.trash||'')+'"')},go:'Save',
+  init:()=>{const f=$('#m-photo');f.onchange=async()=>{const file=f.files[0];if(!file)return;try{PHOTO=await shrink(file);const im=document.querySelector('#modal .big-face');
+    const img=document.createElement('img');img.className='big-face';img.src=PHOTO;im.replaceWith(img)}catch(e){modalMsg('Couldn\'t read that image.',true)}};
+   const np=$('#m-nophoto');if(np)np.onclick=()=>{PHOTO='remove';np.textContent='Photo will be removed';np.disabled=true}},
+  run:async()=>{const b={name:$('#m-name').value,bio:$('#m-bio').value,trash:$('#m-trash').value};
+   if(PHOTO==='remove')b.removePhoto=true;else if(PHOTO)b.photo=PHOTO;
+   await api('profile',b);PHOTO=null;closeModal();await reload();toast('Profile saved.')}},
+ password:{title:'Change password',body:()=>field('m-old','Current password','password','autocomplete="current-password"')+field('m-pass','New password (8+ characters)','password','autocomplete="new-password"')+field('m-pass2','New password again','password','autocomplete="new-password"'),go:'Change password',
+  run:async()=>{if($('#m-pass').value!==$('#m-pass2').value)throw new Error('The new passwords don\'t match.');
+   const j=await api('password',{old:$('#m-old').value,new:$('#m-pass').value});saveSession(j);closeModal();toast('Password changed. Other devices are logged out.')}}
+};
+let SETUP=null,PHOTO=null;
+function openModal(kind){
+ const M=MODALS[kind],dlg=$('#modal');if(!M||!dlg)return;
+ if((kind==='edit'||kind==='password')&&!ME)return openModal('login');
+ PHOTO=null;
+ dlg.innerHTML='<form method="dialog" class="mform" novalidate><div class="mhead"><h3>'+M.title+'</h3><button class="x" type="button" aria-label="Close">×</button></div>'
+  +'<div class="mbody">'+M.body()+'</div><div class="msg" id="m-msg" role="status"></div>'
+  +'<div class="mfoot"><button class="go" type="submit">'+M.go+'</button>'+(M.foot?'<span class="note">'+M.foot+'</span>':'')+'</div></form>';
+ dlg.querySelector('.x').onclick=closeModal;
+ dlg.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openModal(b.dataset.open));
+ dlg.querySelector('form').onsubmit=async e=>{e.preventDefault();const btn=dlg.querySelector('.go');btn.disabled=true;modalMsg('Working…');
+  try{await M.run()}catch(err){modalMsg(err.message||'Something went wrong.',true)}finally{btn.disabled=false}};
+ if(M.init)M.init();
+ if(!dlg.open)dlg.showModal();
+ const first=dlg.querySelector('input:not([type=hidden]):not([hidden]),textarea');if(first)first.focus();
+}
+function closeModal(){const d=$('#modal');if(d&&d.open)d.close()}
+function modalMsg(t,err){const m=$('#m-msg');if(m){m.className='msg'+(err?' err':'');m.textContent=t}}
+async function afterLogin(msg){ME=await api('me');formsReady=false;closeModal();await reload();toast(msg)}
+function shrink(file){return new Promise((res,rej)=>{const img=new Image(),url=URL.createObjectURL(file);
+ img.onload=()=>{const s=Math.min(1,512/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',0.85))};img.onerror=rej;img.src=url})}
+function setupLinks(){
+ const jb=$('#join-btn');if(jb)jb.onclick=()=>openModal(ME?'edit':'signup');
+ const q=new URLSearchParams(location.search),k=q.get('setup')||q.get('key');
+ if(!k)return;q.delete('setup');q.delete('key');history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+location.hash);
+ if(ME){toast('You already have a login. You\'re logged in.');return}
+ SETUP=k;openModal('claim');
+}
+
+/* ---------- profile pages ---------- */
+async function renderProfile(){
+ const id=decodeURIComponent(location.hash.slice(3)),p=PL.find(x=>x.id===id),el=$('#v-pf');
+ if(!p){el.innerHTML='<div class="card empty">No player called "'+esc(id)+'". <a href="#scoreboard">Back to the scoreboard</a></div>';return}
+ const S=D.settings,mine=ME&&ME.player===p.id,pct=Math.max(0,Math.min(100,p.net/S.goal*100));
+ const badges=(window.BROWS||[]).filter(r=>r.got.some(o=>o.x.id===p.id)).map(r=>({...r,d:r.got.find(o=>o.x.id===p.id).d}));
+ const ms=(S.milestones||[]).filter(m=>p.hit[m]).map(m=>({m,d:p.hit[m],first:PL.every(o=>!o.hit[m]||o.hit[m]>=p.hit[m])}));
+ const mylog=LOG.filter(r=>r.byId===p.id||(!r.byId&&p.stores.some(s=>s.username===r.store))).slice(0,8);
+ el.innerHTML='<a class="back" href="#scoreboard">← Scoreboard</a>'
+ +'<div class="card prof" style="--pc:'+p.color+'"><div class="ptop">'+face(p,'big-face')+(p.art?'<img class="pf-art" src="'+esc(p.art)+'" alt="">':'')
+ +'<div class="pinfo"><div class="h" style="color:'+p.color+'">'+esc(p.name)+'</div>'+(p.pr.username?'<div class="note">@'+esc(p.pr.username)+(p.pr.joined?' · joined '+niceY(p.pr.joined):'')+'</div>':'<div class="note">No login yet</div>')
+ +(p.pr.bio?'<p class="bio">'+esc(p.pr.bio)+'</p>':(mine?'<p class="bio note">No bio yet.</p>':''))
+ +(p.pr.trash?'<div class="trash">“'+esc(p.pr.trash)+'”</div>':'')
+ +(mine?'<div class="btns"><button class="pill" type="button" data-open="edit">Edit profile</button><button class="pill ghost" type="button" data-open="password">Change password</button></div>':'')+'</div></div>'
+ +'<div class="pstats"><div><span>Rank</span><b>#'+p.rank+'</b></div><div><span>Net profit</span><b>'+usd(p.net)+'</b></div><div><span>Sales</span><b>'+p.sales+'</b></div><div><span>Avg / sale</span><b>'+(p.sales?usd(p.avg):'–')+'</b></div><div><span>'+winLabel()+'</span><b>'+usd0(p.last7)+'</b></div><div><span>Live listings</span><b>'+p.listings.toLocaleString()+'</b></div></div>'
+ +'<div class="bar"><i style="width:'+pct+'%"></i></div><div class="sub"><span>'+pct.toFixed(1)+'% of '+usd0(S.goal)+'</span><span>'+(p.crossed?'Reached '+usd0(S.goal)+' on '+nice(p.crossed):p.finish?'On pace for ~'+niceY(p.finish):'No pace yet')+'</span></div></div>'
+ +'<div class="grid2"><div class="card"><h2>Badges · '+badges.length+'</h2>'+(badges.length?'<div class="minis">'+badges.map(b=>'<span class="mini-b" title="'+esc(b.desc)+'"><i>'+b.ic+'</i>'+esc(b.name)+'<small>'+nice(b.d)+'</small></span>').join('')+'</div>':'<p class="note">None yet.</p>')+'</div>'
+ +'<div class="card"><h2>Milestones · '+ms.length+'</h2>'+(ms.length?'<div class="minis">'+ms.map(x=>'<span class="mini-b'+(x.first?' gold':'')+'"><i>'+(x.first?'★':'✓')+'</i>'+short(x.m)+' '+esc(MSN[x.m]||'')+'<small>'+nice(x.d)+(x.first?' · first':'')+'</small></span>').join('')+'</div>':'<p class="note">None yet. First stop: $1.</p>')+'</div></div>'
+ +'<div class="card"><h2>Stores · '+p.stores.length+'</h2><div class="stores" style="padding:0">'+(p.stores.length?p.stores.map(s=>storePanel(s,false)).join(''):'<div class="empty">No stores yet.</div>')+'</div></div>'
+ +'<div class="card"><h2>Recent reports</h2><ul class="feed">'+(mylog.length?mylog.map(r=>{const st=p.stores.find(s=>s.username===r.store);return '<li><div>'+slink(r.store,st?st.name:r.store)+' · '+(r.from===r.to?nice(r.from):nice(r.from)+'–'+nice(r.to))+(r.replaced?' <span class="note">(correction)</span>':'')+'<div class="w">'+new Date(r.at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:TZ})+' ET</div></div><div class="p'+(r.profit<0?' neg':'')+'">'+usd(r.profit)+'</div></li>'}).join(''):'<li><div class="note">No reports yet.</div></li>')+'</ul></div>'
+ +(mine&&ME.admin?'<div class="card admin"><h2>League admin</h2><div id="adm">Loading…</div></div>':'');
+ el.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openModal(b.dataset.open));
+ if(mine&&ME.admin)renderAdmin();
  tipify();
 }
+async function renderAdmin(){
+ const el=$('#adm');if(!el)return;
+ let pend=[];try{pend=(await api('admin/pending')).pending}catch(e){el.textContent=e.message;return}
+ el.innerHTML='<h3 class="h3">Sign-up requests</h3>'+(pend.length?pend.map(p=>'<div class="req"><div><b>'+esc(p.name)+'</b> <span class="note">@'+esc(p.username)+'</span><div class="note">'+[p.ebay?'eBay: '+esc(p.ebay):'no store yet',p.day1?'Day 1 '+nice(p.day1):'',p.contact?esc(p.contact):''].filter(Boolean).join(' · ')+'</div></div>'
+  +'<span class="btns"><button class="pill" type="button" data-ok="'+esc(p.username)+'">Approve</button><button class="pill ghost" type="button" data-no="'+esc(p.username)+'">Decline</button></span></div>').join(''):'<p class="note">None waiting.</p>')
+  +'<h3 class="h3">Logins</h3>'+PL.map(p=>'<div class="req"><div>'+plink(p)+' <span class="note">'+(p.pr.username?'@'+esc(p.pr.username):'no login yet')+'</span></div><span class="btns"><button class="pill ghost" type="button" data-reset="'+p.id+'">'+(p.pr.username?'Password reset link':'Setup link')+'</button></span></div>').join('')
+  +'<div class="msg" id="adm-msg" role="status"></div>';
+ const msg=(t,err)=>{const m=$('#adm-msg');m.className='msg'+(err?' err':'');m.innerHTML=t};
+ el.querySelectorAll('[data-ok]').forEach(b=>b.onclick=async()=>{try{const j=await api('admin/approve',{username:b.dataset.ok});toast(j.name+' is in the league.');await reload()}catch(e){msg(esc(e.message),true)}});
+ el.querySelectorAll('[data-no]').forEach(b=>b.onclick=async()=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Sure?';return}try{await api('admin/decline',{username:b.dataset.no});renderAdmin()}catch(e){msg(esc(e.message),true)}});
+ el.querySelectorAll('[data-reset]').forEach(b=>b.onclick=async()=>{try{const j=await api('admin/reset',{player:b.dataset.reset});const url=location.origin+j.link;
+  msg('One-time link for '+esc(PL.find(p=>p.id===b.dataset.reset).name)+' (send it privately; it works once):<br><input class="linkbox" readonly value="'+esc(url)+'"> <button class="pill" type="button" id="cp">Copy</button>');
+  $('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(url)}catch(e){$('.linkbox').select();document.execCommand('copy')}toast('Link copied.')}}catch(e){msg(esc(e.message),true)}});
+}
+
 async function fetchData(){
  const bust='?t='+Date.now();
  try{const r=await fetch('/api/data'+bust);if(!r.ok)throw 0;D=await r.json();STATIC=false;
@@ -391,7 +533,7 @@ async function fetchData(){
  catch(e){STATIC=true;D=await (await fetch('data.json'+bust)).json();ROWS={};LOG=[];allStores().forEach(s=>ROWS[s.username]=[])}
  TZ=D.settings.tz||TZ;
 }
-async function reload(){await fetchData();render();renderMe();
+async function reload(){await fetchData();render();renderMe();renderAcct();
  const last=Object.values(ROWS).flat().map(r=>r.date).sort().pop();
  $('#upd').textContent=last?'Latest numbers: '+nice(last)+'. Profits are self-reported; every report is listed under Recent reports.':'No numbers reported yet.'}
 
@@ -399,8 +541,8 @@ async function reload(){await fetchData();render();renderMe();
 (async()=>{
  route();tipify();
  try{
-  await fetchData();await signIn();
-  render();renderMe();
+  await fetchData();await restoreSession();
+  render();renderMe();renderAcct();setupLinks();
   const last=Object.values(ROWS).flat().map(r=>r.date).sort().pop();
   $('#upd').textContent=last?'Latest numbers: '+nice(last)+'. Profits are self-reported; every report is listed under Recent reports.':'No numbers reported yet.';
  }catch(e){$('#board').innerHTML='<li class="empty">Couldn\'t load the scoreboard. Refresh in a minute.</li>';console.error(e)}
