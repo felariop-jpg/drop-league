@@ -290,7 +290,7 @@ function fillForms(P){
   $('#s-player').closest('div').hidden=true; // you can only add stores for yourself
  $('#d-date').value=add(W.today,-1);$('#d-date').max=W.today;$('#d-date').min=D.settings.start;$('#s-start').value=W.today;$('#s-start').max=W.today;
  let armed=false;
- const lastListings=u=>{const s=storeStats(allStores().find(x=>x.username===u));return s.listings};
+ const lastListings=u=>{const st=allStores().find(x=>x.username===u);return st?storeStats(st).listings:0}; // logged out = no stores in the picker
  const pre=()=>{$('#d-listings').placeholder=lastListings($('#d-store').value)||'0';armed=false};
  $('#d-store').onchange=pre;pre();
  const num=id=>{const v=$(id).value.trim().replace(/[$,]/g,'');return v===''?0:Number(v)};
