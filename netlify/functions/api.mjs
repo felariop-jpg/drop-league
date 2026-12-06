@@ -9,7 +9,7 @@
 //   POST password  (auth) {old, new}
 //   POST aikey     (auth) {revoke?}        -> a personal key that can only send reports (for AI agents)
 //   GET  photo/<player>                       -> profile photo
-// Admin (settings.admin)
+// Admin (settings.admin): approve sign-ups and reset passwords only; nobody can report or add stores for another player
 //   GET  admin/pending                        -> signups waiting
 //   POST admin/approve {username} | admin/decline {username}
 //   POST admin/reset {player}                 -> new one-time setup link (forgotten password)
@@ -403,7 +403,7 @@ async function report(s, base, a, body) {
   const username = String(body.store || "").toLowerCase();
   const own = ownerOf(base, username);
   if (!own) throw new Bad(`"${username}" isn't a store in the league.`);
-  if (own.pid !== a.pid && !isAdmin(base, a.pid)) throw new Bad(`${own.s.name} belongs to ${own.p.name}. You can only report for your own stores.`, 403);
+  if (own.pid !== a.pid) throw new Bad(`${own.s.name} belongs to ${own.p.name}. You can only report for your own stores.`, 403);
   const floor = own.s.start > base.settings.start ? own.s.start : base.settings.start;
   const rows = cleanRows(body.rows, floor);
   const k = K.entries + username;
@@ -431,7 +431,7 @@ async function report(s, base, a, body) {
 async function addStore(s, base, extraStores, a, b) {
   const target = String(b.player || a.pid);
   if (!base.players[target]) throw new Bad("That player isn't in the league.");
-  if (target !== a.pid && !isAdmin(base, a.pid)) throw new Bad("You can only add stores for yourself.", 403);
+  if (target !== a.pid) throw new Bad("You can only add stores for yourself.", 403);
   const name = clean(b.name, 60), username = String(b.username || "").trim().toLowerCase().replace(/^@/, ""), start = String(b.start || "");
   if (!name) throw new Bad("Store name is missing.");
   if (!/^[a-z0-9][a-z0-9._-]{1,63}$/.test(username)) throw new Bad("eBay username: letters, numbers, dots, dashes or underscores.");

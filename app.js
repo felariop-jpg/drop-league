@@ -282,11 +282,12 @@ function renderBadges(P){
 
 /* forms */
 let formsReady=false;
-const storeOptions=P=>P.filter(p=>!ME||ME.admin||p.id===ME.player).slice().sort((x,y)=>(ME&&y.id===ME.player)-(ME&&x.id===ME.player)).map(p=>'<optgroup label="'+esc(p.name)+'">'+p.stores.map(s=>'<option value="'+esc(s.username)+'">'+esc(s.name)+'</option>').join('')+'</optgroup>').join('');
+const storeOptions=P=>P.filter(p=>ME&&p.id===ME.player).slice().sort((x,y)=>(ME&&y.id===ME.player)-(ME&&x.id===ME.player)).map(p=>'<optgroup label="'+esc(p.name)+'">'+p.stores.map(s=>'<option value="'+esc(s.username)+'">'+esc(s.name)+'</option>').join('')+'</optgroup>').join('');
 function fillForms(P){
  if(formsReady)return;formsReady=true;
  $('#d-store').innerHTML=$('#c-store').innerHTML=storeOptions(P);$('#a-store').innerHTML='<option value="all">All my stores</option>'+storeOptions(P);
-  $('#s-player').innerHTML=Object.entries(D.players).filter(([id])=>!ME||ME.admin||id===ME.player).map(([id,p])=>'<option value="'+id+'">'+esc(p.name)+'</option>').join('');
+  $('#s-player').innerHTML=Object.entries(D.players).filter(([id])=>ME&&id===ME.player).map(([id,p])=>'<option value="'+id+'">'+esc(p.name)+'</option>').join('');
+  $('#s-player').closest('div').hidden=true; // you can only add stores for yourself
  $('#d-date').value=add(W.today,-1);$('#d-date').max=W.today;$('#d-date').min=D.settings.start;$('#s-start').value=W.today;$('#s-start').max=W.today;
  let armed=false;
  const lastListings=u=>{const s=storeStats(allStores().find(x=>x.username===u));return s.listings};
@@ -662,7 +663,7 @@ function renderMe(){
  const el=$('#me');if(!el)return;
  if(STATIC){el.innerHTML='<b>Preview mode.</b> Reports can\'t be saved from this copy of the site.';return}
  const p=meP();
- el.innerHTML=p?face(p,'mini')+'<span>Logged in as <b>'+esc(p.name)+'</b>'+(ME.admin?' · league admin, so you can report for any store':'')+'</span>'
+ el.innerHTML=p?face(p,'mini')+'<span>Logged in as <b>'+esc(p.name)+'</b>'+'</span>'
   :'<span><b>Log in to send numbers.</b> New here? Sign up and Owen approves you.</span><span class="btns"><button class="pill" type="button" data-open="login">Log in</button><button class="pill ghost" type="button" data-open="signup">Sign up</button></span>';
  el.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openModal(b.dataset.open));
 }
