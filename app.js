@@ -650,12 +650,13 @@ function renderAcct(){
  const p=meP();
  if(!ME||!p){el.innerHTML='<button class="icon-btn" type="button" id="chat-btn" aria-label="League chat" aria-expanded="'+CHAT_OPEN+'" aria-controls="chat-panel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z"/></svg></button>'+'<button class="pill" type="button" data-open="login">Log in</button><button class="pill ghost" type="button" data-open="signup">Sign up</button>';}
  else el.innerHTML='<button class="icon-btn" type="button" id="chat-btn" aria-label="League chat" aria-expanded="'+CHAT_OPEN+'" aria-controls="chat-panel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z"/></svg></button>'+'<button class="me-btn" type="button" aria-haspopup="menu" aria-expanded="false" id="me-btn">'+face(p,'mini')+'<span class="me-name">'+esc(p.name)+'</span></button>'
-  +'<div class="menu" id="me-menu" role="menu" hidden><a role="menuitem" href="#u/'+p.id+'">My profile</a><a role="menuitem" href="#badges">Badges</a><button role="menuitem" type="button" data-open="edit">Edit profile</button><button role="menuitem" type="button" data-open="password">Change password</button><button role="menuitem" type="button" id="logout">Log out</button></div>';
+  +'<div class="menu" id="me-menu" role="menu" hidden><a role="menuitem" href="#u/'+p.id+'">My profile</a><a role="menuitem" href="#badges">Badges</a><button role="menuitem" type="button" data-open="edit">Edit profile</button><button role="menuitem" type="button" data-open="password">Change password</button><button role="menuitem" type="button" id="sound-tgl">'+(soundOn()?'🔊 Ride sounds: on':'🔇 Ride sounds: off')+'</button><button role="menuitem" type="button" id="logout">Log out</button></div>';
  el.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{closeMenu();openModal(b.dataset.open)});
  const cb=$('#chat-btn');if(cb)cb.onclick=e=>{e.stopPropagation();toggleChat()};renderChatBadge();
  const mb=$('#me-btn'),mm=$('#me-menu');
  if(mb){mb.onclick=e=>{e.stopPropagation();const o=mm.hidden;mm.hidden=!o;mb.setAttribute('aria-expanded',o)};
-  mm.querySelectorAll('a').forEach(x=>x.onclick=closeMenu);$('#logout').onclick=()=>{closeMenu();logout();toast('Logged out.')}}
+  mm.querySelectorAll('a').forEach(x=>x.onclick=closeMenu);$('#logout').onclick=()=>{closeMenu();logout();toast('Logged out.')};
+  $('#sound-tgl').onclick=e=>{e.stopPropagation();const on=!soundOn();setSound(on);e.currentTarget.textContent=on?'🔊 Ride sounds: on':'🔇 Ride sounds: off';if(on)rideSound('green')}}
 }
 function closeMenu(){const m=$('#me-menu');if(m){m.hidden=true;$('#me-btn').setAttribute('aria-expanded','false')}}
 document.addEventListener('click',e=>{if(!e.target.closest('#acct'))closeMenu()});

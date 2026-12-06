@@ -41,6 +41,7 @@ function nextRide(){
  const when=card.days>1?card.days+' days':nice(card.to);
  ov.innerHTML='<div class="ride-tag"><span class="ride-dot"></span><b>'+esc(who)+' '+amt+'</b><span>'+when+' · '+T.label+'</span></div>';
  document.body.appendChild(ov);
+ rideSound(tier);
  const anims=[];let ended=false;
  const finish=()=>{if(ended)return;ended=true;anims.forEach(a=>{try{a.cancel()}catch(e){}});ov.classList.add('out');setTimeout(()=>{ov.remove();nextRide()},300);document.documentElement.classList.remove('ride-shake')};
  ov.addEventListener('pointerdown',finish);
@@ -85,4 +86,49 @@ function checkRides(){
  const todo=days.filter(m=>!seen.includes(m.id)).slice(-3);
  todo.forEach(m=>{seen.push(m.id);playRide(m.card)});
  try{localStorage.setItem('dl-rides',JSON.stringify(seen.slice(-300)))}catch(e){}
+}
+
+/* ---------- sound: made in code with Web Audio, no files ----------
+   Phones only allow sound after you've tapped the page, so a ride that starts the moment the site opens is silent.
+   On iPhone it also follows the silent switch. Toggle in the profile menu. */
+let ACX=null,NOISE=null;
+const soundOn=()=>{try{return localStorage.getItem('dl-sound')!=='off'}catch(e){return true}};
+function setSound(on){try{localStorage.setItem('dl-sound',on?'on':'off')}catch(e){}}
+function actx(){
+ if(!ACX){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;
+  try{if(navigator.audioSession)navigator.audioSession.type='ambient'}catch(e){}
+  ACX=new C();const len=ACX.sampleRate*2,b=ACX.createBuffer(1,len,ACX.sampleRate),d=b.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;NOISE=b}
+ return ACX}
+['pointerdown','keydown','touchend'].forEach(ev=>addEventListener(ev,()=>{const c=actx();if(c&&c.state!=='running')c.resume().catch(()=>{})},{passive:true}));
+function out(c,vol){const g=c.createGain();g.gain.value=vol;g.connect(c.destination);return g}
+function bell(c,dst,t,f,v=.5){ // a bike bell: bright inharmonic partials, fast ring-out
+ [[1,1],[2.76,.45],[5.4,.2],[8.9,.08]].forEach(([m,a])=>{const o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=f*m;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v*a,t+.004);g.gain.exponentialRampToValueAtTime(.0001,t+(m>2?.35:.9));
+  o.connect(g);g.connect(dst);o.start(t);o.stop(t+1)})}
+function noise(c,dst,t,dur,{type='bandpass',f0=800,f1=800,q=1,v=.3,attack=.05}={}){
+ const s=c.createBufferSource(),fl=c.createBiquadFilter(),g=c.createGain();s.buffer=NOISE;s.loop=true;fl.type=type;fl.Q.value=q;
+ fl.frequency.setValueAtTime(f0,t);fl.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+dur);
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+attack);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+ s.connect(fl);fl.connect(g);g.connect(dst);s.start(t);s.stop(t+dur+.05)}
+function tone(c,dst,t,f0,f1,dur,{type='triangle',v=.2,lp=4000}={}){
+ const o=c.createOscillator(),fl=c.createBiquadFilter(),g=c.createGain();o.type=type;fl.type='lowpass';fl.frequency.value=lp;
+ o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+dur);
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.02);g.gain.setValueAtTime(v,t+dur*.7);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+ o.connect(fl);fl.connect(g);g.connect(dst);o.start(t);o.stop(t+dur+.05)}
+function rideSound(tier){
+ if(!soundOn())return;const c=actx();if(!c||c.state!=='running')return;
+ const t=c.currentTime+.05,m=out(c,.35),R=Math.random;
+ if(tier==='green'){ // two lazy dings
+  bell(c,m,t+.6,2100,.45);bell(c,m,t+1.0,2100,.35);noise(c,m,t+.2,4,{f0:300,f1:500,q:.7,v:.05,attack:1})}
+ else if(tier==='blue'){ // quicker dings + a rolling whoosh
+  for(let i=0;i<6;i++)bell(c,m,t+.3+i*.32+R()*.08,1900+R()*500,.35);
+  noise(c,m,t,2.6,{f0:400,f1:1600,q:.9,v:.12,attack:.6})}
+ else if(tier==='orange'){ // a pile of bells, rumble, then a rising cheer
+  for(let i=0;i<22;i++)bell(c,m,t+.15+R()*2.4,1700+R()*900,.22+R()*.15);
+  noise(c,m,t,3.2,{type:'lowpass',f0:180,f1:90,q:.5,v:.5,attack:.3});
+  noise(c,m,t+.4,2.8,{f0:900,f1:2200,q:.6,v:.14,attack:1.2});
+  [523,659,784,1047].forEach((f,i)=>tone(c,m,t+2.1+i*.11,f,f,.5-i*.05,{v:.12}))}
+ else if(tier==='flat'){ // pssshh, then a sad "wah wah"
+  noise(c,m,t+.3,1.4,{type:'highpass',f0:5000,f1:2500,q:.3,v:.35,attack:.02});
+  tone(c,m,t+2.0,330,280,.45,{type:'sawtooth',v:.16,lp:1200});tone(c,m,t+2.55,280,180,.9,{type:'sawtooth',v:.16,lp:1000})}
 }
