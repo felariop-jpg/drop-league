@@ -74,7 +74,7 @@ function storeStats(s){
  for(const r of rows){o.net+=r.profit;o.revenue+=r.revenue;o.source+=r.costs;o.fees+=r.fees;o.refunds+=r.refunds;o.sales+=r.sales;
   if(r.date>W.from&&r.date<=W.end)o.last7+=r.profit}
  const lr=all.filter(r=>r.listings>0).pop(),fb=s.listings;
- o.listings=lr&&(!fb||lr.date>=fb.date)?lr.listings:fb?fb.count:0;
+ o.listings=lr&&(!fb||lr.date>=fb.date)?lr.listings:fb?fb.count:0;o.listingsBase=fb||null;
  o.last=rows.length?rows[rows.length-1].date:null;o.costs=o.source+o.fees+o.refunds;return o}
 function playerStats(id,i){
  const p=D.players[id],stores=(p.stores||[]).map(storeStats),S=D.settings;
@@ -207,35 +207,49 @@ function chart(P){
 
 /* fun badges: bragging only, never scored */
 const BADGES=[
- ['🩸','First blood','Log your first sale.',x=>x.days.find(d=>d.sales>0)?.date],
+ ['🛎️','Cha-ching','Log your first sale.',x=>x.days.find(d=>d.sales>0)?.date],
  ['🍜','Ramen money','A day with $20+ profit.',x=>x.days.find(d=>d.profit>=20)?.date],
  ['🍕','Pizza party','A day with $50+ profit.',x=>x.days.find(d=>d.profit>=50)?.date],
  ['💯','Benjamin day','A day with $100+ profit.',x=>x.days.find(d=>d.profit>=100)?.date],
+ ['💰','Big week','$250+ profit in one Monday–Sunday week.',x=>bigWeek(x.days,250)],
+ ['🎩','Hat trick','3+ sales in one day.',x=>x.days.find(d=>d.sales>=3)?.date],
  ['🎰','Lucky 7','Exactly 7 sales in one day.',x=>x.days.find(d=>d.sales===7)?.date],
  ['🔟','Double digits','10+ sales in one day.',x=>x.days.find(d=>d.sales>=10)?.date],
  ['🔥','Heating up','3 profitable days in a row.',x=>streak(x.days,d=>d.profit>0,3)],
  ['☄️','Absolute heater','7 profitable days in a row.',x=>streak(x.days,d=>d.profit>0,7)],
- ['📅','Perfect attendance','Report 7 days in a row.',x=>streak(x.days,()=>true,7)],
+ ['🛋️','Weekend warrior','Profit on both Saturday and Sunday of a weekend.',x=>weekend(x.days)],
+ ['📅','Perfect attendance','Numbers in for 7 days in a row.',x=>streak(x.days,()=>true,7)],
+ ['🗓️','No days off','Numbers in for 30 days in a row.',x=>streak(x.days,()=>true,30)],
  ['🌵','Tumbleweed','Report a $0 day. Respect for showing up.',x=>x.days.find(d=>d.sales===0&&d.revenue===0)?.date],
- ['🧈','Butterfingers','Issue a refund.',x=>x.days.find(d=>d.refunds>0)?.date],
+ ['🧈','Butterfingers','Send a buyer a refund.',x=>x.days.find(d=>d.refunds>0)?.date],
  ['🤡','Paid to work','A day where you lost money.',x=>x.days.find(d=>d.profit<0)?.date],
- ['🧾','The taxman cometh','A day where eBay\'s fees beat your profit.',x=>x.days.find(d=>d.sales>0&&d.fees>d.profit)?.date],
+ ['🧾','The taxman cometh','A sales day where eBay and ad fees beat your profit.',x=>x.days.find(d=>d.sales>0&&d.fees>d.profit)?.date],
  ['🥫','Charity work','A sales day averaging under $3 profit a sale.',x=>x.days.find(d=>d.sales>0&&d.profit/d.sales<3)?.date],
- ['💎','Margin monster','Average $10+ profit a sale over 10+ sales.',x=>x.sales>=10&&x.net/x.sales>=10?x.days[x.days.length-1].date:null],
- ['🛒','Big spender','$500+ of Amazon orders in one day.',x=>x.days.find(d=>d.costs>=500)?.date],
+ ['💎','Margin monster','Average $10+ profit a sale once you have 10+ sales.',x=>{let n=0,p=0;for(const d of x.days){n+=d.sales;p+=d.profit;if(n>=10&&p/n>=10)return d.date}return null}],
+ ['🛒','Big spender','$500+ of supplier orders in one day.',x=>x.days.find(d=>d.costs>=500)?.date],
  ['🏛️','Century club','100 total sales.',x=>cumHit(x.days,'sales',100)],
- ['📦','Shelf stocker','2,500 live listings.',x=>x.listings>=2500?x.lastDate:null],
- ['🏭','Warehouse','10,000 live listings.',x=>x.listings>=10000?x.lastDate:null],
- ['🏠','Landlord','Run 2 stores at once.',x=>x.stores.length>=2?x.stores.map(s=>s.start).sort()[1]:null],
- ['🏘️','Slumlord','Run 3+ stores at once.',x=>x.stores.length>=3?x.stores.map(s=>s.start).sort()[2]:null],
+ ['🏪','Grand opening','1,000 live listings.',x=>listHit(x,1000)],
+ ['📦','Shelf stocker','2,500 live listings.',x=>listHit(x,2500)],
+ ['🏭','Warehouse','10,000 live listings.',x=>listHit(x,10000)],
+ ['🏠','Landlord','Run 2 stores at once.',x=>nthStore(x,2)],
+ ['🏘️','Slumlord','Run 3+ stores at once.',x=>nthStore(x,3)],
  ['🥷','Day thief','Out-earn everyone on a day.',x=>x.dayWins[0]],
+ ['📸','Photo finish','Win a day by less than $1.',x=>x.wins.find(w=>w.m<1)?.d],
+ ['💥','Blowout','Win a day by $50 or more.',x=>x.wins.find(w=>w.m>=50)?.d],
  ['😤','Bully','Win 5 days in a row.',x=>x.bully],
  ['🔄','Comeback kid','Take the lead after being behind.',x=>x.comeback],
- ['🦉','Night owl','Send a report between midnight and 5 AM.',x=>x.log.find(r=>{const h=hourET(r.at);return h>=0&&h<5})?.at.slice(0,10)],
- ['🐓','Early bird','Send a report between 5 and 7 AM.',x=>x.log.find(r=>{const h=hourET(r.at);return h>=5&&h<7})?.at.slice(0,10)],
- ['⌨️','Ctrl+Z','Correct a day you already reported.',x=>x.log.find(r=>r.replaced>0)?.at.slice(0,10)],
- ['📨','Paper trail','File 5 reports through the site.',x=>x.log.length>=5?x.log[x.log.length-5].at.slice(0,10):null]
+ ['🦉','Night owl','Send a report between midnight and 5 AM (US Eastern).',x=>x.log.find(r=>{const h=hourET(r.at);return h>=0&&h<5})&&dayET(new Date(x.log.find(r=>{const h=hourET(r.at);return h>=0&&h<5}).at))],
+ ['🐓','Early bird','Send a report between 5 and 7 AM (US Eastern).',x=>x.log.find(r=>{const h=hourET(r.at);return h>=5&&h<7})&&dayET(new Date(x.log.find(r=>{const h=hourET(r.at);return h>=5&&h<7}).at))],
+ ['⌨️','Ctrl+Z','Correct a day you already reported.',x=>{const r=x.log.find(r=>r.replaced>0);return r?dayET(new Date(r.at)):null}]
 ];
+function bigWeek(days,n){const w={};for(const d of days){const k=weekMon(d.date);w[k]=(w[k]||0)+d.profit;if(w[k]>=n)return d.date}return null}
+function weekMon(iso){const d=new Date(iso+'T12:00:00Z');return add(iso,-((d.getUTCDay()+6)%7))}
+function weekend(days){const m=Object.fromEntries(days.map(d=>[d.date,d]));for(const d of days){if(new Date(d.date+'T12:00:00Z').getUTCDay()===0&&d.profit>0){const sat=m[add(d.date,-1)];if(sat&&sat.profit>0)return d.date}}return null}
+function nthStore(x,n){if(x.stores.length<n)return null;const S=D.settings.start;return x.stores.map(s=>s.start>S?s.start:S).sort()[n-1]}
+function listHit(x,n){ // first day the player's stores together had n+ live listings (latest known count per store as of that day)
+ const ev=[];for(const s of x.stores){if(s.listingsBase)ev.push([s.listingsBase.date,s.username,s.listingsBase.count]);for(const r of s.rows)if(r.listings>0)ev.push([r.date,s.username,r.listings])}
+ ev.sort((a,b)=>a[0]<b[0]?-1:1);const cur={};const S=D.settings.start;
+ for(const [d,u,c] of ev){cur[u]=c;if(Object.values(cur).reduce((t,v)=>t+v,0)>=n)return d<S?S:d}return null}
 const hourET=iso=>+new Intl.DateTimeFormat('en-US',{timeZone:TZ,hour:'numeric',hourCycle:'h23'}).format(new Date(iso));
 function streak(days,ok,n){let run=0,prev=null;
  for(const d of days){const cont=prev&&add(prev,1)===d.date;run=ok(d)?(cont?run+1:1):0;if(run>=n)return d.date;prev=d.date}return null}
@@ -246,12 +260,13 @@ function renderBadges(P){
   const map={};for(const s of p.stores)for(const r of s.rows){const o=map[r.date]||(map[r.date]={date:r.date,revenue:0,costs:0,fees:0,refunds:0,sales:0,profit:0});
    for(const k of ['revenue','costs','fees','refunds','sales','profit'])o[k]+=r[k]}
   const days=Object.values(map).sort((a,b)=>a.date<b.date?-1:1);
-  return {...p,days,lastDate:days.length?days[days.length-1].date:W.today,log:LOG.filter(r=>byStore[r.store]===p.id).slice().reverse(),dayWins:[],bully:null,comeback:null}});
+  return {...p,days,lastDate:days.length?days[days.length-1].date:W.today,log:LOG.filter(r=>byStore[r.store]===p.id).slice().reverse(),dayWins:[],wins:[],bully:null,comeback:null}});
  // head-to-head days, streaks of wins, comebacks
  if(X.length>1){const dates=[...new Set(X.flatMap(x=>x.days.map(d=>d.date)))].sort();let runs={},behind={};
   for(const dt of dates){const v=X.map(x=>({x,p:x.byDay[dt]})).filter(o=>o.p!==undefined);
    if(v.length===X.length){v.sort((a,b)=>b.p-a.p);
-    if(v[0].p-v[1].p>0.004){v[0].x.dayWins.push(dt);runs[v[0].x.id]=(runs[v[0].x.id]||0)+1;
+    if(v[0].p-v[1].p>0.004){v[0].x.dayWins.push(dt);v[0].x.wins.push({d:dt,m:v[0].p-v[1].p});
+     const lw=v[0].x.dayWins[v[0].x.dayWins.length-2];runs[v[0].x.id]=lw&&add(lw,1)===dt?(runs[v[0].x.id]||0)+1:1;
      X.forEach(x=>{if(x!==v[0].x)runs[x.id]=0});if(runs[v[0].x.id]>=5&&!v[0].x.bully)v[0].x.bully=dt}
     else X.forEach(x=>runs[x.id]=0)}
    const cum=X.map(x=>({x,c:x.series.find(s=>s[0]===dt)?.[1]??0}));const top=Math.max(...cum.map(o=>o.c));
