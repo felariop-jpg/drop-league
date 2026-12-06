@@ -429,15 +429,16 @@ export default async (req) => {
       const t = new Date().toISOString(); await s.setJSON("ping", { t });
       return json({ ok: (await getJ(s, "ping"))?.t === t, t });
     }
-    const { base, extraStores } = await loadLeague(url, s);
-    await migratePrivate(s, base);
-    if (req.method === "GET" && route === "data") return await routeData(s, base, await auth(req, s, true));
-    if (req.method === "GET" && route === "chat") {
+    if (req.method === "GET" && route === "chat" && (await getJ(s, "p1/migrated"))) {
+      // Chat is checked often, so answer it before loading the rest of the league.
       if (!(await auth(req, s, true))) return json({ ok: true, locked: true, messages: [], now: Date.now() });
       const since = Number(url.searchParams.get("since") || 0);
       const all = await getJ(s, K.chat, []);
       return json({ ok: true, messages: (since ? all.filter((m) => m.at > since) : all).slice(-200), now: Date.now() });
     }
+    const { base, extraStores } = await loadLeague(url, s);
+    await migratePrivate(s, base);
+    if (req.method === "GET" && route === "data") return await routeData(s, base, await auth(req, s, true));
     if (req.method === "GET" && route === "me") return await me(s, base, await needAuth(req, s));
     if (req.method === "GET" && route === "keycheck") {
       // Lets an AI confirm its key works before doing any work. Saves nothing.

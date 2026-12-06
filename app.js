@@ -366,6 +366,7 @@ function renderChatBadge(){const t=$('#chat-btn');if(!t)return;const seen=chatSe
  let b=t.querySelector('.cbadge');if(!n){if(b)b.remove();return}
  if(!b){b=document.createElement('span');b.className='cbadge';t.appendChild(b)}b.textContent=n>9?'9+':n;b.setAttribute('aria-label',n+' new messages')}
 async function loadChat(){
+ if(!ME){CHAT=[];CHAT_AT=0;renderChat(true);renderChatBadge();return}
  if(CHAT_BUSY||STATIC)return;CHAT_BUSY=true;
  try{const r=await fetch('/api/chat?since='+CHAT_AT,{headers:TOKEN?{authorization:'Bearer '+TOKEN}:{}});if(!r.ok)throw 0;const j=await r.json();
   if(j.locked){CHAT=[];CHAT_AT=0;renderChat(true);renderChatBadge();return}
@@ -373,8 +374,10 @@ async function loadChat(){
    if(CHAT_OPEN){renderChat(true);if(!document.hidden)markChatSeen()}else renderChatBadge()}
   else if(!$('#chat-list').dataset.ready)renderChat(true);
  }catch(e){}finally{CHAT_BUSY=false}}
-function chatLoop(){clearTimeout(CHAT_T);const fast=CHAT_OPEN&&!document.hidden;CHAT_T=setTimeout(async()=>{await loadChat();chatLoop()},fast?6000:20000)}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){loadChat();chatLoop();if(CHAT_OPEN)markChatSeen()}});
+// Each check is one Netlify function call (costs credits), so only check while someone's actually looking:
+// every 8s with chat open, every 60s with it closed, never in a background tab or when logged out.
+function chatLoop(){clearTimeout(CHAT_T);if(document.hidden||!ME||STATIC)return;CHAT_T=setTimeout(async()=>{await loadChat();chatLoop()},CHAT_OPEN?8000:60000)}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(CHAT_T);return}if(ME){loadChat();chatLoop()}if(CHAT_OPEN)markChatSeen()});
 const chatTime=ms=>new Date(ms).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 function renderChat(scroll){
  const el=$('#chat-list');if(!el)return;el.dataset.ready=1;
@@ -779,7 +782,7 @@ function fakeNumbers(){
  LOG.sort((a,b)=>b.at-a.at);
 }
 const LOCKED=()=>!!(D&&D.locked);
-async function reload(){await fetchData();render();renderMe();renderAcct();renderSetup();renderKeyboxes();updPrompts();renderChat();loadChat();
+async function reload(){await fetchData();render();renderMe();renderAcct();renderSetup();renderKeyboxes();updPrompts();renderChat();loadChat();chatLoop();
  const last=Object.values(ROWS).flat().map(r=>r.date).sort().pop();
  $('#upd').textContent=LOCKED()?'Numbers are private. Log in to see them.':last?'Latest numbers: '+nice(last)+'. Profits are self-reported; every report is listed under Recent reports.':'No numbers reported yet.'}
 
