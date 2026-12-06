@@ -14,9 +14,10 @@ Net profit per day = revenue - costs - fees - refunds.
 - listings: live listings ("Search all N items" on https://www.ebay.com/usr/<username>); 0 = unknown
 Dates are US Eastern (YYYY-MM-DD). Reporting the same store and date again replaces that day.
 
-Use eBay Seller Hub orders as the master list (it includes flagged orders fulfilled by hand). Match each order's cost from
-Dropanion's Profit Dashboard, then Amazon order history, then other retailers. If any order has no matched cost, don't save
-that day; report the unmatched order instead.
+Use eBay Seller Hub orders as the master list (it includes flagged orders fulfilled by hand). Each order's "What you earned"
+box gives Order total, Sales tax and Order earnings: revenue = total - tax, fees = revenue - earnings (incl. ad fees).
+Match each order's cost from Dropanion's Profit Dashboard (or Amazon / other retailer order history if reachable).
+Only save a day once every order on it has a cost; otherwise report the unfulfilled or unmatched orders instead.
 
 ### Read
 GET /api/data -> JSON with settings, players (and their stores), entries[<eBay username>] = [{date, revenue, costs, fees, refunds, sales, listings}], log.

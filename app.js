@@ -314,16 +314,14 @@ const myStores=()=>{const p=meP();return p?p.stores:[]};
 const fillLink=(u,d,key)=>`${SITE}api/report?key=${key}&store=${u}&date=${d}&revenue=REVENUE&costs=COSTS&fees=FEES&refunds=REFUNDS&sales=SALES&listings=LISTINGS`;
 const KEYTXT=()=>AIKEY||'PASTE_YOUR_AI_KEY';
 const DEFS=`   Start from eBay, not Dropanion. eBay has every sale, including flagged orders I fulfilled by hand:
-   a. In eBay Seller Hub → Orders, list every order placed that day (US Eastern) for this eBay account.
-   b. revenue = what buyers paid for those orders (item price + any shipping they paid), NOT sales tax
-   c. fees = eBay selling fees + Promoted Listings (ad) fees. For each order: what the buyer paid (minus tax) minus its "Order earnings".
-   d. refunds = money sent back to buyers that day, for any order (returns, "item not received" cases, partial refunds). Check Seller Hub → Orders → Returns and Cancellations, and Payments. 0 if none.
-   e. sales = number of those orders. Leave out orders cancelled before they shipped (their money went back, so they don't count as revenue or refunds).
-   f. costs = what I paid to buy each of those orders, including tax and shipping. Match every eBay order to its purchase:
-      first Dropanion's Profit Dashboard (it logs orders Dropanion fulfilled automatically and any I added with "Add Manual Order"),
-      then my Amazon order history (same ship-to name and address as the eBay buyer),
-      then Walmart, Target, Home Depot, Lowe's or Best Buy order history, in case I bought a substitute there.
-   If any eBay order has no matching purchase, do NOT guess its cost and do NOT save that day. List the unmatched order (buyer name, item, eBay order number) for me instead.`;
+   a. eBay Seller Hub → Orders (ebay.com/sh/ord): every order placed that day (US Eastern; eBay shows Pacific times) for this eBay account. Skip orders marked Canceled.
+   b. Open each order. Its "What you earned" box shows: Order total, Sales tax, Selling costs (Transaction fees, Ad Fee Standard) and Order earnings.
+      revenue = Order total minus Sales tax
+      fees = revenue minus Order earnings (that covers the transaction fee and the Promoted Listings ad fee)
+   c. refunds = money sent back to buyers that day, for any order (status "Refunded", returns, partial refunds). 0 if none.
+   d. sales = number of those orders (not counting canceled ones)
+   e. costs = what I paid to buy each of those orders, including tax and shipping. Get it from Dropanion's Profit Dashboard, which logs orders Dropanion fulfilled automatically and any I added with "Add Manual Order". If you can open my Amazon order history (or Walmart/Target for substitutes), you can also match by the buyer's ship-to name there.
+   Only save a day once every order on it has a cost. If any order is still waiting to be fulfilled, or has no cost you can find, do NOT guess and do NOT save that day: list those orders (buyer name, item, eBay order number, and whether it's unshipped or just unmatched) for me instead. The day can be saved later, once they're done.`;
 const RULES=`Rules: only read (Dropanion, eBay, Amazon and my order history at other stores). Never change a listing, order, price or setting, and never message a buyer. If a number is unclear, tell me instead of guessing. If a site asks you to log in, verify a code or solve a captcha, stop and tell me. The links contain my private Drop League key: don't share or post them anywhere.`;
 function promptToday(u,d){
  const st=allStores().find(s=>s.username===u)||{name:u};
