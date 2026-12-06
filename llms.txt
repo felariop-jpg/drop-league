@@ -24,6 +24,9 @@ Only save a day once every order on it has a cost; otherwise report the unfulfil
 ### Read
 GET /api/data -> JSON with settings, players (and their stores), entries[<eBay username>] = [{date, revenue, costs, fees, refunds, sales, listings}], log.
 
+### Check your key first (saves nothing)
+GET /api/keycheck?key=<dl_ AI key> -> {"ok": true, "player": ..., "stores": [...]}
+
 ### Save one day (works by just opening the link)
 GET /api/report?key=<dl_ AI key>&store=<eBay username>&date=<YYYY-MM-DD>&revenue=&costs=&fees=&refunds=&sales=&listings=
 Response: {"ok": true, "store": ..., "profit": ..., "message": ...} or {"ok": false, "error": ...}

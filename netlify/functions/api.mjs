@@ -18,6 +18,7 @@
 //   POST chat     (auth) {text}              post a message
 // League
 //   GET  data                                 everything the scoreboard needs (no secrets)
+//   GET  keycheck?key=dl_…                    confirms an AI key works (saves nothing)
 //   POST report   (auth) {store, rows}        or text/csv body with ?store=
 //   GET  report?key=dl_…&store=&date=&revenue=&costs=&fees=&refunds=&sales=&listings=   one day, for agents that can only open links
 //   GET  report?key=dl_…&store=&days=DATE,rev,costs,fees,refunds,sales,listings;DATE,…    several days in one link
@@ -399,6 +400,13 @@ export default async (req) => {
       return json({ ok: true, messages: (since ? all.filter((m) => m.at > since) : all).slice(-200), now: Date.now() });
     }
     if (req.method === "GET" && route === "me") return await me(s, base, await needAuth(req, s));
+    if (req.method === "GET" && route === "keycheck") {
+      // Lets an AI confirm its key works before doing any work. Saves nothing.
+      const k = await keyAuth(req, s, url, null);
+      if (!k) throw new Bad("No AI key in the link. Make one on the Submit numbers tab.", 401);
+      const p = base.players[k.pid];
+      return json({ ok: true, player: p.name, stores: (p.stores || []).map((x) => ({ name: x.name, username: x.username, start: x.start > base.settings.start ? x.start : base.settings.start })), admin: isAdmin(base, k.pid) });
+    }
     if (req.method === "GET" && route === "report") {
       // One day: &date=&revenue=… · Several days: &days=DATE,revenue,costs,fees,refunds,sales,listings;DATE,…
       const q = url.searchParams;

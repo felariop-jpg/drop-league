@@ -434,6 +434,16 @@ function missingDays(st){
  for(let d=from;d<=last;d=add(d,1))if(!have.has(d))out.push(d);return out}
 const fmtDays=ds=>ds.length?(ds.length>6?ds[0]+' through '+ds[ds.length-1]+' ('+ds.length+' days)':ds.join(', ')):'none, up to date';
 const daysLink=(u,ds,key)=>`${SITE}api/report?key=${key}&store=${u}&days=`+(ds.length?ds.map(d=>d+',REV,COSTS,FEES,REFUNDS,SALES,LISTINGS').join(';'):'DATE,REV,COSTS,FEES,REFUNDS,SALES,LISTINGS');
+function preflight(sts){
+ const s=(ME&&ME.setup)||{},email=s.email||'my email',names=sts.map(x=>x.username);
+ return `0. Preflight. Check all of these before doing anything else. If any check fails, stop right away and tell me which one failed and what you saw. Don't try to work around it.
+   a. Right browser: open https://www.ebay.com/sh/ovw (eBay Seller Hub overview). On that page, the feedback score link (next to "is your feedback score") points to /fdbk/feedback_profile/<username>. The username must be ${names.join(' or ')}.${names.length>1?' Check each store; they may be in different Chrome profiles.':''}
+      If you see a sign-in page or a different username and more than one Chrome browser is connected to you, switch to another one and check again. If none is signed in as ${names.join(' / ')}, stop and tell me: "eBay isn't signed in to ${names.join(' / ')} in any connected browser."
+   b. Amazon emails: using the Gmail connector, search ${email==='my email'?'':email+' for '}from:auto-confirm@amazon.com newer_than:30d. If the Gmail connector isn't available to you, or there are no Amazon order emails at all, stop and tell me: "I can't see the Amazon order emails in ${email}."
+   c. Drop League key: open this link (exactly as written):
+      ${SITE}api/keycheck?key=${KEYTXT()}
+      It must answer "ok": true and list my stores. If it doesn't, stop and tell me: "The AI key isn't working. Make a new one on the Submit numbers tab and copy the prompt again."
+   Only if all three pass, carry on.`}
 function promptCatchup(which){
  const sts=(which==='all'?myStores():allStores().filter(s=>s.username===which));
  const list=sts.map(s=>({s,ds:missingDays(s)}));
@@ -445,7 +455,9 @@ function promptCatchup(which){
 Days to fill in (US Eastern dates; today isn't over yet, so this stops at yesterday):
 ${todo.map(x=>`- ${x.s.name} (eBay username: ${x.s.username}): ${fmtDays(x.ds)}`).join('\n')}
 
-First, double-check what's already saved: open ${SITE}api/data and look at "entries" for each store above. Skip any of these days that already have a row.
+${preflight(todo.map(x=>x.s))}
+
+Then double-check what's already saved: open ${SITE}api/data and look at "entries" for each store above. Skip any of these days that already have a row.
 
 1. For each day and store, work out:
 ${defs()}
@@ -467,6 +479,7 @@ My stores:
 ${list}
 
 Each run:
+${preflight(sts)}
 1. See what's already saved: open ${SITE}api/data and look at "entries" for each of my stores (each row has a "date"). List every day from the store's start date (shown above) through yesterday (US Eastern) that has no row. Usually that's just yesterday; after missed runs it's several days, and they all get filled in now.
 2. For each missing day and store, work out:
 ${defs()}
