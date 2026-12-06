@@ -26,7 +26,9 @@ function bar(c,x,y,w,h,pct,color){rr(c,x,y,w,h,h/2);c.fillStyle='rgba(255,255,25
  const f=Math.max(h,w*Math.max(0,Math.min(100,pct))/100);rr(c,x,y,f,h,h/2);c.fillStyle=color;c.fill()}
 function photo(c,img,x,y,w,h,r,fallback){
  c.save();rr(c,x,y,w,h,r);c.clip();c.fillStyle=CK.panel2;c.fillRect(x,y,w,h);
- if(img){const s=Math.max(w/img.width,h/img.height),iw=img.width*s,ih=img.height*s;c.drawImage(img,x+(w-iw)/2,y+(h-ih)/2,iw,ih)}
+ if(img){const photo=/\/api\/photo|mark\.png/.test(img.src); // real photos fill the box; full-body pixel characters fit inside it, head to feet
+  const pad=photo?0:Math.round(h*.04),s=photo?Math.max(w/img.width,h/img.height):Math.min((w-pad*2)/img.width,(h-pad*2)/img.height),iw=img.width*s,ih=img.height*s;
+  c.imageSmoothingEnabled=photo;c.drawImage(img,x+(w-iw)/2,photo?y+(h-ih)/2:y+h-pad-ih,iw,ih);c.imageSmoothingEnabled=true}
  else if(fallback){txt(c,fallback.text,x+w/2,y+h/2+fallback.size*.36,{w:'mono',size:fallback.size,color:fallback.color,align:'center'})}
  c.restore();rr(c,x,y,w,h,r);c.lineWidth=2;c.strokeStyle=CK.line;c.stroke()}
 const initials2=n=>String(n||'?').trim().split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
