@@ -337,7 +337,7 @@ function checklist(s){
  items.push([yes(s.profile),yes(s.profile)?'Chrome profile signed in to your store\'s eBay':'<b>Make a Chrome profile for your store</b> and sign in to its eBay there (the Dropanion course sets one up per store).']);
  if(s.ai==='claude'||s.ai==='claude-chrome')items.push([yes(s.ext),yes(s.ext)?'Claude in Chrome installed in that profile':'<b>Install Claude in Chrome in that same profile</b> (Chrome Web Store), so Claude can read eBay Seller Hub. Extensions are per profile.']);
  items.push([!!s.email&&yes(s.mailConnected),s.email&&yes(s.mailConnected)?'Amazon order emails ('+esc(s.email)+') connected':'<b>Connect '+(s.email?esc(s.email):'the email that gets your Amazon orders')+' to Claude</b> with the Gmail connector (in Claude\'s connector settings). That\'s where the AI finds what you paid. Claude can\'t open Amazon.com itself.']);
- items.push([null,'<b>One time:</b> open drop-league.netlify.app in your store\'s Chrome profile and log in. That\'s the browser the AI saves from.']);
+ items.push([null,'<b>Stay logged in to Drop League</b> in at least one Chrome window that has Claude in Chrome. Any window works; the AI reads eBay in your store\'s window and saves from whichever one is logged in here.']);
  return items}
 function renderSetup(){
  const el=$('#setup');if(!el)return;
@@ -440,8 +440,8 @@ function preflight(sts){
    a. Right browser: open https://www.ebay.com/sh/ovw (eBay Seller Hub overview). On that page, the feedback score link (next to "is your feedback score") points to /fdbk/feedback_profile/<username>. The username must be ${names.join(' or ')}.${names.length>1?' Check each store; they may be in different Chrome profiles.':''}
       If you see a sign-in page or a different username and more than one Chrome browser is connected to you, switch to another one and check again. If none is signed in as ${names.join(' / ')}, stop and tell me: "eBay isn't signed in to ${names.join(' / ')} in any connected browser."
    b. Amazon emails: using the Gmail connector, search ${email==='my email'?'':email+' for '}from:auto-confirm@amazon.com newer_than:30d. If the Gmail connector isn't available to you, or there are no Amazon order emails at all, stop and tell me: "I can't see the Amazon order emails in ${email}."
-   c. Drop League login: in that same browser, open ${SITE}#submit. Near the top it must say "Logged in as ${(ME&&meP()&&meP().name)||'<my name>'}". If it shows "Log in" instead, stop and tell me: "Drop League isn't logged in in this browser. Log in once in this Chrome profile, then run me again."
-   Only if all three pass, carry on.`}
+   c. Drop League login: open ${SITE}#submit and look near the top for "Logged in as ${(ME&&meP()&&meP().name)||'<my name>'}". It does NOT have to be the same browser as eBay: check every connected browser, and remember which one shows it. That's the browser you'll save from. If none of them does, stop and tell me: "Drop League isn't logged in in any connected browser. Log in once, then run me again."
+   Only if all three pass, carry on. (It's normal for eBay and Drop League to be in different browsers: read eBay in the store's browser, save in the Drop League one.)`}
 function promptCatchup(which){
  const sts=(which==='all'?myStores():allStores().filter(s=>s.username===which));
  const list=sts.map(s=>({s,ds:missingDays(s)}));
@@ -460,7 +460,7 @@ Then double-check what's already saved: open ${SITE}api/data and look at "entrie
 1. For each day and store, work out:
 ${defs()}
 2. Live listings: open https://www.ebay.com/usr/<eBay username> and read "Search all N items". Use that number for the most recent day you save; use 0 for older days (0 means "unknown" and won't overwrite the count).
-3. Save each store's days: in the same browser, open this link with the numbers filled in (plain numbers, no $ or commas; one group per day, separated by ";"):
+3. Save each store's days: in the browser where Drop League says "Logged in as …" (from check c), open this link with the numbers filled in (plain numbers, no $ or commas; one group per day, separated by ";"):
 ${todo.map(x=>'   '+daysLink(x.s.username,x.ds)).join('\n')}
    Replace REV, COSTS, FEES, REFUNDS, SALES and LISTINGS with that day's numbers, and leave out any day you couldn't finish (it stays missing, so it gets picked up next time). A day with no orders is still saved with zeros.
    A "Review and save" window opens on Drop League with each day and its net profit. Check they match your numbers, then press the "Save" button. It says "Saved ✓" when done. If it shows an error, tell me what it says.
@@ -484,7 +484,7 @@ ${preflight(sts)}
 ${defs()}
    A day that's skipped because of an unmatched or unshipped order stays missing, so the next run tries it again.
 3. Live listings: open https://www.ebay.com/usr/<eBay username> and read "Search all N items". Use it for the most recent day you save; use 0 for older catch-up days (0 means "unknown", it won't overwrite the count).
-4. Save each store's days: in the same browser, open (plain numbers, no $ or commas; one group per day, separated by ";"):
+4. Save each store's days: in the browser where Drop League says "Logged in as …" (from check c), open (plain numbers, no $ or commas; one group per day, separated by ";"):
    ${SITE}?save=<eBay username>&days=<YYYY-MM-DD>,<revenue>,<costs>,<fees>,<refunds>,<sales>,<listings>;<next day>,...
    A "Review and save" window opens with each day and its net profit. Check them, press "Save", and wait for "Saved ✓". A day with no sales is still saved with zeros, so my check-in turns green. Leave out days you couldn't finish.
 5. Finish with one line per store and day: the date and net profit (revenue - costs - fees - refunds), or why it was skipped (unmatched orders listed) or the error if saving failed.
