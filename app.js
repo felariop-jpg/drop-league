@@ -313,13 +313,18 @@ let AIKEY=null;try{AIKEY=localStorage.getItem('dl-aikey')}catch(e){}
 const myStores=()=>{const p=meP();return p?p.stores:[]};
 const fillLink=(u,d,key)=>`${SITE}api/report?key=${key}&store=${u}&date=${d}&revenue=REVENUE&costs=COSTS&fees=FEES&refunds=REFUNDS&sales=SALES&listings=LISTINGS`;
 const KEYTXT=()=>AIKEY||'PASTE_YOUR_AI_KEY';
-const DEFS=`   - revenue = what buyers paid (item price + any shipping they paid), NOT sales tax
-   - costs = the matching Amazon order totals, including tax and shipping
-   - fees = eBay selling fees + Promoted Listings (ad) fees
-   - refunds = money sent back to buyers that day (0 if none)
-   - sales = number of orders
-   Source: Dropanion's Profit Dashboard for that eBay account, filtered or sorted to that date. If it's missing any of these, use eBay Seller Hub → Orders (fees = what the buyer paid minus tax, minus "Order earnings") and my Amazon order history.`;
-const RULES=`Rules: only read in Dropanion, eBay and Amazon. Never change a listing, order, price or setting, and never message a buyer. If a number is unclear, tell me instead of guessing. If a site asks you to log in, verify a code or solve a captcha, stop and tell me. The links contain my private Drop League key: don't share or post them anywhere.`;
+const DEFS=`   Start from eBay, not Dropanion. eBay has every sale, including flagged orders I fulfilled by hand:
+   a. In eBay Seller Hub → Orders, list every order placed that day (US Eastern) for this eBay account.
+   b. revenue = what buyers paid for those orders (item price + any shipping they paid), NOT sales tax
+   c. fees = eBay selling fees + Promoted Listings (ad) fees. For each order: what the buyer paid (minus tax) minus its "Order earnings".
+   d. refunds = money sent back to buyers that day (0 if none)
+   e. sales = number of those orders
+   f. costs = what I paid to buy each of those orders, including tax and shipping. Match every eBay order to its purchase:
+      first Dropanion's Profit Dashboard (it logs orders Dropanion fulfilled automatically and any I added with "Add Manual Order"),
+      then my Amazon order history (same ship-to name and address as the eBay buyer),
+      then Walmart, Target, Home Depot, Lowe's or Best Buy order history, in case I bought a substitute there.
+   If any eBay order has no matching purchase, do NOT guess its cost and do NOT save that day. List the unmatched order (buyer name, item, eBay order number) for me instead.`;
+const RULES=`Rules: only read (Dropanion, eBay, Amazon and my order history at other stores). Never change a listing, order, price or setting, and never message a buyer. If a number is unclear, tell me instead of guessing. If a site asks you to log in, verify a code or solve a captcha, stop and tell me. The links contain my private Drop League key: don't share or post them anywhere.`;
 function promptToday(u,d){
  const st=allStores().find(s=>s.username===u)||{name:u};
  return `Get my Drop League numbers for one day and save them.
@@ -327,13 +332,13 @@ function promptToday(u,d){
 Store: ${st.name} (eBay username: ${u})
 Day: ${d} (${new Date(d+'T12:00:00Z').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'})}, US Eastern time)
 
-1. Add up these numbers for that day:
+1. Work out these numbers for that day:
 ${DEFS}
 2. Live listings: open https://www.ebay.com/usr/${u} and read the number in the search box ("Search all N items").
 3. Save it by opening this link with the numbers filled in (plain numbers, no $ or commas):
    ${fillLink(u,d,KEYTXT())}
    The page answers with "ok": true when it's saved. If it shows an error, tell me what it says.
-4. Tell me revenue, costs, fees, refunds, sales, live listings and net profit (revenue - costs - fees - refunds).
+4. Tell me revenue, costs, fees, refunds, sales, live listings and net profit (revenue - costs - fees - refunds), plus any order you couldn't match.
 
 ${RULES}`}
 function promptDaily(agent,time){
@@ -348,13 +353,14 @@ ${list}
 
 Each run:
 1. See what's already saved: open ${SITE}api/data and look at "entries" for each of my stores (each row has a "date"). List the days from the last 7 days (US Eastern dates, ending yesterday, never before the store's start date) that have no row. Yesterday is always included if it's missing.
-2. For each missing day and store, add up:
+2. For each missing day and store, work out:
 ${DEFS}
+   A day that's skipped because of an unmatched order stays missing, so the next run tries it again.
 3. Live listings: for yesterday, open https://www.ebay.com/usr/<eBay username> and read "Search all N items". For older catch-up days use 0 (0 means "unknown", it won't overwrite the count).
 4. Save each day by opening (plain numbers, no $ or commas):
    ${SITE}api/report?key=${KEYTXT()}&store=<eBay username>&date=<YYYY-MM-DD>&revenue=..&costs=..&fees=..&refunds=..&sales=..&listings=..
    It answers with "ok": true when saved. A day with no sales is still saved with zeros, so my check-in turns green.
-5. Finish with one line per store and day: the date and net profit (revenue - costs - fees - refunds), or the error if it failed.
+5. Finish with one line per store and day: the date and net profit (revenue - costs - fees - refunds), or why it was skipped (unmatched orders listed) or the error if saving failed.
 
 ${RULES}`}
 function keyboxHTML(){

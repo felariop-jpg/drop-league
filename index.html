@@ -301,15 +301,15 @@ dialog#modal::backdrop{background:rgba(5,7,12,.7);backdrop-filter:blur(4px)}
   <section id="m-self" class="mode" role="tabpanel" aria-labelledby="tab-self" hidden>
   <details class="card guide" open><summary><h2 style="margin:0">Where to find your numbers</h2></summary>
    <div class="grid2" style="gap:6px 24px">
-    <div><b>Easiest: Dropanion's Profit Dashboard</b>
-     <ol><li>Open the Profit Dashboard and filter or sort it to the day you're reporting.</li>
-      <li>It logs every order Auto Fulfillment placed, with its profit. Total the day's sales, Amazon costs and fees from there. If it doesn't show one of those, get it the eBay way (right).</li>
-      <li>Anything you fulfilled by hand only shows up if you added it with Add Manual Order. Refunds and cancellations need the flag icon so they count.</li></ol></div>
-    <div><b>Or by order in eBay Seller Hub</b>
-     <ol><li><span data-g="revenue">Revenue</span>: what the buyer paid for the item and shipping, not counting sales tax.</li>
-      <li><span data-g="fees">Fees</span>: revenue minus the order's "Order earnings" (earnings already have eBay and ad fees taken out).</li>
-      <li><span data-g="costs">Source costs</span>: the matching Amazon order total, tax and shipping included.</li>
-      <li><span data-g="refunds">Refunds</span>: anything you sent back to a buyer that day.</li></ol></div>
+    <div><b>1. Start from eBay</b> (it has every sale)
+     <ol><li>Seller Hub → Orders, that day's orders.</li>
+      <li><span data-g="revenue">Revenue</span>: what buyers paid for the item and shipping, not counting sales tax.</li>
+      <li><span data-g="fees">Fees</span>: revenue minus each order's "Order earnings" (earnings already have eBay and ad fees taken out).</li>
+      <li><span data-g="refunds">Refunds</span>: anything you sent back to a buyer that day. Sales = number of orders.</li></ol></div>
+    <div><b>2. Match each order to what you paid</b>
+     <ol><li><span data-g="costs">Source costs</span> for orders Dropanion fulfilled are in its Profit Dashboard.</li>
+      <li><b>Flagged orders you did by hand</b> only show there if you used <b>Add Manual Order</b>. Otherwise find them in your Amazon order history (same ship-to name), or Walmart/Target if you bought a substitute.</li>
+      <li>Tip: always log hand-fulfilled orders with Add Manual Order. It keeps Dropanion's numbers right and makes the AI's job easy.</li></ol></div>
    </div>
    <p class="note" style="margin-bottom:0">eBay dates orders in Pacific time, so "yesterday" there can be a few orders off from yours. Pick one way and stick with it. No sales? Send a $0 day anyway so your check-in turns green.</p>
   </details>
