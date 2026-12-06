@@ -306,6 +306,17 @@ async function admin(s, base, a, route, b) {
     const p = pending.find((x) => x.username === b.username);
     if (!p) throw new Bad("That request is gone.");
     if (await getJ(s, "users/" + p.username)) throw new Bad("That username is taken now.");
+    if (b.player) {
+      // Link the sign-up to an existing player who has no login yet (keeps their stores, art and history).
+      const pid0 = String(b.player);
+      if (!base.players[pid0]) throw new Bad("No such player.");
+      const pr0 = await getJ(s, "profiles/" + pid0, {});
+      if (pr0.username) throw new Bad(base.players[pid0].name + " already has a login.");
+      await s.setJSON("users/" + p.username, { username: p.username, pid: pid0, salt: p.salt, hash: p.hash, created: new Date().toISOString(), since: Date.now() });
+      await s.setJSON("profiles/" + pid0, { ...pr0, username: p.username, joined: pr0.joined || todayET() });
+      await s.setJSON("pending", pending.filter((x) => x.username !== p.username));
+      return json({ ok: true, player: pid0, name: base.players[pid0].name, linked: true });
+    }
     let pid = p.username.replace(/[^a-z0-9]/g, "").slice(0, 16) || "player";
     while (base.players[pid]) pid += Math.floor(Math.random() * 10);
     const extra = await getJ(s, "players-extra", {});
