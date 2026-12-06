@@ -12,6 +12,8 @@ Net profit per day = revenue - costs - fees - refunds.
 - refunds: money sent back to buyers that day
 - sales: number of orders
 - listings: live listings ("Search all N items" on https://www.ebay.com/usr/<username>); 0 = unknown
+Only per-order money counts: leave out eBay Store subscriptions, plan credits and other monthly charges.
+Order page: https://www.ebay.com/mesh/ord/details?mode=SH&orderid=<order number>
 Dates are US Eastern (YYYY-MM-DD). Reporting the same store and date again replaces that day.
 Fill every day from the store's start through yesterday that has no row (check GET /api/data first). Milestones go by profit date, so late reports are fine.
 

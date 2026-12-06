@@ -419,11 +419,12 @@ function defs(){
  const other=s.handFulfill==='other'?' Also check Walmart, Target, Home Depot, Lowe\'s and Best Buy order emails, since I sometimes buy substitutes there.':'';
  return `   Start from eBay, not Dropanion. eBay has every sale, including flagged orders I fulfilled by hand:
    a. eBay Seller Hub → Orders (ebay.com/sh/ord), in my store's Chrome profile: every order placed that day (US Eastern; eBay shows Pacific times). Skip orders marked Canceled.
-   b. Open each order. Its "What you earned" box shows Order total, Sales tax, Selling costs (Transaction fees, Ad Fee Standard) and Order earnings.
+   b. Open each order's page directly: https://www.ebay.com/mesh/ord/details?mode=SH&orderid=<order number> (for example 07-15521-13856). Its "What you earned" box shows Order total, Sales tax, Selling costs (Transaction fees, Ad Fee Standard) and Order earnings.
       revenue = Order total minus Sales tax
       fees = revenue minus Order earnings (covers the transaction fee and the Promoted Listings ad fee)
    c. refunds = money sent back to buyers that day, for any order (status "Refunded", returns, partial refunds). 0 if none.
    d. sales = number of those orders (not counting canceled ones)
+   Only per-order money counts. Leave out eBay Store subscriptions, plan credits and other monthly charges; that's the league rule, so no need to mention them.
    e. costs = what I paid to buy each order, from my Amazon order emails in ${email} (use the Gmail connector; don't open amazon.com).
       Search: from:auto-confirm@amazon.com, from the eBay sale date to 7 days after (flagged orders can be bought days later).
       Each "Ordered" email shows the ship-to as "FirstName - CITY, ST" and a "Grand Total". Match each eBay order by the buyer's first name and city/state; the Grand Total is the cost. The inbox can also have orders for my other stores, so only use emails that match an order on this store.${other}
