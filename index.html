@@ -184,6 +184,9 @@ details.card.guide[open]>summary{margin-bottom:12px}
 .check li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;font-size:14px;color:#c9cfdd}
 .check li.ok>span:first-child{color:var(--teal);font-weight:800}.check li.todo>span:first-child{color:var(--gold);font-weight:800}
 .check li.ok{color:var(--mute)}
+.gaps{display:grid;gap:6px;margin:0 0 14px}
+.gap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;padding:9px 14px;border-radius:10px;background:var(--panel2);border-left:3px solid var(--gold);font-size:14px}
+.gap.ok{border-left-color:var(--teal);color:var(--mute)}.gap span{color:#c9cfdd}
 /* accounts */
 .topr{display:flex;flex-direction:column;align-items:flex-end;gap:10px}
 @media(max-width:700px){.topr{flex-direction:row-reverse;width:100%;justify-content:space-between;align-items:center}}
@@ -254,7 +257,7 @@ dialog#modal::backdrop{background:rgba(5,7,12,.7);backdrop-filter:blur(4px)}
   <div class="card race" id="race"></div>
   <div class="card checkin" id="checkin"><span class="lbl">Today's check-in</span><span class="note">loading…</span></div>
   <ol class="board" id="board"></ol>
-  <div class="card"><h2>Milestones</h2><p class="note" style="margin:-6px 0 12px">First to each one claims it. $10,000 ends the season.</p><div class="ms" id="ms"></div></div>
+  <div class="card"><h2>Milestones</h2><p class="note" style="margin:-6px 0 12px">First to each one claims it, by the date the profit happened, so logging late doesn't cost you. $10,000 ends the season.</p><div class="ms" id="ms"></div></div>
   <div class="card"><h2>Profit over time</h2><div class="fig" id="chart"></div><div class="legend" id="legend"></div></div>
   <div class="card"><h2>Recent reports</h2><p class="note" style="margin:-6px 0 10px">Every report, with who sent it and when, so you can check each other.</p><ul class="feed" id="feed"></ul></div>
   <div class="card how">
@@ -268,6 +271,7 @@ dialog#modal::backdrop{background:rgba(5,7,12,.7);backdrop-filter:blur(4px)}
      <li><span data-g="pace">Projected finish</span> = what's left to $10,000 divided by your average daily profit over the last 7 days. It moves as you grow.</li>
      <li>Profits are self-reported. Every report is public in Recent reports, so check each other.</li>
      <li>Report the same day twice and the newer numbers replace the old ones, so corrections are easy.</li>
+     <li><b>Late reports still count on the right day.</b> Milestones, badges and the $10,000 finish go by the date the profit happened, not when it was logged. If you catch up a week late and your days show you hit $100 first, the milestone is yours.</li>
     </ul>
    </details>
   </div>
@@ -285,18 +289,18 @@ dialog#modal::backdrop{background:rgba(5,7,12,.7);backdrop-filter:blur(4px)}
   <div class="card me" id="me">Checking who you are…</div>
   <div id="setup" hidden></div>
   <div class="seg" role="tablist" aria-label="How do you want to send numbers?">
-   <button role="tab" type="button" data-mode="ai1" id="tab-ai1">🤖 AI: today</button>
+   <button role="tab" type="button" data-mode="ai1" id="tab-ai1">🤖 AI: catch up</button>
    <button role="tab" type="button" data-mode="ai2" id="tab-ai2">⏰ AI: every day</button>
    <button role="tab" type="button" data-mode="self" id="tab-self">✍️ Do it myself</button>
   </div>
 
   <section id="m-ai1" class="mode" role="tabpanel" aria-labelledby="tab-ai1" hidden>
    <div class="card ai">
-    <h2>One day, right now</h2>
-    <p class="lead2">Paste this into Claude. It reads the day's sales and fees from eBay (through Claude in Chrome, in your store's Chrome profile), finds what you paid in your Amazon order emails (through the Gmail connector), and saves it with your AI key. Nothing to click after.</p>
+    <h2>Catch up now</h2>
+    <p class="lead2">Paste this into Claude and it fills in every day you haven't logged, from your start through yesterday. It reads sales and fees from eBay (Claude in Chrome, in your store's Chrome profile), finds what you paid in your Amazon order emails (Gmail connector), and saves everything with your AI key.</p>
     <div class="keybox" data-keybox></div>
-    <div class="row"><div><label for="a-store">Store</label><select id="a-store"></select></div>
-     <div><label for="a-date">Day</label><input id="a-date" type="date"></div></div>
+    <div class="gaps" id="a-gaps"></div>
+    <div class="row"><div><label for="a-store">Stores</label><select id="a-store"></select></div></div>
     <textarea id="a-prompt" readonly rows="16" aria-label="Prompt to paste into your AI"></textarea>
     <div class="copyrow"><button class="go" id="a-copy" type="button">Copy prompt</button><span class="msg" id="a-msg" role="status"></span></div>
    </div>
@@ -305,7 +309,7 @@ dialog#modal::backdrop{background:rgba(5,7,12,.7);backdrop-filter:blur(4px)}
   <section id="m-ai2" class="mode" role="tabpanel" aria-labelledby="tab-ai2" hidden>
    <div class="card ai">
     <h2>Every day, on autopilot</h2>
-    <p class="lead2">Set this up once as a scheduled task and your numbers go in every morning. It also fills in any day from the past week that's missing, so a skipped run fixes itself.</p>
+    <p class="lead2">Set this up once as a scheduled task and your numbers go in every morning. If a run gets skipped (computer asleep, an order not shipped yet), the next run fills in every missing day.</p>
     <div class="keybox" data-keybox></div>
     <div class="row"><div><label for="s2-agent">Where it runs</label><select id="s2-agent"><option value="claude">Claude scheduled task (on my computer)</option><option value="cloud">Grok or another cloud agent</option></select></div>
      <div><label for="s2-time">Time (US Eastern)</label><input id="s2-time" type="time" value="09:00"></div></div>

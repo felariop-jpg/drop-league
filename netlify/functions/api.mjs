@@ -17,6 +17,7 @@
 //   GET  data                                 everything the scoreboard needs (no secrets)
 //   POST report   (auth) {store, rows}        or text/csv body with ?store=
 //   GET  report?key=dl_…&store=&date=&revenue=&costs=&fees=&refunds=&sales=&listings=   one day, for agents that can only open links
+//   GET  report?key=dl_…&store=&days=DATE,rev,costs,fees,refunds,sales,listings;DATE,…    several days in one link
 //   POST store    (auth) {player, name, username, start}
 //
 // Passwords are stored as scrypt hashes; sessions are HMAC-signed tokens. Setup keys are only stored as SHA-256 hashes.
@@ -373,11 +374,24 @@ export default async (req) => {
     if (req.method === "GET" && route === "data") return await routeData(s, base);
     if (req.method === "GET" && route === "me") return await me(s, base, await needAuth(req, s));
     if (req.method === "GET" && route === "report") {
-      const q = url.searchParams, row = { date: q.get("date") };
-      for (const c of COLS.slice(1)) row[c] = q.get(c) ?? "";
-      const out = await report(s, base, await reportAuth(req, s, url, null), { store: q.get("store"), rows: [row] });
+      // One day: &date=&revenue=… · Several days: &days=DATE,revenue,costs,fees,refunds,sales,listings;DATE,…
+      const q = url.searchParams;
+      let rows;
+      if (q.get("days")) {
+        rows = q.get("days").split(";").map((x) => x.trim()).filter(Boolean).map((x) => {
+          const v = x.split(","), r = {};
+          COLS.forEach((c, i) => (r[c] = (v[i] ?? "").trim()));
+          return r;
+        });
+      } else {
+        const row = { date: q.get("date") };
+        for (const c of COLS.slice(1)) row[c] = q.get(c) ?? "";
+        rows = [row];
+      }
+      const out = await report(s, base, await reportAuth(req, s, url, null), { store: q.get("store"), rows });
       const body = await out.json();
-      return json({ ...body, message: `Saved ${body.store} for ${row.date}: net profit $${body.profit.toFixed(2)}.` });
+      const span = rows.length === 1 ? rows[0].date : `${rows.length} days`;
+      return json({ ...body, message: `Saved ${body.store}, ${span}: net profit $${body.profit.toFixed(2)}.` });
     }
     if (req.method === "GET" && route === "admin/pending") return await admin(s, base, await needAuth(req, s), route, {});
     if (req.method !== "POST") return json({ error: "Not found" }, 404);

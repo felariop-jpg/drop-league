@@ -266,7 +266,7 @@ let formsReady=false;
 const storeOptions=P=>P.filter(p=>!ME||ME.admin||p.id===ME.player).slice().sort((x,y)=>(ME&&y.id===ME.player)-(ME&&x.id===ME.player)).map(p=>'<optgroup label="'+esc(p.name)+'">'+p.stores.map(s=>'<option value="'+esc(s.username)+'">'+esc(s.name)+'</option>').join('')+'</optgroup>').join('');
 function fillForms(P){
  if(formsReady)return;formsReady=true;
- $('#d-store').innerHTML=$('#c-store').innerHTML=$('#a-store').innerHTML=storeOptions(P);
+ $('#d-store').innerHTML=$('#c-store').innerHTML=storeOptions(P);$('#a-store').innerHTML='<option value="all">All my stores</option>'+storeOptions(P);
   $('#s-player').innerHTML=Object.entries(D.players).filter(([id])=>!ME||ME.admin||id===ME.player).map(([id,p])=>'<option value="'+id+'">'+esc(p.name)+'</option>').join('');
  $('#d-date').value=add(W.today,-1);$('#d-date').max=W.today;$('#d-date').min=D.settings.start;$('#s-start').value=W.today;$('#s-start').max=W.today;
  let armed=false;
@@ -378,20 +378,31 @@ function defs(){
       Each "Ordered" email shows the ship-to as "FirstName - CITY, ST" and a "Grand Total". Match each eBay order by the buyer's first name and city/state; the Grand Total is the cost. The inbox can also have orders for my other stores, so only use emails that match an order on this store.${other}
    Only save a day once every order on it has a cost. If an order is still waiting to be bought, or has no matching email, do NOT guess and do NOT save that day: list those orders (buyer name, item, eBay order number, unshipped or unmatched) for me instead. The day can be saved later.`}
 const RULES=`Rules: only read (eBay Seller Hub and my order emails). Never change a listing, order, price or setting, and never message a buyer. If a number is unclear, tell me instead of guessing. If a site asks you to log in, verify a code or solve a captcha, stop and tell me. The links contain my private Drop League key: don't share or post them anywhere.`;
-function promptToday(u,d){
- const st=allStores().find(s=>s.username===u)||{name:u};
- return `Get my Drop League numbers for one day and save them.
+function missingDays(st){
+ const from=st.start>D.settings.start?st.start:D.settings.start,last=add(W.today,-1),have=new Set((ROWS[st.username]||[]).map(r=>r.date)),out=[];
+ for(let d=from;d<=last;d=add(d,1))if(!have.has(d))out.push(d);return out}
+const fmtDays=ds=>ds.length?(ds.length>6?ds[0]+' through '+ds[ds.length-1]+' ('+ds.length+' days)':ds.join(', ')):'none, up to date';
+const daysLink=(u,ds,key)=>`${SITE}api/report?key=${key}&store=${u}&days=`+(ds.length?ds.map(d=>d+',REV,COSTS,FEES,REFUNDS,SALES,LISTINGS').join(';'):'DATE,REV,COSTS,FEES,REFUNDS,SALES,LISTINGS');
+function promptCatchup(which){
+ const sts=(which==='all'?myStores():allStores().filter(s=>s.username===which));
+ const list=sts.map(s=>({s,ds:missingDays(s)}));
+ const todo=list.filter(x=>x.ds.length);
+ if(!sts.length)return 'Add a store first.';
+ if(!todo.length)return 'You\'re up to date through yesterday ('+nice(add(W.today,-1))+'). Nothing to catch up. Today\'s numbers can go in tomorrow, once the day is over.';
+ return `Bring my Drop League numbers up to date.
 
-Store: ${st.name} (eBay username: ${u})
-Day: ${d} (${new Date(d+'T12:00:00Z').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'})}, US Eastern time)
+Days to fill in (US Eastern dates; today isn't over yet, so this stops at yesterday):
+${todo.map(x=>`- ${x.s.name} (eBay username: ${x.s.username}): ${fmtDays(x.ds)}`).join('\n')}
 
-1. Work out these numbers for that day:
+First, double-check what's already saved: open ${SITE}api/data and look at "entries" for each store above. Skip any of these days that already have a row.
+
+1. For each day and store, work out:
 ${defs()}
-2. Live listings: open https://www.ebay.com/usr/${u} and read the number in the search box ("Search all N items").
-3. Save it by opening this link with the numbers filled in (plain numbers, no $ or commas):
-   ${fillLink(u,d,KEYTXT())}
-   The page answers with "ok": true when it's saved. If it shows an error, tell me what it says.
-4. Tell me revenue, costs, fees, refunds, sales, live listings and net profit (revenue - costs - fees - refunds), plus any order you couldn't match.
+2. Live listings: open https://www.ebay.com/usr/<eBay username> and read "Search all N items". Use that number for the most recent day you save; use 0 for older days (0 means "unknown" and won't overwrite the count).
+3. Save each store's days with one link (plain numbers, no $ or commas; one group per day, separated by ";"):
+${todo.map(x=>'   '+daysLink(x.s.username,x.ds,KEYTXT())).join('\n')}
+   Replace REV, COSTS, FEES, REFUNDS, SALES and LISTINGS with that day's numbers, and leave out any day you couldn't finish (it stays missing, so it gets picked up next time). A day with no orders is still saved with zeros. The page answers with "ok": true when it's saved; if it shows an error, tell me what it says.
+4. Finish with one line per store and day: the date and net profit (revenue - costs - fees - refunds), or why it was skipped (with the unmatched or unshipped orders).
 
 ${RULES}`}
 function promptDaily(agent,time){
@@ -405,14 +416,14 @@ My stores:
 ${list}
 
 Each run:
-1. See what's already saved: open ${SITE}api/data and look at "entries" for each of my stores (each row has a "date"). List the days from the last 7 days (US Eastern dates, ending yesterday, never before the store's start date) that have no row. Yesterday is always included if it's missing.
+1. See what's already saved: open ${SITE}api/data and look at "entries" for each of my stores (each row has a "date"). List every day from the store's start date (shown above) through yesterday (US Eastern) that has no row. Usually that's just yesterday; after missed runs it's several days, and they all get filled in now.
 2. For each missing day and store, work out:
 ${defs()}
-   A day that's skipped because of an unmatched order stays missing, so the next run tries it again.
-3. Live listings: for yesterday, open https://www.ebay.com/usr/<eBay username> and read "Search all N items". For older catch-up days use 0 (0 means "unknown", it won't overwrite the count).
-4. Save each day by opening (plain numbers, no $ or commas):
-   ${SITE}api/report?key=${KEYTXT()}&store=<eBay username>&date=<YYYY-MM-DD>&revenue=..&costs=..&fees=..&refunds=..&sales=..&listings=..
-   It answers with "ok": true when saved. A day with no sales is still saved with zeros, so my check-in turns green.
+   A day that's skipped because of an unmatched or unshipped order stays missing, so the next run tries it again.
+3. Live listings: open https://www.ebay.com/usr/<eBay username> and read "Search all N items". Use it for the most recent day you save; use 0 for older catch-up days (0 means "unknown", it won't overwrite the count).
+4. Save each store's days with one link (plain numbers, no $ or commas; one group per day, separated by ";"):
+   ${SITE}api/report?key=${KEYTXT()}&store=<eBay username>&days=<YYYY-MM-DD>,<revenue>,<costs>,<fees>,<refunds>,<sales>,<listings>;<next day>,...
+   It answers with "ok": true when saved. A day with no sales is still saved with zeros, so my check-in turns green. Leave out days you couldn't finish.
 5. Finish with one line per store and day: the date and net profit (revenue - costs - fees - refunds), or why it was skipped (unmatched orders listed) or the error if saving failed.
 
 ${RULES}`}
@@ -429,16 +440,18 @@ function renderKeyboxes(){
    try{const j=await api('aikey',{});AIKEY=j.key;try{localStorage.setItem('dl-aikey',j.key)}catch(e){}ME=await api('me');renderKeyboxes();renderSetup();updPrompts();toast('AI key made. It\'s in the prompts now.')}catch(e){toast(e.message)}})});
 }
 let updPrompts=()=>{};
+function renderGaps(){const el=$('#a-gaps');if(!el)return;const sts=myStores();
+ if(!ME||!sts.length){el.innerHTML='';return}
+ el.innerHTML=sts.map(s=>{const ds=missingDays(s);return '<div class="gap'+(ds.length?'':' ok')+'"><b>'+esc(s.name)+'</b><span>'+(ds.length?plural(ds.length,'day')+' missing · '+(ds.length>1?nice(ds[0])+' – '+nice(ds[ds.length-1]):nice(ds[0])):'Up to date through '+nice(add(W.today,-1)))+'</span></div>'}).join('')}
 function setupAI(){
- $('#a-date').value=add(W.today,-1);$('#a-date').max=W.today;$('#a-date').min=D.settings.start;
  if(ME&&ME.setup){$('#s2-time').value=ME.setup.time||'09:00';$('#s2-agent').value=(ME.setup.ai==='grok'||ME.setup.ai==='chatgpt')?'cloud':'claude'}
- updPrompts=()=>{const u=$('#a-store').value;$('#a-prompt').value=u?promptToday(u,$('#a-date').value||add(W.today,-1)):'Add a store first.';
+ updPrompts=()=>{$('#a-prompt').value=promptCatchup($('#a-store').value||'all');renderGaps();
   const ag=$('#s2-agent').value;$('#s2-prompt').value=promptDaily(ag,$('#s2-time').value);
   const n=$('#s2-note');n.className='agentnote'+(ag==='cloud'?' warn':'');
   n.innerHTML=ag==='claude'?'<b>Best option.</b> Paste this into the Claude desktop app on your computer. It runs on schedule using Claude in Chrome in your store\'s Chrome profile (for eBay) and your Gmail connector (for Amazon costs). Your computer needs to be awake; a missed day gets caught up on the next run.'
    :'<b>Heads up:</b> cloud agents (like Grok\'s scheduled tasks) run on their own servers, not in your browser, so they can\'t get into your signed-in eBay Seller Hub, which is where sales and fees come from. Saving to Drop League works anywhere thanks to your key, but the eBay step usually won\'t. Use the Claude option for hands-off reports.';
   $('#a-msg').textContent='';$('#s2-msg').textContent=''};
- ['#a-store','#a-date','#s2-agent','#s2-time'].forEach(i=>$(i).addEventListener('input',updPrompts));$('#a-store').onchange=updPrompts;$('#s2-agent').onchange=updPrompts;
+ ['#a-store','#s2-agent','#s2-time'].forEach(i=>$(i).addEventListener('input',updPrompts));$('#a-store').onchange=updPrompts;$('#s2-agent').onchange=updPrompts;
  const copy=(ta,msg)=>async()=>{const t=$(ta);try{await navigator.clipboard.writeText(t.value)}catch(e){t.select();document.execCommand('copy')}
   $(msg).className='msg';$(msg).textContent=AIKEY&&ME?'Copied. Paste it into your AI.':'Copied, but make your AI key first so the AI can save it.'};
  $('#a-copy').onclick=copy('#a-prompt','#a-msg');$('#s2-copy').onclick=copy('#s2-prompt','#s2-msg');
