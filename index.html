@@ -283,12 +283,23 @@ dialog#modal::backdrop{background:rgba(5,7,12,.7);backdrop-filter:blur(4px)}
 #tipbox b{display:block;font-weight:800;margin-bottom:2px;color:#c2412a}
 .pl,.card,.winner{animation:rise .45s ease both}@keyframes rise{from{opacity:0;transform:translateY(8px)}}
 @media(prefers-reduced-motion:reduce){.bar i,.tog::after,button.go{transition:none}.pl,.card,.winner{animation:none}}
+
+/* privacy: logged-out visitors */
+body.locked #v-sb>:not(.lock-cta),body.locked #v-bd>:not(.lock-cta),body.locked #v-sub>:not(.lock-cta):not(#me),
+body.locked #v-pf .prof>:not(.ptop):not(.lock-cta),body.locked #v-pf>.card:not(.prof),body.locked #v-pf>.grid2{filter:blur(9px);pointer-events:none;user-select:none}
+body.locked #v-sb,body.locked #v-bd,body.locked #v-sub{position:relative}
+.lock-cta{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:22px 20px;background:rgba(19,24,38,.92);border:1px solid var(--line2);border-radius:18px;box-shadow:0 24px 60px -20px rgba(0,0,0,.8);backdrop-filter:blur(6px)}
+.lock-cta b{font-size:18px}.lock-cta span{color:var(--mute)}.lock-cta .btns{display:flex;gap:8px;margin-top:4px}
+.lock-cta.page{position:sticky;top:16px;z-index:5;max-width:440px;margin:0 auto 18px}
+.lock-cta.inline{margin:14px 0 4px;padding:16px}
+.chat-lock{position:relative;min-height:100%}.chat-blur{filter:blur(6px);user-select:none;pointer-events:none;padding-top:8px}
+.chat-lock .lock-cta{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);width:min(300px,86%)}
 </style>
 </head>
 <body>
 <section class="band"><div class="wrap">
  <div class="top"><a class="brandlock" href="#scoreboard" aria-label="Drop League home"><img class="logo-mark" src="mark.svg" alt="" width="56" height="56"><div><h1>Drop League</h1><div class="meta" id="season">Race to $10,000 net profit · loading…</div></div></a><div class="topr"><div id="acct" class="acct"></div><div class="stake" id="stake" hidden></div></div></div>
- <nav class="tabs"><a href="#scoreboard" id="t-sb"><span class="lg">Scoreboard</span><span class="sm">Board</span></a><a href="#badges" id="t-bd">Badges</a><a href="#submit" id="t-sub">Submit<span class="lg">&nbsp;numbers</span></a></nav>
+ <nav class="tabs"><a href="#scoreboard" id="t-sb"><span class="lg">Scoreboard</span><span class="sm">Board</span></a><a href="#submit" id="t-sub">Submit<span class="lg">&nbsp;numbers</span></a></nav>
 
  <div id="v-sb">
   <div id="winner"></div>

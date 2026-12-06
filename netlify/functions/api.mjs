@@ -26,6 +26,7 @@
 //
 // Passwords are stored as scrypt hashes; sessions are HMAC-signed tokens. Setup keys are only stored as SHA-256 hashes.
 import { getStore } from "@netlify/blobs";
+import LEAGUE from "../../data.json"; // bundled in by esbuild, so the site never has to serve data.json publicly
 import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 
 const COLS = ["date", "revenue", "costs", "fees", "refunds", "sales", "listings"];
@@ -52,7 +53,7 @@ async function secret(s) {
   return v;
 }
 async function loadLeague(url, s) {
-  const base = await (await fetch(new URL("/data.json", url), { headers: { "cache-control": "no-cache" } })).json();
+  const base = structuredClone(LEAGUE);
   const extraPlayers = await getJ(s, "players-extra", {});
   for (const [pid, p] of Object.entries(extraPlayers)) if (!base.players[pid]) base.players[pid] = { ...p, stores: [...(p.stores || [])] };
   const extraStores = await getJ(s, "stores", {});
@@ -86,8 +87,10 @@ async function makeToken(s, pid, username) {
   const body = b64u(JSON.stringify({ p: pid, u: username, i: Date.now(), e: Date.now() + SESSION_DAYS * 864e5 }));
   return body + "." + createHmac("sha256", await secret(s)).update(body).digest("base64url");
 }
-async function auth(req, s) {
-  const t = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+// cookieOk: read-only GETs also accept the dl_s cookie, so opening /api/data in a logged-in browser works.
+async function auth(req, s, cookieOk) {
+  let t = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!t && cookieOk) t = decodeURIComponent(((req.headers.get("cookie") || "").match(/(?:^|;\s*)dl_s=([^;]+)/) || [])[1] || "");
   const [body, sig] = t.split(".");
   if (!body || !sig) return null;
   const want = createHmac("sha256", await secret(s)).update(body).digest("base64url");
@@ -167,7 +170,17 @@ function parseCSV(text) {
 }
 
 /* ---------- routes ---------- */
-async function routeData(s, base) {
+// Logged-out visitors get names, photos and bios only: no stores, numbers, reports or listings.
+async function lockedData(s, base) {
+  const players = {};
+  await Promise.all(Object.entries(base.players).map(async ([pid, p]) => {
+    players[pid] = { name: p.name, art: p.art, profile: await publicProfile(s, pid), stores: (p.stores || []).map((st, i) => ({ name: "Store " + (i + 1), username: "hidden-" + pid + "-" + (i + 1), start: st.start })) };
+  }));
+  const { admin, ...settings } = base.settings;
+  return json({ settings, players, entries: {}, log: [], locked: true });
+}
+async function routeData(s, base, a) {
+  if (!a) return await lockedData(s, base);
   const entries = {}, profiles = {};
   await Promise.all([
     ...Object.values(base.players).flatMap((p) => p.stores || []).map(async (st) => { entries[st.username] = await getJ(s, "entries/" + st.username, []); }),
@@ -404,8 +417,9 @@ export default async (req) => {
       return json({ ok: (await getJ(s, "ping"))?.t === t, t });
     }
     const { base, extraStores } = await loadLeague(url, s);
-    if (req.method === "GET" && route === "data") return await routeData(s, base);
+    if (req.method === "GET" && route === "data") return await routeData(s, base, await auth(req, s, true));
     if (req.method === "GET" && route === "chat") {
+      if (!(await auth(req, s, true))) return json({ ok: true, locked: true, messages: [], now: Date.now() });
       const since = Number(url.searchParams.get("since") || 0);
       const all = await getJ(s, "chat", []);
       return json({ ok: true, messages: (since ? all.filter((m) => m.at > since) : all).slice(-200), now: Date.now() });

@@ -4,3 +4,10 @@
 
 [functions]
   node_bundler = "esbuild"
+
+# data.json is bundled into the API; don't serve it to the public.
+[[redirects]]
+  from = "/data.json"
+  to = "/404"
+  status = 404
+  force = true

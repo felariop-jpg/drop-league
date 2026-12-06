@@ -1,4 +1,4 @@
-/* Drop League scoreboard. Reads data.json, entries/<store>.csv and reports.json; everything shown is computed here. */
+/* Drop League scoreboard. Reads /api/data (numbers only when logged in); everything shown is computed here. */
 const REPO='felariop-jpg/drop-league',COLS=['date','revenue','costs','fees','refunds','sales','listings'];
 const COLORS=['#ff6b4a','#3ad1c5','#9b8cff','#7cc4ff','#6fd07f','#ff8fc8']; // gold (#f5c451) is reserved for wins
 let D,TZ='America/New_York',ROWS={},LOG=[],W,LP=null,CW=0,ME=null,TOKEN=null,STATIC=false,PL=[];
@@ -63,7 +63,7 @@ const api=async(path,body)=>{const h={'content-type':'application/json'};if(TOKE
 
 /* numbers */
 const ebay=u=>'https://www.ebay.com/usr/'+encodeURIComponent(u);
-const slink=(u,name,cls)=>'<a class="slink'+(cls?' '+cls:'')+'" href="'+ebay(u)+'" target="_blank" rel="noopener" title="Open '+esc(name)+' on eBay">'+esc(name)+'</a>';
+const slink=(u,name,cls)=>LOCKED()?'<span class="slink'+(cls?' '+cls:'')+'">'+esc(name)+'</span>':'<a class="slink'+(cls?' '+cls:'')+'" href="'+ebay(u)+'" target="_blank" rel="noopener" title="Open '+esc(name)+' on eBay">'+esc(name)+'</a>';
 const allStores=()=>Object.values(D.players).flatMap(p=>p.stores||[]);
 const winLabel=()=>W.days<7?'Since '+nice(D.settings.start):'Last 7 days';
 function storeStats(s){
@@ -106,7 +106,7 @@ function render(){
  P.forEach((p,i)=>p.rank=i&&Math.abs(p.net-P[i-1].net)<0.005&&!p.crossed?P[i-1].rank:i+1);
  const tied=P.length>1&&P.every(p=>p.rank===1);
  PL=P;renderCheckin(P);renderRace(P,tied);renderBoard(P,tied);renderMilestones(P);
- LP=P;chart(P);renderFeed();renderBadges(P);fillForms(P);if(location.hash.startsWith('#u/'))renderProfile();tipify();
+ LP=P;chart(P);renderFeed();renderBadges(P);fillForms(P);if(location.hash.startsWith('#u/'))renderProfile();renderLocks();tipify();
 }
 function renderCheckin(P){
  const y=add(W.today,-1);let missing=0;
@@ -367,7 +367,8 @@ function renderChatBadge(){const t=$('#chat-btn');if(!t)return;const seen=chatSe
  if(!b){b=document.createElement('span');b.className='cbadge';t.appendChild(b)}b.textContent=n>9?'9+':n;b.setAttribute('aria-label',n+' new messages')}
 async function loadChat(){
  if(CHAT_BUSY||STATIC)return;CHAT_BUSY=true;
- try{const r=await fetch('/api/chat?since='+CHAT_AT);if(!r.ok)throw 0;const j=await r.json();
+ try{const r=await fetch('/api/chat?since='+CHAT_AT,{headers:TOKEN?{authorization:'Bearer '+TOKEN}:{}});if(!r.ok)throw 0;const j=await r.json();
+  if(j.locked){CHAT=[];CHAT_AT=0;renderChat(true);renderChatBadge();return}
   if(j.messages.length){const ids=new Set(CHAT.map(m=>m.id));j.messages.forEach(m=>{if(!ids.has(m.id))CHAT.push(m)});CHAT.sort((a,b)=>a.at-b.at);CHAT_AT=CHAT[CHAT.length-1].at;
    if(CHAT_OPEN){renderChat(true);if(!document.hidden)markChatSeen()}else renderChatBadge()}
   else if(!$('#chat-list').dataset.ready)renderChat(true);
@@ -378,7 +379,13 @@ const chatTime=ms=>new Date(ms).toLocaleString('en-US',{month:'short',day:'numer
 function renderChat(scroll){
  const el=$('#chat-list');if(!el)return;el.dataset.ready=1;
  const near=el.scrollHeight-el.scrollTop-el.clientHeight<120;
- if(!CHAT.length)el.innerHTML='<div class="chat-empty">No messages yet. Open with some trash talk.</div>';
+ if(!ME){ // visitors see blurred filler, never real messages
+  const fill=['Yeah that day was big','No shot you hit that','Watch the board tomorrow','Ok that one was lucky','Night out is on you','Running it back this week'];
+  el.innerHTML='<div class="chat-lock"><div class="chat-blur" aria-hidden="true">'+fill.map((t,i)=>'<div class="msg-row'+(i%2?' mine':'')+'"><span class="av-space"></span><div class="bubble"><div class="txt">'+t+'</div></div></div>').join('')+'</div>'
+   +'<div class="lock-cta"><b>🔒 League chat is private</b><span>Log in to read it.</span><button class="pill" type="button" data-open="login">Log in</button></div></div>';
+  el.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openModal(b.dataset.open));
+ }
+ else if(!CHAT.length)el.innerHTML='<div class="chat-empty">No messages yet. Open with some trash talk.</div>';
  else{let prev=null,html='';
   CHAT.forEach(m=>{const p=PL.find(x=>x.id===m.pid)||{id:m.pid,name:m.pid,color:'var(--mute)',pr:{}};
    const day=new Date(m.at).toDateString();if(!prev||new Date(prev.at).toDateString()!==day)html+='<div class="chat-day">'+new Date(m.at).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})+'</div>';
@@ -456,7 +463,7 @@ ${todo.map(x=>`- ${x.s.name} (eBay username: ${x.s.username}): ${fmtDays(x.ds)}`
 
 ${preflight(todo.map(x=>x.s))}
 
-Then double-check what's already saved: open ${SITE}api/data and look at "entries" for each store above. Skip any of these days that already have a row.
+Then double-check what's already saved: in the browser where you're logged in to Drop League, open ${SITE}api/data and look at "entries" for each store above. Skip any of these days that already have a row.
 
 1. For each day and store, work out:
 ${defs()}
@@ -480,7 +487,7 @@ ${list}
 
 Each run:
 ${preflight(sts)}
-1. See what's already saved: open ${SITE}api/data and look at "entries" for each of my stores (each row has a "date"). List every day from the store's start date (shown above) through yesterday (US Eastern) that has no row. Usually that's just yesterday; after missed runs it's several days, and they all get filled in now.
+1. See what's already saved: in the browser where you're logged in to Drop League, open ${SITE}api/data and look at "entries" for each of my stores (each row has a "date"). List every day from the store's start date (shown above) through yesterday (US Eastern) that has no row. Usually that's just yesterday; after missed runs it's several days, and they all get filled in now.
 2. For each missing day and store, work out:
 ${defs()}
    A day that's skipped because of an unmatched or unshipped order stays missing, so the next run tries it again.
@@ -597,11 +604,12 @@ const meP=()=>ME&&PL.find(p=>p.id===ME.player);
 async function restoreSession(){
  try{TOKEN=localStorage.getItem('dl-token')}catch(e){TOKEN=null}
  if(!TOKEN||STATIC){ME=null;return}
- try{ME=await api('me')}catch(e){ME=null}
+ try{ME=await api('me');setCookie(TOKEN)}catch(e){ME=null}
 }
-function saveSession(j){TOKEN=j.token;try{localStorage.setItem('dl-token',j.token);localStorage.removeItem('dl-key')}catch(e){}}
-function logout(expired){TOKEN=null;ME=null;try{localStorage.removeItem('dl-token')}catch(e){}
- formsReady=false;if(D){render();renderMe();renderAcct();renderSetup();renderKeyboxes();updPrompts();renderChat()}
+function setCookie(t){document.cookie='dl_s='+(t?encodeURIComponent(t)+'; max-age='+120*864e2:'; max-age=0')+'; path=/api; secure; samesite=lax'}
+function saveSession(j){TOKEN=j.token;setCookie(TOKEN);try{localStorage.setItem('dl-token',j.token);localStorage.removeItem('dl-key')}catch(e){}}
+function logout(expired){TOKEN=null;ME=null;setCookie(null);try{localStorage.removeItem('dl-token')}catch(e){}
+ formsReady=false;CHAT=[];CHAT_AT=0;if(D)reload().catch(()=>{});
  if(expired)toast('You were logged out. Log in again.')}
 function toast(t){let el=$('#toast');if(!el){el=document.createElement('div');el.id='toast';el.setAttribute('role','status');document.body.appendChild(el)}
  el.textContent=t;el.classList.add('on');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('on'),3200)}
@@ -612,7 +620,7 @@ function renderAcct(){
  const p=meP();
  if(!ME||!p){el.innerHTML='<button class="icon-btn" type="button" id="chat-btn" aria-label="League chat" aria-expanded="'+CHAT_OPEN+'" aria-controls="chat-panel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z"/></svg></button>'+'<button class="pill" type="button" data-open="login">Log in</button><button class="pill ghost" type="button" data-open="signup">Sign up</button>';}
  else el.innerHTML='<button class="icon-btn" type="button" id="chat-btn" aria-label="League chat" aria-expanded="'+CHAT_OPEN+'" aria-controls="chat-panel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z"/></svg></button>'+'<button class="me-btn" type="button" aria-haspopup="menu" aria-expanded="false" id="me-btn">'+face(p,'mini')+'<span>'+esc(p.name)+'</span></button>'
-  +'<div class="menu" id="me-menu" role="menu" hidden><a role="menuitem" href="#u/'+p.id+'">My profile</a><button role="menuitem" type="button" data-open="edit">Edit profile</button><button role="menuitem" type="button" data-open="password">Change password</button><button role="menuitem" type="button" id="logout">Log out</button></div>';
+  +'<div class="menu" id="me-menu" role="menu" hidden><a role="menuitem" href="#u/'+p.id+'">My profile</a><a role="menuitem" href="#badges">Badges</a><button role="menuitem" type="button" data-open="edit">Edit profile</button><button role="menuitem" type="button" data-open="password">Change password</button><button role="menuitem" type="button" id="logout">Log out</button></div>';
  el.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{closeMenu();openModal(b.dataset.open)});
  const cb=$('#chat-btn');if(cb)cb.onclick=e=>{e.stopPropagation();toggleChat()};renderChatBadge();
  const mb=$('#me-btn'),mm=$('#me-menu');
@@ -699,6 +707,15 @@ function setupLinks(){
  SETUP=k;openModal('claim');
 }
 
+/* ---------- privacy: visitors who aren't logged in ---------- */
+function renderLocks(){
+ document.querySelectorAll('.lock-cta.page').forEach(x=>x.remove());
+ if(!LOCKED())return;
+ for(const id of ['v-sb','v-bd','v-sub']){const v=$('#'+id);
+  v.insertAdjacentHTML('afterbegin','<div class="lock-cta page"><b>🔒 This league is private</b><span>Profits, stores and stats are only for players. Log in to see them.</span><span class="btns"><button class="pill" type="button" data-open="login">Log in</button><button class="pill ghost" type="button" data-open="signup">Sign up</button></span></div>')}
+ document.querySelectorAll('.lock-cta.page [data-open]').forEach(b=>b.onclick=()=>openModal(b.dataset.open));
+}
+
 /* ---------- profile pages ---------- */
 async function renderProfile(){
  const id=decodeURIComponent(location.hash.slice(3)),p=PL.find(x=>x.id===id),el=$('#v-pf');
@@ -720,6 +737,7 @@ async function renderProfile(){
  +'<div class="card"><h2>Stores · '+p.stores.length+'</h2><div class="stores" style="padding:0">'+(p.stores.length?p.stores.map(s=>storePanel(s,false)).join(''):'<div class="empty">No stores yet.</div>')+'</div></div>'
  +'<div class="card"><h2>Recent reports</h2><ul class="feed">'+(mylog.length?mylog.map(r=>{const st=p.stores.find(s=>s.username===r.store);return '<li><div>'+slink(r.store,st?st.name:r.store)+' · '+(r.from===r.to?nice(r.from):nice(r.from)+'–'+nice(r.to))+(r.replaced?' <span class="note">(correction)</span>':'')+'<div class="w">'+new Date(r.at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:TZ})+' ET</div></div><div class="p'+(r.profit<0?' neg':'')+'">'+usd(r.profit)+'</div></li>'}).join(''):'<li><div class="note">No reports yet.</div></li>')+'</ul></div>'
  +(mine&&ME.admin?'<div class="card admin"><h2>League admin</h2><div id="adm">Loading…</div></div>':'');
+ if(LOCKED())el.querySelector('.ptop').insertAdjacentHTML('afterend','<div class="lock-cta inline"><b>🔒 Stats are private</b><span>Log in to see '+esc(p.name)+'\'s numbers.</span><button class="pill" type="button" data-open="login">Log in</button></div>');
  el.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openModal(b.dataset.open));
  if(mine&&ME.admin)renderAdmin();
  tipify();
@@ -741,24 +759,37 @@ async function renderAdmin(){
 }
 
 async function fetchData(){
- const bust='?t='+Date.now();
- try{const r=await fetch('/api/data'+bust);if(!r.ok)throw 0;D=await r.json();STATIC=false;
-  ROWS={};for(const [u,rows] of Object.entries(D.entries||{}))ROWS[u]=rows.map(o=>({...o,profit:o.revenue-o.costs-o.fees-o.refunds})).sort((a,b)=>a.date<b.date?-1:1);
-  LOG=D.log||[]}
- catch(e){STATIC=true;D=await (await fetch('data.json'+bust)).json();ROWS={};LOG=[];allStores().forEach(s=>ROWS[s.username]=[])}
+ const h=TOKEN?{authorization:'Bearer '+TOKEN}:{};
+ const r=await fetch('/api/data?t='+Date.now(),{headers:h});if(!r.ok)throw new Error('data '+r.status);D=await r.json();STATIC=false;
  TZ=D.settings.tz||TZ;
+ ROWS={};for(const [u,rows] of Object.entries(D.entries||{}))ROWS[u]=rows.map(o=>({...o,profit:o.revenue-o.costs-o.fees-o.refunds})).sort((a,b)=>a.date<b.date?-1:1);
+ LOG=D.log||[];
+ if(D.locked)fakeNumbers();
+ document.body.classList.toggle('locked',!!D.locked);
 }
+/* Logged out: the server sends no numbers at all. These made-up ones only exist so the blurred page has a shape. */
+function fakeNumbers(){
+ let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+ const end=add(dayET(),-1);
+ allStores().forEach((st,i)=>{const from=st.start>D.settings.start?st.start:D.settings.start,rows=[];
+  for(let d=from;d<=end;d=add(d,1)){const sales=Math.floor(rnd()*4),rev=sales*(20+rnd()*30),costs=rev*.58,fees=rev*.15;
+   rows.push({date:d,revenue:rev,costs,fees,refunds:0,sales,listings:1000+i*300,profit:rev-costs-fees})}
+  ROWS[st.username]=rows;
+  rows.slice(-3).forEach(r=>LOG.push({store:st.username,from:r.date,to:r.date,profit:r.profit,at:Date.parse(r.date+'T23:00:00Z')}))});
+ LOG.sort((a,b)=>b.at-a.at);
+}
+const LOCKED=()=>!!(D&&D.locked);
 async function reload(){await fetchData();render();renderMe();renderAcct();renderSetup();renderKeyboxes();updPrompts();renderChat();loadChat();
  const last=Object.values(ROWS).flat().map(r=>r.date).sort().pop();
- $('#upd').textContent=last?'Latest numbers: '+nice(last)+'. Profits are self-reported; every report is listed under Recent reports.':'No numbers reported yet.'}
+ $('#upd').textContent=LOCKED()?'Numbers are private. Log in to see them.':last?'Latest numbers: '+nice(last)+'. Profits are self-reported; every report is listed under Recent reports.':'No numbers reported yet.'}
 
 /* load */
 (async()=>{
  route();tipify();
  try{
-  await fetchData();await restoreSession();
+  await restoreSession();await fetchData();
   render();renderMe();renderAcct();renderSetup();setupLinks();setupChat();saveFromLink();
   const last=Object.values(ROWS).flat().map(r=>r.date).sort().pop();
-  $('#upd').textContent=last?'Latest numbers: '+nice(last)+'. Profits are self-reported; every report is listed under Recent reports.':'No numbers reported yet.';
+  $('#upd').textContent=LOCKED()?'Numbers are private. Log in to see them.':last?'Latest numbers: '+nice(last)+'. Profits are self-reported; every report is listed under Recent reports.':'No numbers reported yet.';
  }catch(e){$('#board').innerHTML='<li class="empty">Couldn\'t load the scoreboard. Refresh in a minute.</li>';console.error(e)}
 })();
