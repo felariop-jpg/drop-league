@@ -111,6 +111,8 @@ function render(){
 function renderCheckin(P){
  const y=add(W.today,-1);let missing=0;
  $('#checkin').innerHTML='<span class="lbl"><span data-g="checkin">Today\'s check-in</span></span>'+P.flatMap(p=>p.stores.map(s=>{
+  const from=s.start>D.settings.start?s.start:D.settings.start;
+  if(from>y)return '<span class="chip new" title="Counts from '+nice(from)+'. Its first check-in is due '+nice(add(from,1))+'."><span class="m" aria-hidden="true">＋</span>'+plink(p)+' · '+slink(s.username,s.name)+' <small>starts '+nice(from)+'</small></span>';
   const ok=(ROWS[s.username]||[]).some(r=>r.date>=y);if(!ok)missing++;
   return '<span class="chip '+(ok?'in':'out')+'" title="'+(s.last?'Last report: '+nice(s.last):'No reports yet')+'"><span class="m" aria-hidden="true">'+(ok?'✓':'✗')+'</span><span class="sr">'+(ok?'In: ':'Missing: ')+'</span>'+plink(p)+' · '+slink(s.username,s.name)+'</span>'})).join('')
   +'<span class="note">'+(missing?'Waiting on ✗ for '+nice(y)+'. <a href="#submit">Send numbers</a>':'Everyone\'s in.')+'</span>'}
@@ -447,12 +449,14 @@ const fmtDays=ds=>ds.length?(ds.length>6?ds[0]+' through '+ds[ds.length-1]+' ('+
 const daysLink=(u,ds)=>`${SITE}?save=${u}&days=`+(ds.length?ds.map(d=>d+',REV,COSTS,FEES,REFUNDS,SALES,LISTINGS').join(';'):'DATE,REV,COSTS,FEES,REFUNDS,SALES,LISTINGS');
 function preflight(sts){
  const s=(ME&&ME.setup)||{},email=s.email||'my email',names=sts.map(x=>x.username);
- return `0. Preflight. Check all of these before doing anything else. If any check fails, stop right away and tell me which one failed and what you saw. Don't try to work around it.
-   a. Right browser: open https://www.ebay.com/sh/ovw (eBay Seller Hub overview). On that page, the feedback score link (next to "is your feedback score") points to /fdbk/feedback_profile/<username>. The username must be ${names.join(' or ')}.${names.length>1?' Check each store; they may be in different Chrome profiles.':''}
-      If you see a sign-in page or a different username and more than one Chrome browser is connected to you, switch to another one and check again. If none is signed in as ${names.join(' / ')}, stop and tell me: "eBay isn't signed in to ${names.join(' / ')} in any connected browser."
+ return `0. Preflight. Check all of these before doing anything else. If ${names.length>1?'b or c fails (a has its own rule below)':'any check fails'}, stop right away and tell me which one failed and what you saw. Don't try to work around it.
+${names.length>1?`   a. Find each store's browser. eBay only lets one account be signed in per Chrome profile, so each store is usually in its own Chrome profile, and each shows up as a separate connected browser. Go through every connected browser (switch between them with select_browser); in each one open https://www.ebay.com/sh/ovw (eBay Seller Hub overview) and read the feedback score link (next to "is your feedback score"): it points to /fdbk/feedback_profile/<username>. Write down which browser is signed in as which of my stores: ${names.join(', ')}.
+      A store that isn't signed in in any connected browser gets skipped this run (don't stop): carry on with the stores you found, and at the end tell me "Skipped <store>: not signed in to eBay in any connected browser. Open its Chrome profile with Claude in Chrome connected." Only stop if none of my stores is found.
+      From here on, before reading anything for a store, switch to that store's browser and check the feedback link still shows that store's username. Never read one store's orders in another store's browser.`:`   a. Right browser: open https://www.ebay.com/sh/ovw (eBay Seller Hub overview). On that page, the feedback score link (next to "is your feedback score") points to /fdbk/feedback_profile/<username>. The username must be ${names[0]}.
+      If you see a sign-in page or a different username and more than one Chrome browser is connected to you, switch to another one and check again. If none is signed in as ${names[0]}, stop and tell me: "eBay isn't signed in to ${names[0]} in any connected browser."`}
    b. Amazon emails: using the Gmail connector, search ${email==='my email'?'':email+' for '}from:auto-confirm@amazon.com newer_than:30d. If the Gmail connector isn't available to you, or there are no Amazon order emails at all, stop and tell me: "I can't see the Amazon order emails in ${email}."
    c. Drop League login: open ${SITE}#submit and look near the top for "Logged in as ${(ME&&meP()&&meP().name)||'<my name>'}". It does NOT have to be the same browser as eBay: check every connected browser, and remember which one shows it. That's the browser you'll save from. If none of them does, stop and tell me: "Drop League isn't logged in in any connected browser. Log in once, then run me again."
-   Only if all three pass, carry on. (It's normal for eBay and Drop League to be in different browsers: read eBay in the store's browser, save in the Drop League one.)`}
+   Only if ${names.length>1?'b and c pass and at least one store was found in a':'all three pass'}, carry on. (It's normal for eBay and Drop League to be in different browsers: read eBay in the store's browser, save in the Drop League one.)`}
 function promptCatchup(which){
  const sts=(which==='all'?myStores():allStores().filter(s=>s.username===which));
  const list=sts.map(s=>({s,ds:missingDays(s)}));
