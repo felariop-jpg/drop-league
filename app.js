@@ -393,6 +393,7 @@ async function loadChat(){
   if(j.messages.length){const ids=new Set(CHAT.map(m=>m.id));j.messages.forEach(m=>{if(!ids.has(m.id))CHAT.push(m)});CHAT.sort((a,b)=>a.at-b.at);CHAT_AT=CHAT[CHAT.length-1].at;
    if(CHAT_OPEN){renderChat(true);if(!document.hidden)markChatSeen()}else renderChatBadge()}
   else if(!$('#chat-list').dataset.ready)renderChat(true);
+ if(typeof checkRides==='function')checkRides();
  }catch(e){}finally{CHAT_BUSY=false}}
 // Each check is one Netlify function call (costs credits), so only check while someone's actually looking:
 // every 8s with chat open, every 60s with it closed, never in a background tab or when logged out.

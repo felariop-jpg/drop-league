@@ -350,6 +350,26 @@ tr[data-day]{cursor:pointer}tr[data-day]:hover td{background:rgba(58,209,197,.06
 .citem .ic{font-size:26px;width:36px;text-align:center}
 .citem b{display:block;font-size:15px}.citem small{display:block;color:var(--mute);font-size:13px;margin-top:2px}
 .citem:disabled{opacity:.45;cursor:not-allowed}
+
+/* Vël'OK rides */
+.ride{position:fixed;inset:0;z-index:2000;overflow:hidden;cursor:pointer;background:linear-gradient(to top,rgba(11,14,22,.55),rgba(11,14,22,0) 45%);animation:ridein .3s ease}
+.ride.out{opacity:0;transition:opacity .3s}
+.ride-orange{background:linear-gradient(to top,rgba(247,162,27,.28),rgba(11,14,22,0) 55%)}
+.ride-blue{background:linear-gradient(to top,rgba(63,181,217,.22),rgba(11,14,22,0) 50%)}
+.ride-bike{position:absolute;left:0;height:auto;image-rendering:pixelated;will-change:transform;filter:drop-shadow(0 8px 6px rgba(0,0,0,.45))}
+.ride-tag{position:absolute;left:50%;top:max(18px,env(safe-area-inset-top));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:2px;background:rgba(19,24,38,.94);border:1px solid var(--line2);border-radius:18px;padding:10px 18px;box-shadow:0 16px 40px -12px rgba(0,0,0,.7);white-space:nowrap;animation:tagin .45s cubic-bezier(.2,1.4,.4,1)}
+.ride-tag b{font:400 20px "Rubik Mono One",sans-serif;color:var(--ink)}
+.ride-tag span{font:700 12px Archivo,sans-serif;color:var(--mute);letter-spacing:.06em;text-transform:uppercase}
+.ride-orange .ride-tag{border-color:#F7A21B;box-shadow:0 0 0 3px rgba(247,162,27,.25),0 16px 40px -12px rgba(0,0,0,.7)}
+.ride-orange .ride-tag span{color:#F7A21B}.ride-blue .ride-tag span{color:#3FB5D9}.ride-green .ride-tag span{color:#8BC63F}.ride-flat .ride-tag span{color:var(--neg,#ff8a8a)}
+.ride-bell{position:absolute;left:0;font-size:22px;pointer-events:none}
+.ride-dust{position:absolute;left:0;width:26px;height:26px;border-radius:50%;background:rgba(200,190,170,.55);filter:blur(2px)}
+html.ride-shake body>*:not(.ride){animation:shake .12s linear infinite}
+@keyframes shake{0%{transform:translate(0,0)}25%{transform:translate(2px,-1px)}50%{transform:translate(-2px,1px)}75%{transform:translate(1px,2px)}100%{transform:translate(0,0)}}
+@keyframes ridein{from{opacity:0}}
+@keyframes tagin{from{transform:translate(-50%,-30px);opacity:0}}
+@media(max-width:600px){.ride-tag b{font-size:16px}.ride-tag{padding:8px 14px}}
+@media(prefers-reduced-motion:reduce){.ride{display:none}}
 </style>
 </head>
 <body>
@@ -507,5 +527,6 @@ tr[data-day]{cursor:pointer}tr[data-day]:hover td{background:rgba(58,209,197,.06
 <dialog id="modal" aria-label="Account"></dialog>
 <script src="app.js"></script>
 <script src="cards.js"></script>
+<script src="rides.js"></script>
 </body>
 </html>
