@@ -317,8 +317,8 @@ const DEFS=`   Start from eBay, not Dropanion. eBay has every sale, including fl
    a. In eBay Seller Hub → Orders, list every order placed that day (US Eastern) for this eBay account.
    b. revenue = what buyers paid for those orders (item price + any shipping they paid), NOT sales tax
    c. fees = eBay selling fees + Promoted Listings (ad) fees. For each order: what the buyer paid (minus tax) minus its "Order earnings".
-   d. refunds = money sent back to buyers that day (0 if none)
-   e. sales = number of those orders
+   d. refunds = money sent back to buyers that day, for any order (returns, "item not received" cases, partial refunds). Check Seller Hub → Orders → Returns and Cancellations, and Payments. 0 if none.
+   e. sales = number of those orders. Leave out orders cancelled before they shipped (their money went back, so they don't count as revenue or refunds).
    f. costs = what I paid to buy each of those orders, including tax and shipping. Match every eBay order to its purchase:
       first Dropanion's Profit Dashboard (it logs orders Dropanion fulfilled automatically and any I added with "Add Manual Order"),
       then my Amazon order history (same ship-to name and address as the eBay buyer),
