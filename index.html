@@ -7,7 +7,7 @@
 <script>(function(){var N="https://drop-league.netlify.app/";if(location.hostname==="felariop-jpg.github.io"&&N.indexOf("__")<0){location.replace(N+location.search+location.hash)}})();</script>
 <title>Drop League · Race to $10K</title>
 <meta name="description" content="Owen vs Tate: first to $10,000 net profit on eBay. Loser pays the tab.">
-<link rel="icon" type="image/png" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="favicon.png"><link rel="alternate" type="text/plain" href="/llms.txt" title="Guide for AI agents"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta property="og:title" content="Drop League · Race to $10K"><meta property="og:description" content="First to $10,000 net profit on eBay wins. Loser pays the tab.">
 <meta property="og:image" content="https://drop-league.netlify.app/og.png"><meta property="og:url" content="https://drop-league.netlify.app/"><meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -151,6 +151,23 @@ a{color:var(--teal);font-weight:700;text-decoration-thickness:1px;text-underline
 [data-g]{border-bottom:1px dotted currentColor;cursor:help}
 [data-g]:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 
+/* submit modes */
+.seg{display:flex;gap:6px;padding:5px;margin:0 0 16px;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.seg button{flex:1 1 0;font:700 15px Archivo,sans-serif;color:var(--mute);background:transparent;border:0;border-radius:10px;padding:11px 8px;min-height:46px;cursor:pointer}
+.seg button[aria-selected=true]{background:var(--panel2);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line2)}
+.seg button:hover{color:var(--ink)}
+@media(max-width:520px){.seg button{font-size:13px;padding:10px 4px}}
+.mode .card{animation:none}
+.lead2{margin:0 0 14px;color:#c9cfdd}
+.copyrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}.copyrow .msg{margin:0}
+.keybox{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;border:1px dashed var(--line2);border-radius:10px;padding:10px 14px;margin:0 0 14px;font-size:14px;color:#c9cfdd}
+.keybox.ok{border-style:solid;border-color:rgba(58,209,197,.4)}
+.agentnote{font-size:14px;color:#c9cfdd;background:var(--panel2);border-radius:10px;padding:10px 14px;margin:0 0 12px}
+.agentnote.warn{border-left:3px solid var(--gold)}
+details.card.guide>summary{list-style:none;min-height:0;cursor:pointer}details.card.guide>summary::-webkit-details-marker{display:none}
+details.card.guide>summary h2::after{content:" ▾";color:var(--mute)}details.card.guide:not([open])>summary h2::after{content:" ▸"}
+details.card.guide[open]>summary{margin-bottom:12px}
+
 /* accounts */
 .topr{display:flex;flex-direction:column;align-items:flex-end;gap:10px}
 @media(max-width:700px){.topr{flex-direction:row-reverse;width:100%;justify-content:space-between;align-items:center}}
@@ -250,18 +267,42 @@ dialog#modal::backdrop{background:rgba(5,7,12,.7);backdrop-filter:blur(4px)}
 
  <div id="v-sub" hidden>
   <div class="card me" id="me">Checking who you are…</div>
-  <div class="card ai"><h2>Let your AI do it</h2>
-   <p style="margin:0 0 12px;color:#c9cfdd">Paste this into Claude (with Claude in Chrome on, so it can use your signed-in browser) or any AI agent that can browse. It pulls the day's numbers from Dropanion, eBay and Amazon and fills in the form and saves it for you. It works in any browser where you're logged in to this site.</p>
-   <div class="row"><div><label for="a-store">Store</label><select id="a-store"></select></div>
-    <div><label for="a-date">Day</label><input id="a-date" type="date"></div></div>
-   <textarea id="a-prompt" readonly rows="14" aria-label="Prompt to paste into your AI"></textarea>
-   <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px"><button class="go" id="a-copy" type="button">Copy prompt</button><span class="msg" id="a-msg" role="status" style="margin:0"></span></div>
-   <p class="note" style="margin-bottom:0">Want it hands-off? In Claude you can make it a scheduled task: paste the prompt and ask it to run every morning, with the day changed to "yesterday".</p>
+  <div class="seg" role="tablist" aria-label="How do you want to send numbers?">
+   <button role="tab" type="button" data-mode="ai1" id="tab-ai1">🤖 AI: today</button>
+   <button role="tab" type="button" data-mode="ai2" id="tab-ai2">⏰ AI: every day</button>
+   <button role="tab" type="button" data-mode="self" id="tab-self">✍️ Do it myself</button>
   </div>
-  <div class="card guide"><h2>Where to find your numbers</h2>
+
+  <section id="m-ai1" class="mode" role="tabpanel" aria-labelledby="tab-ai1" hidden>
+   <div class="card ai">
+    <h2>One day, right now</h2>
+    <p class="lead2">Paste this into an AI that can use <b>your</b> browser, where you're signed in to Dropanion, eBay and Amazon. Claude with Claude in Chrome is the easy one. It finds the numbers and saves them with your AI key. Nothing to click after.</p>
+    <div class="keybox" data-keybox></div>
+    <div class="row"><div><label for="a-store">Store</label><select id="a-store"></select></div>
+     <div><label for="a-date">Day</label><input id="a-date" type="date"></div></div>
+    <textarea id="a-prompt" readonly rows="16" aria-label="Prompt to paste into your AI"></textarea>
+    <div class="copyrow"><button class="go" id="a-copy" type="button">Copy prompt</button><span class="msg" id="a-msg" role="status"></span></div>
+   </div>
+  </section>
+
+  <section id="m-ai2" class="mode" role="tabpanel" aria-labelledby="tab-ai2" hidden>
+   <div class="card ai">
+    <h2>Every day, on autopilot</h2>
+    <p class="lead2">Set this up once as a scheduled task and your numbers go in every morning. It also fills in any day from the past week that's missing, so a skipped run fixes itself.</p>
+    <div class="keybox" data-keybox></div>
+    <div class="row"><div><label for="s2-agent">Where it runs</label><select id="s2-agent"><option value="claude">Claude scheduled task (on my computer)</option><option value="cloud">Grok or another cloud agent</option></select></div>
+     <div><label for="s2-time">Time (US Eastern)</label><input id="s2-time" type="time" value="09:00"></div></div>
+    <div class="agentnote" id="s2-note"></div>
+    <textarea id="s2-prompt" readonly rows="20" aria-label="Scheduled task prompt"></textarea>
+    <div class="copyrow"><button class="go" id="s2-copy" type="button">Copy prompt</button><span class="msg" id="s2-msg" role="status"></span></div>
+   </div>
+  </section>
+
+  <section id="m-self" class="mode" role="tabpanel" aria-labelledby="tab-self" hidden>
+  <details class="card guide" open><summary><h2 style="margin:0">Where to find your numbers</h2></summary>
    <div class="grid2" style="gap:6px 24px">
     <div><b>Easiest: Dropanion's Profit Dashboard</b>
-     <ol><li>Open the Profit Dashboard and set it to yesterday only.</li>
+     <ol><li>Open the Profit Dashboard and filter or sort it to the day you're reporting.</li>
       <li>It logs every order Auto Fulfillment placed, with its profit. Total the day's sales, Amazon costs and fees from there. If it doesn't show one of those, get it the eBay way (right).</li>
       <li>Anything you fulfilled by hand only shows up if you added it with Add Manual Order. Refunds and cancellations need the flag icon so they count.</li></ol></div>
     <div><b>Or by order in eBay Seller Hub</b>
@@ -271,7 +312,7 @@ dialog#modal::backdrop{background:rgba(5,7,12,.7);backdrop-filter:blur(4px)}
       <li><span data-g="refunds">Refunds</span>: anything you sent back to a buyer that day.</li></ol></div>
    </div>
    <p class="note" style="margin-bottom:0">eBay dates orders in Pacific time, so "yesterday" there can be a few orders off from yours. Pick one way and stick with it. No sales? Send a $0 day anyway so your check-in turns green.</p>
-  </div>
+  </details>
   <div class="grid2">
    <div class="card"><h2>Daily report</h2>
     <form id="fday" novalidate>
@@ -312,6 +353,8 @@ dialog#modal::backdrop{background:rgba(5,7,12,.7);backdrop-filter:blur(4px)}
     </div>
    </div>
   </div>
+  </section>
+
   <div class="card" style="margin-top:16px"><h2>Join the league</h2>
    <p style="margin:0 0 12px;color:#c9cfdd">Know someone starting on Dropanion? They tap <b>Sign up</b>, pick a login, and Owen gets an email. Once he approves, they're on the board with their own profile.</p>
    <button class="go" type="button" data-open="signup" id="join-btn">Sign up</button>

@@ -7,6 +7,7 @@
 //   GET  me        (auth)                     -> own account
 //   POST profile   (auth) {name, bio, trash, photo (data URL) | removePhoto}
 //   POST password  (auth) {old, new}
+//   POST aikey     (auth) {revoke?}        -> a personal key that can only send reports (for AI agents)
 //   GET  photo/<player>                       -> profile photo
 // Admin (settings.admin)
 //   GET  admin/pending                        -> signups waiting
@@ -15,6 +16,7 @@
 // League
 //   GET  data                                 everything the scoreboard needs (no secrets)
 //   POST report   (auth) {store, rows}        or text/csv body with ?store=
+//   GET  report?key=dl_…&store=&date=&revenue=&costs=&fees=&refunds=&sales=&listings=   one day, for agents that can only open links
 //   POST store    (auth) {player, name, username, start}
 //
 // Passwords are stored as scrypt hashes; sessions are HMAC-signed tokens. Setup keys are only stored as SHA-256 hashes.
@@ -92,6 +94,17 @@ async function auth(req, s) {
   if (!user || user.pid !== d.p || (user.since && (d.i || 0) < user.since - 1000)) return null;
   return { pid: d.p, username: d.u, user };
 }
+async function keyAuth(req, s, url, b) {
+  const hdr = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  const key = [hdr, url.searchParams.get("key"), b && b.key].find((k) => typeof k === "string" && k.startsWith("dl_"));
+  if (!key) return null;
+  const ref = await getJ(s, "aikeys/" + sha(key));
+  if (!ref) throw new Bad("That AI key isn't valid. Make a new one on the Submit numbers tab.", 401);
+  const user = await getJ(s, "users/" + ref.username);
+  if (!user || user.pid !== ref.pid || user.aiKey !== sha(key)) throw new Bad("That AI key was replaced. Use the newest one.", 401);
+  return { pid: ref.pid, username: ref.username, user, viaKey: true };
+}
+async function reportAuth(req, s, url, b) { return (await keyAuth(req, s, url, b)) || (await needAuth(req, s)); }
 async function needAuth(req, s) { const a = await auth(req, s); if (!a) throw new Bad("Please log in again.", 401); return a; }
 
 async function throttle(s, username, failed) {
@@ -214,7 +227,20 @@ async function signup(s, base, b) {
 
 async function me(s, base, a) {
   const p = base.players[a.pid];
-  return json({ ok: true, player: a.pid, username: a.username, name: p?.name, admin: isAdmin(base, a.pid), profile: await publicProfile(s, a.pid) });
+  return json({ ok: true, player: a.pid, username: a.username, name: p?.name, admin: isAdmin(base, a.pid), profile: await publicProfile(s, a.pid),
+    aiKey: a.user.aiKey ? { hint: a.user.aiKeyHint, made: a.user.aiKeyMade } : null });
+}
+async function aikey(s, a, b) {
+  if (a.user.aiKey) await s.delete("aikeys/" + a.user.aiKey);
+  if (b.revoke) {
+    const { aiKey, aiKeyHint, aiKeyMade, ...rest } = a.user;
+    await s.setJSON("users/" + a.username, rest);
+    return json({ ok: true, revoked: true });
+  }
+  const key = "dl_" + randomBytes(18).toString("base64url");
+  await s.setJSON("aikeys/" + sha(key), { username: a.username, pid: a.pid });
+  await s.setJSON("users/" + a.username, { ...a.user, aiKey: sha(key), aiKeyHint: key.slice(-4), aiKeyMade: todayET() });
+  return json({ ok: true, key, hint: key.slice(-4) });
 }
 
 async function profile(s, a, b) {
@@ -331,6 +357,13 @@ export default async (req) => {
     const { base, extraStores } = await loadLeague(url, s);
     if (req.method === "GET" && route === "data") return await routeData(s, base);
     if (req.method === "GET" && route === "me") return await me(s, base, await needAuth(req, s));
+    if (req.method === "GET" && route === "report") {
+      const q = url.searchParams, row = { date: q.get("date") };
+      for (const c of COLS.slice(1)) row[c] = q.get(c) ?? "";
+      const out = await report(s, base, await reportAuth(req, s, url, null), { store: q.get("store"), rows: [row] });
+      const body = await out.json();
+      return json({ ...body, message: `Saved ${body.store} for ${row.date}: net profit $${body.profit.toFixed(2)}.` });
+    }
     if (req.method === "GET" && route === "admin/pending") return await admin(s, base, await needAuth(req, s), route, {});
     if (req.method !== "POST") return json({ error: "Not found" }, 404);
     if (Number(req.headers.get("content-length") || 0) > 1_000_000) throw new Bad("That's too much data in one go.");
@@ -343,7 +376,8 @@ export default async (req) => {
       case "signup": return await signup(s, base, b);
       case "profile": return await profile(s, await needAuth(req, s), b);
       case "password": return await changePw(s, await needAuth(req, s), b);
-      case "report": return await report(s, base, await needAuth(req, s), b);
+      case "report": return await report(s, base, await reportAuth(req, s, url, b), b);
+      case "aikey": return await aikey(s, await needAuth(req, s), b);
       case "store": return await addStore(s, base, extraStores, await needAuth(req, s), b);
       default:
         if (route.startsWith("admin/")) return await admin(s, base, await needAuth(req, s), route, b);

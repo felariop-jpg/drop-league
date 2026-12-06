@@ -307,41 +307,89 @@ function fillForms(P){
   api('store',{player:pid,name,username:user,start}).then(j=>{m.className='msg';m.textContent='Added '+j.name+'. '+j.player+' now has '+plural(j.count,'store')+' in the race.';
    $('#s-name').value='';$('#s-user').value='';formsReady=false;reload()}).catch(err=>{m.className='msg err';m.textContent=err.message})};
 }
-const SITE=location.origin+location.pathname;
-function aiPrompt(u,d){
- const st=allStores().find(s=>s.username===u),owner=Object.values(D.players).find(p=>(p.stores||[]).includes(st));
- return `Get my Drop League numbers for one day and submit them for me.
-
-Store: ${st.name} (eBay username: ${u})
-Day: ${d} (${nice(d)}, US Eastern time)
-
-1. Open Dropanion's Profit Dashboard for this eBay account and look at that day only. Add up, for the day:
-   - revenue = what buyers paid (item price + any shipping they paid), NOT sales tax
-   - costs = the Amazon order totals for those orders, including tax and shipping
+/* ---------- AI modes on the Submit tab ---------- */
+const SITE=location.origin+'/';
+let AIKEY=null;try{AIKEY=localStorage.getItem('dl-aikey')}catch(e){}
+const myStores=()=>{const p=meP();return p?p.stores:[]};
+const fillLink=(u,d,key)=>`${SITE}api/report?key=${key}&store=${u}&date=${d}&revenue=REVENUE&costs=COSTS&fees=FEES&refunds=REFUNDS&sales=SALES&listings=LISTINGS`;
+const KEYTXT=()=>AIKEY||'PASTE_YOUR_AI_KEY';
+const DEFS=`   - revenue = what buyers paid (item price + any shipping they paid), NOT sales tax
+   - costs = the matching Amazon order totals, including tax and shipping
    - fees = eBay selling fees + Promoted Listings (ad) fees
    - refunds = money sent back to buyers that day (0 if none)
    - sales = number of orders
-   If the dashboard doesn't show one of these, get it from eBay Seller Hub instead: open each order; fees = what the buyer paid (minus tax) minus "Order earnings". Amazon costs are in my Amazon order history.
-2. Live listings: open https://www.ebay.com/usr/${u} and read the number in the search box ("Search all N items").
-3. Open this link with the numbers filled in (plain numbers, no $ or commas):
-   ${SITE}?report=${u},${d},REVENUE,COSTS,FEES,REFUNDS,SALES,LISTINGS#submit
-   I'm logged in to the Drop League site in this browser. Check the Daily report form shows the right store, day and numbers, then press "Send report" (if every number is 0, press it twice to confirm a $0 day). It saves straight away and says "Saved". If it asks you to log in, stop and tell me.
-4. Tell me revenue, costs, fees, refunds, sales, listings and net profit (revenue - costs - fees - refunds).
+   Source: Dropanion's Profit Dashboard for that eBay account, filtered or sorted to that date. If it's missing any of these, use eBay Seller Hub → Orders (fees = what the buyer paid minus tax, minus "Order earnings") and my Amazon order history.`;
+const RULES=`Rules: only read in Dropanion, eBay and Amazon. Never change a listing, order, price or setting, and never message a buyer. If a number is unclear, tell me instead of guessing. If a site asks you to log in, verify a code or solve a captcha, stop and tell me. The links contain my private Drop League key: don't share or post them anywhere.`;
+function promptToday(u,d){
+ const st=allStores().find(s=>s.username===u)||{name:u};
+ return `Get my Drop League numbers for one day and save them.
 
-Rules: only read in Dropanion, eBay and Amazon. Don't change any listing, order, price or setting, and don't message buyers. If a number is unclear, tell me instead of guessing.`}
+Store: ${st.name} (eBay username: ${u})
+Day: ${d} (${new Date(d+'T12:00:00Z').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'})}, US Eastern time)
+
+1. Add up these numbers for that day:
+${DEFS}
+2. Live listings: open https://www.ebay.com/usr/${u} and read the number in the search box ("Search all N items").
+3. Save it by opening this link with the numbers filled in (plain numbers, no $ or commas):
+   ${fillLink(u,d,KEYTXT())}
+   The page answers with "ok": true when it's saved. If it shows an error, tell me what it says.
+4. Tell me revenue, costs, fees, refunds, sales, live listings and net profit (revenue - costs - fees - refunds).
+
+${RULES}`}
+function promptDaily(agent,time){
+ const sts=myStores(),t=time||'09:00',[h,mi]=t.split(':').map(Number),ampm=(h%12||12)+':'+String(mi).padStart(2,'0')+(h<12?' AM':' PM');
+ const list=sts.length?sts.map(s=>`- ${s.name} (eBay username: ${s.username}, counts from ${s.start>D.settings.start?s.start:D.settings.start})`).join('\n'):'- (add your stores on the site first)';
+ return `${agent==='claude'?'Create a scheduled task that runs every day at '+ampm+' US Eastern time on my computer, using my Chrome (Claude in Chrome), with these instructions:':'Scheduled task: run every day at '+ampm+' US Eastern time.'}
+
+Drop League daily report. Save my eBay profit numbers to https://drop-league.netlify.app.
+
+My stores:
+${list}
+
+Each run:
+1. See what's already saved: open ${SITE}api/data and look at "entries" for each of my stores (each row has a "date"). List the days from the last 7 days (US Eastern dates, ending yesterday, never before the store's start date) that have no row. Yesterday is always included if it's missing.
+2. For each missing day and store, add up:
+${DEFS}
+3. Live listings: for yesterday, open https://www.ebay.com/usr/<eBay username> and read "Search all N items". For older catch-up days use 0 (0 means "unknown", it won't overwrite the count).
+4. Save each day by opening (plain numbers, no $ or commas):
+   ${SITE}api/report?key=${KEYTXT()}&store=<eBay username>&date=<YYYY-MM-DD>&revenue=..&costs=..&fees=..&refunds=..&sales=..&listings=..
+   It answers with "ok": true when saved. A day with no sales is still saved with zeros, so my check-in turns green.
+5. Finish with one line per store and day: the date and net profit (revenue - costs - fees - refunds), or the error if it failed.
+
+${RULES}`}
+function keyboxHTML(){
+ if(!ME)return '<span><b>Log in first.</b> Your AI key is tied to your account.</span><button class="pill" type="button" data-open="login">Log in</button>';
+ if(AIKEY&&ME.aiKey&&AIKEY.endsWith(ME.aiKey.hint))return '<span>🔑 Your AI key (ending <b>'+esc(ME.aiKey.hint)+'</b>) is in the prompt below. It can only send reports for your stores.</span><button class="lnk" type="button" data-newkey>Make a new key</button>';
+ if(ME.aiKey)return '<span>🔑 You made an AI key (ending <b>'+esc(ME.aiKey.hint)+'</b>) on another device. Make a new one here to fill in the prompt. The old one stops working.</span><button class="pill" type="button" data-newkey>Make new key</button>';
+ return '<span>🔑 Make your AI key so the AI can save numbers without logging in. It only works for sending your reports.</span><button class="pill" type="button" data-newkey>Make AI key</button>'}
+function renderKeyboxes(){
+ document.querySelectorAll('[data-keybox]').forEach(el=>{el.innerHTML=keyboxHTML();el.classList.toggle('ok',!!(AIKEY&&ME&&ME.aiKey&&AIKEY.endsWith(ME.aiKey.hint)))
+  el.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openModal(b.dataset.open));
+  el.querySelectorAll('[data-newkey]').forEach(b=>b.onclick=async()=>{
+   if(ME.aiKey&&!b.dataset.sure){b.dataset.sure=1;b.textContent='Old key stops working. Sure?';return}
+   try{const j=await api('aikey',{});AIKEY=j.key;try{localStorage.setItem('dl-aikey',j.key)}catch(e){}ME=await api('me');renderKeyboxes();updPrompts();toast('AI key made. It\'s in the prompts now.')}catch(e){toast(e.message)}})});
+}
+let updPrompts=()=>{};
 function setupAI(){
  $('#a-date').value=add(W.today,-1);$('#a-date').max=W.today;$('#a-date').min=D.settings.start;
- const upd=()=>{$('#a-prompt').value=aiPrompt($('#a-store').value,$('#a-date').value||add(W.today,-1));$('#a-msg').textContent=''};
- $('#a-store').onchange=upd;$('#a-date').oninput=upd;upd();
- $('#a-copy').onclick=async()=>{const t=$('#a-prompt');
-  try{await navigator.clipboard.writeText(t.value)}catch(e){t.select();document.execCommand('copy')}
-  $('#a-msg').className='msg';$('#a-msg').textContent='Copied. Paste it into your AI.'};
+ updPrompts=()=>{const u=$('#a-store').value;$('#a-prompt').value=u?promptToday(u,$('#a-date').value||add(W.today,-1)):'Add a store first.';
+  const ag=$('#s2-agent').value;$('#s2-prompt').value=promptDaily(ag,$('#s2-time').value);
+  const n=$('#s2-note');n.className='agentnote'+(ag==='cloud'?' warn':'');
+  n.innerHTML=ag==='claude'?'<b>Best option.</b> Paste this into the Claude desktop app on your computer. It runs on schedule in your own Chrome, where you\'re already signed in to Dropanion, eBay and Amazon. Your computer needs to be awake at that time; a missed day gets caught up on the next run.'
+   :'<b>Heads up:</b> cloud agents (like Grok\'s scheduled tasks) run on their own servers, not in your browser, so they aren\'t signed in to Dropanion, eBay or Amazon. Saving to Drop League works anywhere thanks to your key, but getting the numbers only works if the agent can log in to those sites itself (2-step codes usually stop it). If it can\'t, use the Claude option.';
+  $('#a-msg').textContent='';$('#s2-msg').textContent=''};
+ ['#a-store','#a-date','#s2-agent','#s2-time'].forEach(i=>$(i).addEventListener('input',updPrompts));$('#a-store').onchange=updPrompts;$('#s2-agent').onchange=updPrompts;
+ const copy=(ta,msg)=>async()=>{const t=$(ta);try{await navigator.clipboard.writeText(t.value)}catch(e){t.select();document.execCommand('copy')}
+  $(msg).className='msg';$(msg).textContent=AIKEY&&ME?'Copied. Paste it into your AI.':'Copied, but make your AI key first so the AI can save it.'};
+ $('#a-copy').onclick=copy('#a-prompt','#a-msg');$('#s2-copy').onclick=copy('#s2-prompt','#s2-msg');
+ document.querySelectorAll('.seg [data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
+ let m='ai1';try{m=localStorage.getItem('dl-mode')||'ai1'}catch(e){}
+ if(new URLSearchParams(location.search).get('report'))m='self';
+ setMode(m);updPrompts();renderKeyboxes();
 }
-function setupJoin(){const f=$('#fjoin'),m=$('#j-msg');if(!f)return;
- f.onsubmit=e=>{e.preventDefault();if(!$('#j-name').value.trim()){m.className='msg err';m.textContent='Add your name.';return}
-  m.className='msg';m.textContent='Sending…';
-  fetch('/',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams(new FormData(f)).toString()})
-   .then(r=>{if(!r.ok)throw 0;f.reset();m.textContent='Sent. Owen will get back to you.'}).catch(()=>{m.className='msg err';m.textContent="Couldn't send that. Text Owen instead."})}}
+function setMode(m){if(!['ai1','ai2','self'].includes(m))m='ai1';
+ document.querySelectorAll('.seg [data-mode]').forEach(b=>b.setAttribute('aria-selected',b.dataset.mode===m));
+ ['ai1','ai2','self'].forEach(k=>$('#m-'+k).hidden=k!==m);try{localStorage.setItem('dl-mode',m)}catch(e){}}
 function prefillFromLink(){
  const q=new URLSearchParams(location.search).get('report');if(!q)return;
  const v=q.split(',').map(x=>x.trim().replace(/[$]/g,'')),m=$('#d-msg');
@@ -388,7 +436,7 @@ async function restoreSession(){
 }
 function saveSession(j){TOKEN=j.token;try{localStorage.setItem('dl-token',j.token);localStorage.removeItem('dl-key')}catch(e){}}
 function logout(expired){TOKEN=null;ME=null;try{localStorage.removeItem('dl-token')}catch(e){}
- formsReady=false;if(D){render();renderMe();renderAcct()}
+ formsReady=false;if(D){render();renderMe();renderAcct();renderKeyboxes();updPrompts()}
  if(expired)toast('You were logged out. Log in again.')}
 function toast(t){let el=$('#toast');if(!el){el=document.createElement('div');el.id='toast';el.setAttribute('role','status');document.body.appendChild(el)}
  el.textContent=t;el.classList.add('on');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('on'),3200)}
@@ -533,7 +581,7 @@ async function fetchData(){
  catch(e){STATIC=true;D=await (await fetch('data.json'+bust)).json();ROWS={};LOG=[];allStores().forEach(s=>ROWS[s.username]=[])}
  TZ=D.settings.tz||TZ;
 }
-async function reload(){await fetchData();render();renderMe();renderAcct();
+async function reload(){await fetchData();render();renderMe();renderAcct();renderKeyboxes();updPrompts();
  const last=Object.values(ROWS).flat().map(r=>r.date).sort().pop();
  $('#upd').textContent=last?'Latest numbers: '+nice(last)+'. Profits are self-reported; every report is listed under Recent reports.':'No numbers reported yet.'}
 
