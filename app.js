@@ -486,6 +486,7 @@ function avatar(p,cls){
 function face(p,cls){ // round photo for menus and profile headers
  if(p.pr&&p.pr.photo)return '<img class="'+cls+'" src="'+esc(p.pr.photo)+'" alt="">';
  return '<span class="'+cls+' ini" style="--pc:'+(p.color||'var(--red)')+'">'+esc(initials(p.name))+'</span>'}
+const linkify=t=>esc(t).replace(/https?:\/\/[^\s<]+/g,u=>'<a href="'+u+'" target="_blank" rel="noopener nofollow ugc">'+u.replace(/^https?:\/\/(www\.)?/,'').slice(0,48)+(u.length>56?'…':'')+'</a>');
 const plink=p=>'<a class="plink" href="#u/'+p.id+'" style="color:'+p.color+'">'+esc(p.name)+'</a>';
 const meP=()=>ME&&PL.find(p=>p.id===ME.player);
 
@@ -604,10 +605,10 @@ async function renderProfile(){
  el.innerHTML='<a class="back" href="#scoreboard">← Scoreboard</a>'
  +'<div class="card prof" style="--pc:'+p.color+'"><div class="ptop">'+face(p,'big-face')+(p.art?'<img class="pf-art" src="'+esc(p.art)+'" alt="">':'')
  +'<div class="pinfo"><div class="h" style="color:'+p.color+'">'+esc(p.name)+'</div>'+(p.pr.username?'<div class="note">@'+esc(p.pr.username)+(p.pr.joined?' · joined '+niceY(p.pr.joined):'')+'</div>':'<div class="note">No login yet</div>')
- +(p.pr.bio?'<p class="bio">'+esc(p.pr.bio)+'</p>':(mine?'<p class="bio note">No bio yet.</p>':''))
+ +(p.pr.bio?'<p class="bio">'+linkify(p.pr.bio)+'</p>':(mine?'<p class="bio note">No bio yet.</p>':''))
  +(p.pr.trash?'<div class="trash">“'+esc(p.pr.trash)+'”</div>':'')
  +(mine?'<div class="btns"><button class="pill" type="button" data-open="edit">Edit profile</button><button class="pill ghost" type="button" data-open="password">Change password</button></div>':'')+'</div></div>'
- +'<div class="pstats"><div><span>Rank</span><b>#'+p.rank+'</b></div><div><span>Net profit</span><b>'+usd(p.net)+'</b></div><div><span>Sales</span><b>'+p.sales+'</b></div><div><span>Avg / sale</span><b>'+(p.sales?usd(p.avg):'–')+'</b></div><div><span>'+winLabel()+'</span><b>'+usd0(p.last7)+'</b></div><div><span>Live listings</span><b>'+p.listings.toLocaleString()+'</b></div></div>'
+ +'<div class="pstats"><div><span>Rank</span><b>'+(PL.length>1&&PL.every(o=>o.rank===1)?'Tied':'#'+p.rank)+'</b></div><div><span>Net profit</span><b>'+usd(p.net)+'</b></div><div><span>Sales</span><b>'+p.sales+'</b></div><div><span>Avg / sale</span><b>'+(p.sales?usd(p.avg):'–')+'</b></div><div><span>'+winLabel()+'</span><b>'+usd0(p.last7)+'</b></div><div><span>Live listings</span><b>'+p.listings.toLocaleString()+'</b></div></div>'
  +'<div class="bar"><i style="width:'+pct+'%"></i></div><div class="sub"><span>'+pct.toFixed(1)+'% of '+usd0(S.goal)+'</span><span>'+(p.crossed?'Reached '+usd0(S.goal)+' on '+nice(p.crossed):p.finish?'On pace for ~'+niceY(p.finish):'No pace yet')+'</span></div></div>'
  +'<div class="grid2"><div class="card"><h2>Badges · '+badges.length+'</h2>'+(badges.length?'<div class="minis">'+badges.map(b=>'<span class="mini-b" title="'+esc(b.desc)+'"><i>'+b.ic+'</i>'+esc(b.name)+'<small>'+nice(b.d)+'</small></span>').join('')+'</div>':'<p class="note">None yet.</p>')+'</div>'
  +'<div class="card"><h2>Milestones · '+ms.length+'</h2>'+(ms.length?'<div class="minis">'+ms.map(x=>'<span class="mini-b'+(x.first?' gold':'')+'"><i>'+(x.first?'★':'✓')+'</i>'+short(x.m)+' '+esc(MSN[x.m]||'')+'<small>'+nice(x.d)+(x.first?' · first':'')+'</small></span>').join('')+'</div>':'<p class="note">None yet. First stop: $1.</p>')+'</div></div>'
