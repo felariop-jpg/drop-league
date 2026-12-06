@@ -1,6 +1,7 @@
 /* Vël'OK rides: when a day gets logged (yours or someone else's), a pack of Luxembourg city bikes rides across the screen.
    Green = an ok day, light blue = a good day, orange = a great one. Plays once per report, on phone and computer. */
 const RIDE_TIERS={
+ tumble:{bike:null,label:'Tumbleweed',count:1,dur:[3600,3600],gap:0,lanes:1,size:1},
  flat:{bike:'green',label:'Flat tire',count:1,dur:[7600,7600],gap:0,lanes:1,size:1},
  green:{bike:'green',label:'Green bike day',count:3,dur:[5600,6400],gap:650,lanes:1,size:1},
  blue:{bike:'blue',label:'Light blue bike day',count:8,dur:[3000,3600],gap:240,lanes:2,size:.95},
@@ -9,9 +10,10 @@ const RIDE_TIERS={
 /* which tier a reported day earns:
    orange = $75+ day, being first to a $100+ milestone, or a personal-best day of $25+
    light blue = $25+ day, or beating everyone that day
-   green = any other day you logged; a losing day gets one green bike with a flat tire */
+   green = any other day you logged; a losing day gets one green bike with a flat tire; a day with no sales gets a tumbleweed */
 function rideTier(card){
  const per=card.days>1?card.profit/card.days:card.profit;
+ if(!card.sales&&Math.abs(card.profit)<0.005)return 'tumble'; // no sales at all: a tumbleweed rolls by
  if(per<0)return 'flat';
  const p=typeof PL!=='undefined'?PL.find(x=>x.id===card.pid):null;
  let best=false,won=false,milestone=false;
@@ -37,7 +39,7 @@ function nextRide(){
  const tier=rideTier(card),T=RIDE_TIERS[tier],vw=innerWidth,vh=innerHeight,mobile=vw<600;
  const bw=Math.round((mobile?118:190)*T.size),bh=Math.round(bw*252/360);
  const ov=document.createElement('div');ov.className='ride ride-'+tier;ov.setAttribute('aria-hidden','true');
- const who=(card.name||'Someone'),amt=card.profit<0?'−$'+Math.abs(card.profit).toFixed(2):'+$'+card.profit.toFixed(2);
+ const who=(card.name||'Someone'),amt=card.profit<0?'−$'+Math.abs(card.profit).toFixed(2):(Math.abs(card.profit)<0.005?'$0.00':'+$'+card.profit.toFixed(2));
  const when=card.days>1?card.days+' days':nice(card.to);
  ov.innerHTML='<div class="ride-tag"><span class="ride-dot"></span><b>'+esc(who)+' '+amt+'</b><span>'+when+' · '+T.label+'</span></div>';
  document.body.appendChild(ov);
@@ -45,6 +47,9 @@ function nextRide(){
  const anims=[];let ended=false;
  const finish=()=>{if(ended)return;ended=true;anims.forEach(a=>{try{a.cancel()}catch(e){}});ov.classList.add('out');setTimeout(()=>{ov.remove();nextRide()},300);document.documentElement.classList.remove('ride-shake')};
  ov.addEventListener('pointerdown',finish);
+ if(tier==='tumble'){const sz=mobile?64:96,y=vh-sz-(mobile?26:40),tw=new Image();tw.src='tumbleweed.png';tw.className='ride-bike ride-tw';tw.alt='';tw.style.width=sz+'px';tw.style.top=y+'px';ov.appendChild(tw);
+  const fr=[];for(let k=0;k<=16;k++){const f=k/16,x=-sz+(vw+sz*2)*f,hop=Math.abs(Math.sin(f*Math.PI*5))*(mobile?-26:-40);fr.push({transform:'translate('+x+'px,'+hop+'px) rotate('+(f*1080)+'deg)'})}
+  anims.push(tw.animate(fr,{duration:3600,easing:'linear',fill:'both'}));setTimeout(finish,3750);return}
  const lanesY=[...Array(T.lanes)].map((_,i)=>vh-bh-(mobile?18:28)-i*Math.round(bh*.42));
  let last=0;
  for(let i=0;i<T.count;i++){
@@ -128,6 +133,8 @@ function rideSound(tier){
   noise(c,m,t,3.2,{type:'lowpass',f0:180,f1:90,q:.5,v:.5,attack:.3});
   noise(c,m,t+.4,2.8,{f0:900,f1:2200,q:.6,v:.14,attack:1.2});
   [523,659,784,1047].forEach((f,i)=>tone(c,m,t+2.1+i*.11,f,f,.5-i*.05,{v:.12}))}
+ else if(tier==='tumble'){ // lonely desert wind
+  noise(c,m,t,3.6,{f0:350,f1:900,q:6,v:.22,attack:1.2});noise(c,m,t+.6,2.8,{f0:1200,f1:500,q:9,v:.1,attack:.9});tone(c,m,t+.8,880,700,1.6,{type:'sine',v:.035})}
  else if(tier==='flat'){ // pssshh, then a sad "wah wah"
   noise(c,m,t+.3,1.4,{type:'highpass',f0:5000,f1:2500,q:.3,v:.35,attack:.02});
   tone(c,m,t+2.0,330,280,.45,{type:'sawtooth',v:.16,lp:1200});tone(c,m,t+2.55,280,180,.9,{type:'sawtooth',v:.16,lp:1000})}
