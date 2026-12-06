@@ -466,7 +466,7 @@ function missingDays(st){
  for(let d=from;d<=last;d=add(d,1))if(!have.has(d))out.push(d);return out}
 const fmtDays=ds=>ds.length?(ds.length>6?ds[0]+' through '+ds[ds.length-1]+' ('+ds.length+' days)':ds.join(', ')):'none, up to date';
 const daysLink=(u,ds)=>`${SITE}?save=${u}&days=`+(ds.length?ds.map(d=>d+',REV,COSTS,FEES,REFUNDS,SALES,LISTINGS').join(';'):'DATE,REV,COSTS,FEES,REFUNDS,SALES,LISTINGS');
-function preflight(sts){
+function preflight(sts,cloud){
  const s=(ME&&ME.setup)||{},email=s.email||'my email',names=sts.map(x=>x.username);
  return `0. Preflight. Check all of these before doing anything else. If ${names.length>1?'b or c fails (a has its own rule below)':'any check fails'}, stop right away and tell me which one failed and what you saw. Don't try to work around it.
 ${names.length>1?`   a. Find each store's browser. eBay only lets one account be signed in per Chrome profile, so each store is usually in its own Chrome profile, and each shows up as a separate connected browser. Go through every connected browser (switch between them with select_browser); in each one open https://www.ebay.com/sh/ovw (eBay Seller Hub overview) and read the feedback score link (next to "is your feedback score"): it points to /fdbk/feedback_profile/<username>. Write down which browser is signed in as which of my stores: ${names.join(', ')}.
@@ -474,7 +474,7 @@ ${names.length>1?`   a. Find each store's browser. eBay only lets one account be
       From here on, before reading anything for a store, switch to that store's browser and check the feedback link still shows that store's username. Never read one store's orders in another store's browser.`:`   a. Right browser: open https://www.ebay.com/sh/ovw (eBay Seller Hub overview). On that page, the feedback score link (next to "is your feedback score") points to /fdbk/feedback_profile/<username>. The username must be ${names[0]}.
       If you see a sign-in page or a different username and more than one Chrome browser is connected to you, switch to another one and check again. If none is signed in as ${names[0]}, stop and tell me: "eBay isn't signed in to ${names[0]} in any connected browser."`}
    b. Amazon emails: using the Gmail connector, search ${email==='my email'?'':email+' for '}from:auto-confirm@amazon.com newer_than:30d. If the Gmail connector isn't available to you, or there are no Amazon order emails at all, stop and tell me: "I can't see the Amazon order emails in ${email}."
-   c. Drop League login: open ${SITE}#submit and look near the top for "Logged in as ${(ME&&meP()&&meP().name)||'<my name>'}". It does NOT have to be the same browser as eBay: check every connected browser, and remember which one shows it. That's the browser you'll save from. If none of them does, stop and tell me: "Drop League isn't logged in in any connected browser. Log in once, then run me again."
+${cloud?`   c. Drop League key: open ${SITE}api/keycheck?key=${KEYTXT()} and check it says "ok": true. If it doesn't, stop and tell me the error.`:`   c. Drop League login: open ${SITE}#submit and look near the top for "Logged in as ${(ME&&meP()&&meP().name)||'<my name>'}". It does NOT have to be the same browser as eBay: check every connected browser, and remember which one shows it. That's the browser you'll save from. If none of them does, stop and tell me: "Drop League isn't logged in in any connected browser. Log in once, then run me again."`}
    Only if ${names.length>1?'b and c pass and at least one store was found in a':'all three pass'}, carry on. (It's normal for eBay and Drop League to be in different browsers: read eBay in the store's browser, save in the Drop League one.)`}
 function promptCatchup(which){
  const sts=(which==='all'?myStores():allStores().filter(s=>s.username===which));
@@ -512,15 +512,17 @@ My stores:
 ${list}
 
 Each run:
-${preflight(sts)}
-1. See what's already saved: in the browser where you're logged in to Drop League, open ${SITE}api/data and look at "entries" for each of my stores (each row has a "date"). If it says "locked": true, that browser isn't logged in to Drop League: reload ${SITE} there once and try again, and if it's still locked, stop and tell me. List every day from the store's start date (shown above) through yesterday (US Eastern) that has no row. Usually that's just yesterday; after missed runs it's several days, and they all get filled in now.
+${preflight(sts,agent!=='claude')}
+1. See what's already saved: ${agent==='claude'?'in the browser where you\'re logged in to Drop League, open '+SITE+'api/data':'open '+SITE+'api/data?key='+KEYTXT()} and look at "entries" for each of my stores (each row has a "date"). ${agent==='claude'?`If it says "locked": true, that browser isn't logged in to Drop League: reload ${SITE} there once and try again, and if it's still locked, stop and tell me.`:`If it says "locked": true or shows an error, the key is wrong: stop and tell me.`} List every day from the store's start date (shown above) through yesterday (US Eastern) that has no row. Usually that's just yesterday; after missed runs it's several days, and they all get filled in now.
 2. For each missing day and store, work out:
 ${defs()}
    A day that's skipped because of an unmatched or unshipped order stays missing, so the next run tries it again.
 3. Live listings: open https://www.ebay.com/usr/<eBay username> and read "Search all N items". Use it for the most recent day you save; use 0 for older catch-up days (0 means "unknown", it won't overwrite the count).
-4. Save each store's days: in the browser where Drop League says "Logged in as …" (from check c), open (plain numbers, no $ or commas; one group per day, separated by ";"):
+${agent==='claude'?`4. Save each store's days: in the browser where Drop League says "Logged in as …" (from check c), open (plain numbers, no $ or commas; one group per day, separated by ";"):
    ${SITE}?save=<eBay username>&days=<YYYY-MM-DD>,<revenue>,<costs>,<fees>,<refunds>,<sales>,<listings>;<next day>,...
-   A "Review and save" window opens with each day and its net profit. Check them, press "Save", and wait for "Saved ✓". A day with no sales is still saved with zeros, so my check-in turns green. Leave out days you couldn't finish.
+   A "Review and save" window opens with each day and its net profit. Check them, press "Save", and wait for "Saved ✓". A day with no sales is still saved with zeros, so my check-in turns green. Leave out days you couldn't finish.`:`4. Save each store's days by opening (plain numbers, no $ or commas; one group per day, separated by ";"):
+   ${SITE}api/report?key=${KEYTXT()}&store=<eBay username>&days=<YYYY-MM-DD>,<revenue>,<costs>,<fees>,<refunds>,<sales>,<listings>;<next day>,...
+   It answers {"ok": true, ...} when saved. A day with no sales is still saved with zeros, so my check-in turns green. Leave out days you couldn't finish.`}
 5. Finish with one line per store and day: the date and net profit (revenue - costs - fees - refunds), or why it was skipped (unmatched orders listed) or the error if saving failed.
 
 ${RULES}`}
@@ -546,7 +548,7 @@ function setupAI(){
   const ag=$('#s2-agent').value;$('#s2-prompt').value=promptDaily(ag,$('#s2-time').value);
   const n=$('#s2-note');n.className='agentnote'+(ag==='cloud'?' warn':'');
   n.innerHTML=ag==='claude'?'<b>Best option.</b> Paste this into the Claude desktop app on your computer. It runs on schedule using Claude in Chrome in your store\'s Chrome profile (for eBay) and your Gmail connector (for Amazon costs). Your computer needs to be awake; a missed day gets caught up on the next run.'
-   :'<b>Heads up:</b> cloud agents (like Grok\'s scheduled tasks) run on their own servers, not in your browser, so they can\'t get into your signed-in eBay Seller Hub, which is where sales and fees come from. Saving to Drop League works anywhere thanks to your key, but the eBay step usually won\'t. Use the Claude option for hands-off reports.';
+   :'<b>Heads up:</b> cloud agents (like Grok\'s scheduled tasks) run on their own servers, not in your browser, so they can\'t get into your signed-in eBay Seller Hub, which is where sales and fees come from. This prompt saves with your AI key (make one in "For other bots: AI key" below), so saving works from anywhere, but the eBay step usually won\'t. Use the Claude option for hands-off reports. Never share this prompt: it contains your key.';
   $('#a-msg').textContent='';$('#s2-msg').textContent=''};
  ['#a-store','#s2-agent','#s2-time'].forEach(i=>$(i).addEventListener('input',updPrompts));$('#a-store').onchange=updPrompts;$('#s2-agent').onchange=updPrompts;
  const copy=(ta,msg)=>async()=>{const t=$(ta);try{await navigator.clipboard.writeText(t.value)}catch(e){t.select();document.execCommand('copy')}

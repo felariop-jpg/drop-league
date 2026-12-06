@@ -461,7 +461,7 @@ export default async (req) => {
     }
     const { base, extraStores } = await loadLeague(url, s);
     await migratePrivate(s, base);
-    if (req.method === "GET" && route === "data") return await routeData(s, base, await auth(req, s, true));
+    if (req.method === "GET" && route === "data") return await routeData(s, base, (await auth(req, s, true)) || (await keyAuth(req, s, url, null)));
     if (req.method === "GET" && route === "me") return await me(s, base, await needAuth(req, s));
     if (req.method === "GET" && route === "keycheck") {
       // Lets an AI confirm its key works before doing any work. Saves nothing.
