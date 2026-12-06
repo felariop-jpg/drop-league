@@ -312,6 +312,43 @@ body.locked #v-sb,body.locked #v-bd,body.locked #v-sub{position:relative}
 }
 @media(max-width:370px){.stake::before{content:""}}
 .chip.new{border-style:dashed;color:var(--mute)}.chip.new small{font-size:11px;opacity:.8;font-weight:600}
+
+/* share cards */
+.shr{position:absolute;top:16px;right:16px;display:inline-flex;align-items:center;gap:6px;font:700 13px Archivo,sans-serif;color:var(--ink);background:var(--panel2);border:1px solid var(--line2);border-radius:999px;padding:7px 12px;cursor:pointer;min-height:34px}
+.shr:hover{border-color:var(--teal);color:var(--teal)}
+#race{position:relative}#race .big{padding-right:92px}
+.shr.sm{position:static;margin-left:8px;padding:6px;min-height:30px;vertical-align:middle}
+.shr2{display:inline-flex;align-items:center;gap:6px}
+body.locked .shr,body.locked .shr2{display:none}
+button.mini-b{font:inherit;color:inherit;cursor:pointer;text-align:left}
+button.mini-b:hover{border-color:var(--teal)}
+tr[data-day]{cursor:pointer}tr[data-day]:hover td{background:rgba(58,209,197,.06)}
+.chat-f .plus{font:400 26px/1 Archivo,sans-serif;width:42px;height:42px;flex:none;display:grid;place-items:center;padding:0}
+.ccard{display:block;padding:0;border:0;background:none;cursor:pointer;border-radius:14px;overflow:hidden;margin:4px 0;width:min(240px,100%)}
+.ccard img{display:block;width:100%;aspect-ratio:1;border-radius:14px;background:var(--panel2);border:1px solid var(--line2)}
+.chat-cardsys{display:flex;flex-direction:column;align-items:center;margin:10px 0}
+.chat-cardsys .chat-sys{margin-top:4px}
+.cardm{max-width:520px}
+.cprev{position:relative;display:grid;place-items:center;background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:10px;min-height:200px}
+.cprev img{max-width:100%;max-height:52vh;border-radius:12px;display:block}
+.cprev img.story{max-height:58vh}
+.cload{position:absolute;color:var(--mute);font-size:14px}
+.cload[hidden]{display:none}
+#cline{margin:12px 0 0;width:100%}
+.ctools{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin:12px 0 4px}
+.seg2{display:inline-flex;background:var(--panel2);border:1px solid var(--line2);border-radius:999px;padding:3px}
+.seg2 button{font:700 13px Archivo,sans-serif;color:var(--mute);background:none;border:0;border-radius:999px;padding:7px 14px;cursor:pointer;min-height:34px}
+.seg2 button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.tgl{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--ink);cursor:pointer}
+.tgl input{width:18px;height:18px;margin:0}
+.cbtns{flex-wrap:wrap;gap:8px}
+.cnote{margin:8px 0 0;font-size:12px}
+.cmenu{display:grid;gap:8px}
+.citem{display:flex;gap:14px;align-items:center;text-align:left;width:100%;background:var(--panel2);border:1px solid var(--line2);border-radius:16px;padding:12px 14px;color:var(--ink);cursor:pointer;font:inherit}
+.citem:hover:not(:disabled){border-color:var(--teal)}
+.citem .ic{font-size:26px;width:36px;text-align:center}
+.citem b{display:block;font-size:15px}.citem small{display:block;color:var(--mute);font-size:13px;margin-top:2px}
+.citem:disabled{opacity:.45;cursor:not-allowed}
 </style>
 </head>
 <body>
@@ -463,10 +500,11 @@ body.locked #v-sb,body.locked #v-bd,body.locked #v-sub{position:relative}
  <div class="chat">
   <div class="chat-head"><div><h2 style="margin:0">League chat</h2><span class="note">Trash talk lives here. Reports post automatically.</span></div><button class="x" type="button" id="chat-close" aria-label="Close chat">×</button></div>
   <div id="chat-list" class="chat-list" aria-live="polite"></div>
-  <form id="chat-f" class="chat-f" autocomplete="off"><label class="sr" for="chat-in">Message</label><input id="chat-in" maxlength="500" placeholder="Talk your talk…" enterkeyhint="send"><button class="go" type="submit">Send</button></form>
+  <form id="chat-f" class="chat-f" autocomplete="off"><label class="sr" for="chat-in">Message</label><button class="icon-btn plus" type="button" id="chat-plus" aria-label="Send a stats card">+</button><input id="chat-in" maxlength="500" placeholder="Talk your talk…" enterkeyhint="send"><button class="go" type="submit">Send</button></form>
  </div>
 </aside>
 <dialog id="modal" aria-label="Account"></dialog>
 <script src="app.js"></script>
+<script src="cards.js"></script>
 </body>
 </html>

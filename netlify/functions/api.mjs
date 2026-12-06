@@ -371,13 +371,31 @@ async function chatPost(s, base, entry) {
   chat.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), ...entry });
   await s.setJSON(K.chat, chat.slice(-500));
 }
+const CARD_TYPES = ["day", "race", "taunt", "week", "player", "milestone", "badge", "projection", "record"];
+function cleanCard(c) {
+  if (c == null) return null;
+  if (typeof c !== "object" || Array.isArray(c) || !CARD_TYPES.includes(c.type)) throw new Bad("That card type isn't supported.");
+  const raw = JSON.stringify(c);
+  if (raw.length > 6000) throw new Bad("That card is too big.");
+  return JSON.parse(raw);
+}
 async function chat(s, base, a, b) {
-  const text = clean(b.text, 500);
-  if (!text) throw new Bad("Type a message first.");
+  const text = clean(b.text, 500), card = cleanCard(b.card);
+  if (!text && !card) throw new Bad("Type a message first.");
+  if (b.key) {
+    // Automatic posts (badges, milestones, weekly wraps): any player's browser may notice one first, so post each only once.
+    const key = String(b.key).slice(0, 100);
+    const seen = await getJ(s, "p1/announced", []);
+    if (seen.includes(key)) return json({ ok: true, dup: true });
+    await s.setJSON("p1/announced", [...seen, key].slice(-2000));
+    const about = card && base.players[card.pid] ? card.pid : a.pid;
+    await chatPost(s, base, { pid: about, system: true, auto: true, text, card });
+    return json({ ok: true });
+  }
   const chatLog = await getJ(s, K.chat, []);
   const mine = chatLog.filter((m) => m.pid === a.pid);
   if (mine.length && Date.now() - mine[mine.length - 1].at < 600) throw new Bad("Slow down a sec.", 429);
-  await chatPost(s, base, { pid: a.pid, text });
+  await chatPost(s, base, { pid: a.pid, text, card });
   return json({ ok: true });
 }
 
@@ -392,7 +410,8 @@ async function report(s, base, a, body) {
   const map = Object.fromEntries((await getJ(s, k, [])).map((r) => [r.date, r]));
   const replaced = rows.filter((r) => map[r.date]).length;
   for (const r of rows) map[r.date] = r;
-  await s.setJSON(k, Object.values(map).sort((x, y) => (x.date < y.date ? -1 : 1)));
+  const all = Object.values(map).sort((x, y) => (x.date < y.date ? -1 : 1));
+  await s.setJSON(k, all);
   const profit = rows.reduce((t, r) => t + r.revenue - r.costs - r.fees - r.refunds, 0);
   const days = rows.map((r) => r.date).sort();
   const log = await getJ(s, K.log, []);
@@ -400,7 +419,11 @@ async function report(s, base, a, body) {
     profit: Math.round(profit * 100) / 100, replaced, at: new Date().toISOString().slice(0, 19) + "Z" });
   await s.setJSON(K.log, log.slice(0, 300));
   const p2 = Math.round(profit * 100) / 100, who2 = own.p.name;
-  await chatPost(s, base, { pid: own.pid, system: true,
+  const r2 = (x) => Math.round(x * 100) / 100;
+  const card = { type: "day", pid: own.pid, name: who2, store: own.s.name, from: days[0], to: days[days.length - 1], days: rows.length, profit: p2,
+    sales: rows.reduce((t, r) => t + r.sales, 0), revenue: r2(rows.reduce((t, r) => t + r.revenue, 0)),
+    trend: all.filter((r) => r.date <= days[days.length - 1]).slice(-7).map((r) => [r.date, r2(r.revenue - r.costs - r.fees - r.refunds)]) };
+  await chatPost(s, base, { pid: own.pid, system: true, card,
     text: `${who2} logged ${rows.length === 1 ? days[0] : rows.length + " days (" + days[0] + " to " + days[days.length - 1] + ")"} for ${own.s.name}: ${p2 < 0 ? "-" : "+"}$${Math.abs(p2).toFixed(2)}${replaced ? " (correction)" : ""}` });
   return json({ ok: true, store: own.s.name, days: rows.length, replaced, profit: p2 });
 }

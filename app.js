@@ -3,6 +3,7 @@ const REPO='felariop-jpg/drop-league',COLS=['date','revenue','costs','fees','ref
 const COLORS=['#ff6b4a','#3ad1c5','#9b8cff','#7cc4ff','#6fd07f','#ff8fc8']; // gold (#f5c451) is reserved for wins
 let D,TZ='America/New_York',ROWS={},LOG=[],W,LP=null,CW=0,ME=null,TOKEN=null,STATIC=false,PL=[];
 const $=s=>document.querySelector(s);
+const SHARE_IC='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const usd=(x,c=2)=>(x<0?'−':'')+'$'+Math.abs(x).toLocaleString('en-US',{minimumFractionDigits:c,maximumFractionDigits:c});
 const usd0=x=>usd(x,Math.abs(x)>=1000?0:2);
@@ -107,6 +108,7 @@ function render(){
  const tied=P.length>1&&P.every(p=>p.rank===1);
  PL=P;renderCheckin(P);renderRace(P,tied);renderBoard(P,tied);renderMilestones(P);
  LP=P;chart(P);renderFeed();renderBadges(P);fillForms(P);if(location.hash.startsWith('#u/'))renderProfile();renderLocks();tipify();
+ if(ME&&!LOCKED()&&typeof autoPost==='function')setTimeout(autoPost,1500);
 }
 function renderCheckin(P){
  const y=add(W.today,-1);let missing=0;
@@ -128,7 +130,7 @@ function renderRace(P,tied){
  else{ys.sort((a,b)=>b.v-a.v);
   yl=nice(y)+': '+ys.map(o=>esc(o.p.name)+' '+(o.v<0?'':'+')+usd(o.v)).join(' · ')+
    (ys.length===P.length&&P.length>1?(ys[0].v-ys[1].v>0.004?' → '+esc(ys[0].p.name)+' took the day':' → even day'):' · waiting on '+esc(P.filter(p=>p.byDay[y]===undefined).map(p=>p.name).join(', ')))}
- $('#race').innerHTML=h+'<div class="y">'+yl+'</div><div class="note">Day '+Math.max(1,diff(S.start,W.today)+1)+' of the race. No end date: it\'s over when someone reaches '+usd0(S.goal)+'.</div>'}
+ $('#race').innerHTML=h+'<div class="y">'+yl+'</div><div class="note">Day '+Math.max(1,diff(S.start,W.today)+1)+' of the race. No end date: it\'s over when someone reaches '+usd0(S.goal)+'.</div><button class="shr" type="button" data-share="race" aria-label="Share the race as an image">'+SHARE_IC+'<span>Share</span></button>'}
 function renderBoard(P,tied){
  const S=D.settings;
  $('#board').innerHTML=P.map((p,i)=>{
@@ -138,7 +140,7 @@ function renderBoard(P,tied){
   const one=p.stores.length===1;
   return '<li class="pl'+(p.rank===1&&!tied&&p.net>0?' first':'')+'" style="--pc:'+p.color+'">'
   +'<div class="ph"><div class="rk">'+(tied?'=':p.rank)+'</div>'+'<a class="artlink" href="#u/'+p.id+'" aria-label="'+esc(p.name)+'\'s profile">'+avatar(p,'art')+'</a>'
-  +'<div><div class="nm"><a class="h plink" href="#u/'+p.id+'">'+esc(p.name)+'</a><span class="note">'+plural(p.stores.length,'store')+'</span></div>'+(p.pr.trash?'<div class="trash">“'+esc(p.pr.trash)+'”</div>':'')
+  +'<div><div class="nm"><a class="h plink" href="#u/'+p.id+'">'+esc(p.name)+'</a><span class="note">'+plural(p.stores.length,'store')+'<button class="shr sm" type="button" data-share="player" data-pid="'+p.id+'" aria-label="Share '+esc(p.name)+'\'s player card">'+SHARE_IC+'</button></span></div>'+(p.pr.trash?'<div class="trash">“'+esc(p.pr.trash)+'”</div>':'')
   +'<div class="money'+(p.net<0?' neg':'')+'">'+usd(p.net)+'</div>'
   +'<div class="bar" role="progressbar" aria-label="'+esc(p.name)+'\'s progress to '+usd0(S.goal)+'" aria-valuenow="'+pct.toFixed(1)+'" aria-valuemin="0" aria-valuemax="100"><i style="width:'+pct+'%"></i></div>'
   +'<div class="sub"><span>'+pct.toFixed(1)+'% of '+usd0(S.goal)+(next&&next<S.goal?' · next <span data-g="milestone">milestone</span> '+short(next)+' ('+usd(next-p.net)+' to go)':'')+'</span><span class="f">'+fin+'</span></div></div></div>'
@@ -161,7 +163,7 @@ function storePanel(s,one){
    +'<div><span>Source / fees / refunds</span><b>'+usd0(s.source)+' / '+usd0(s.fees)+' / '+usd0(s.refunds)+'</b></div><div><span>Last report</span><b>'+(s.last?nice(s.last):'none yet')+'</b></div></div>';
  const rows=s.rows.slice(-7).reverse();
  const tbl=rows.length?'<div class="tw" style="margin-top:10px"><table class="days"><thead><tr><th>Day</th><th>Revenue</th><th>Costs</th><th>Fees</th><th>Refunds</th><th>Sales</th><th>Profit</th></tr></thead><tbody>'
-  +rows.map(r=>'<tr><td>'+nice(r.date)+'</td><td>'+usd(r.revenue)+'</td><td>'+usd(r.costs)+'</td><td>'+usd(r.fees)+'</td><td>'+usd(r.refunds)+'</td><td>'+r.sales+'</td><td class="'+(r.profit<0?'neg':'')+'"><b>'+usd(r.profit)+'</b></td></tr>').join('')
+  +rows.map(r=>'<tr data-day="'+r.date+'" data-store="'+esc(s.username)+'" title="Tap to share this day"><td>'+nice(r.date)+'</td><td>'+usd(r.revenue)+'</td><td>'+usd(r.costs)+'</td><td>'+usd(r.fees)+'</td><td>'+usd(r.refunds)+'</td><td>'+r.sales+'</td><td class="'+(r.profit<0?'neg':'')+'"><b>'+usd(r.profit)+'</b></td></tr>').join('')
   +'</tbody></table></div>'+(s.rows.length>7?'<p class="note" style="margin:6px 0 0">Last 7 reported days. Full history: <a href="entries/'+encodeURIComponent(s.username)+'.csv">'+esc(s.username)+'.csv</a></p>':'')
   :'<p class="note" style="margin:8px 0 0">No days reported yet.</p>';
  return '<div class="st">'+head+k+tbl+'</div>'}
@@ -394,13 +396,14 @@ function renderChat(scroll){
  else{let prev=null,html='';
   CHAT.forEach(m=>{const p=PL.find(x=>x.id===m.pid)||{id:m.pid,name:m.pid,color:'var(--mute)',pr:{}};
    const day=new Date(m.at).toDateString();if(!prev||new Date(prev.at).toDateString()!==day)html+='<div class="chat-day">'+new Date(m.at).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})+'</div>';
-   if(m.system){html+='<div class="chat-sys"><span style="color:'+p.color+'">●</span> '+linkify(m.text)+' <time>'+chatTime(m.at).split(', ').pop()+'</time></div>';prev=null;prev={at:m.at};return}
+   if(m.system){html+=(m.card?'<div class="chat-cardsys"><button type="button" class="ccard" data-open-card="'+m.id+'" aria-label="Open '+esc(m.text)+'"><img data-cid="'+m.id+'" alt=""></button>':'')+'<div class="chat-sys"><span style="color:'+p.color+'">●</span> '+linkify(m.text)+' <time>'+chatTime(m.at).split(', ').pop()+'</time></div>'+(m.card?'</div>':'');prev={at:m.at};return}
    const mine=ME&&m.pid===ME.player,grouped=prev&&prev.pid===m.pid&&!prev.system&&m.at-prev.at<5*60e3;
    html+='<div class="msg-row'+(mine?' mine':'')+(grouped?' grouped':'')+'" style="--pc:'+p.color+'">'
     +(grouped?'<span class="av-space"></span>':'<a href="#u/'+p.id+'" class="av" aria-label="'+esc(p.name)+'">'+face(p,'mini')+'</a>')
     +'<div class="bubble">'+(grouped?'':'<div class="who"><a href="#u/'+p.id+'" class="plink" style="color:'+p.color+'">'+esc(p.name)+'</a> <time>'+chatTime(m.at)+'</time></div>')
-    +'<div class="txt">'+linkify(m.text)+'</div></div></div>';prev=m});
-  el.innerHTML=html}
+    +(m.card?'<button type="button" class="ccard" data-open-card="'+m.id+'" aria-label="Open card"><img data-cid="'+m.id+'" alt="'+esc(m.card.type)+' card"></button>':'')
+    +(m.text?'<div class="txt">'+linkify(m.text)+'</div>':'')+'</div></div>';prev=m});
+  el.innerHTML=html;if(typeof fillCardThumbs==='function')fillCardThumbs(el)}
  if(scroll||near)el.scrollTop=el.scrollHeight;
  const f=$('#chat-f'),inp=$('#chat-in');
  if(!ME){f.classList.add('locked');inp.disabled=true;inp.placeholder='Log in to chat';}else{f.classList.remove('locked');inp.disabled=false;inp.placeholder='Talk your talk…'}
@@ -414,6 +417,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&CHAT_OPEN&&!$('#mod
 function setupChat(){
  $('#chat-close').onclick=closeChat;$('#chat-scrim').onclick=closeChat;
  const f=$('#chat-f'),inp=$('#chat-in');if(!f||f.dataset.on)return;f.dataset.on=1;
+ const plus=$('#chat-plus');if(plus)plus.onclick=e=>{e.stopPropagation();if(!ME)return openModal('login');cardMenu()};
  f.onsubmit=async e=>{e.preventDefault();if(!ME){openModal('login');return}const t=inp.value.trim();if(!t)return;
   inp.disabled=true;try{await api('chat',{text:t});inp.value='';await loadChat();renderChat(true);markChatSeen()}catch(err){toast(err.message)}finally{inp.disabled=false;inp.focus()}};
  f.addEventListener('click',()=>{if(!ME)openModal('login')});
@@ -736,11 +740,11 @@ async function renderProfile(){
  +'<div class="pinfo"><div class="h" style="color:'+p.color+'">'+esc(p.name)+'</div>'+(p.pr.username?'<div class="note">@'+esc(p.pr.username)+(p.pr.joined?' · joined '+niceY(p.pr.joined):'')+'</div>':'<div class="note">No login yet</div>')
  +(p.pr.bio?'<p class="bio">'+linkify(p.pr.bio)+'</p>':(mine?'<p class="bio note">No bio yet.</p>':''))
  +(p.pr.trash?'<div class="trash">“'+esc(p.pr.trash)+'”</div>':'')
- +(mine?'<div class="btns"><button class="pill" type="button" data-open="edit">Edit profile</button><button class="pill ghost" type="button" data-open="password">Change password</button></div>':'')+'</div></div>'
+ +'<div class="btns">'+(mine?'<button class="pill" type="button" data-open="edit">Edit profile</button><button class="pill ghost" type="button" data-open="password">Change password</button>':'')+'<button class="pill ghost shr2" type="button" data-share="player" data-pid="'+p.id+'">'+SHARE_IC+' Player card</button>'+(p.finish?'<button class="pill ghost shr2" type="button" data-share="projection" data-pid="'+p.id+'">'+SHARE_IC+' Projection</button>':'')+'</div>'+'</div></div>'
  +'<div class="pstats"><div><span>Rank</span><b>'+(PL.length>1&&PL.every(o=>o.rank===1)?'Tied':'#'+p.rank)+'</b></div><div><span>Net profit</span><b>'+usd(p.net)+'</b></div><div><span>Sales</span><b>'+p.sales+'</b></div><div><span>Avg / sale</span><b>'+(p.sales?usd(p.avg):'–')+'</b></div><div><span>'+winLabel()+'</span><b>'+usd0(p.last7)+'</b></div><div><span>Live listings</span><b>'+p.listings.toLocaleString()+'</b></div></div>'
  +'<div class="bar"><i style="width:'+pct+'%"></i></div><div class="sub"><span>'+pct.toFixed(1)+'% of '+usd0(S.goal)+'</span><span>'+(p.crossed?'Reached '+usd0(S.goal)+' on '+nice(p.crossed):p.finish?'On pace for ~'+niceY(p.finish):'No pace yet')+'</span></div></div>'
- +'<div class="grid2"><div class="card"><h2>Badges · '+badges.length+'</h2>'+(badges.length?'<div class="minis">'+badges.map(b=>'<span class="mini-b" title="'+esc(b.desc)+'"><i>'+b.ic+'</i>'+esc(b.name)+'<small>'+nice(b.d)+'</small></span>').join('')+'</div>':'<p class="note">None yet.</p>')+'</div>'
- +'<div class="card"><h2>Milestones · '+ms.length+'</h2>'+(ms.length?'<div class="minis">'+ms.map(x=>'<span class="mini-b'+(x.first?' gold':'')+'"><i>'+(x.first?'★':'✓')+'</i>'+short(x.m)+' '+esc(MSN[x.m]||'')+'<small>'+nice(x.d)+(x.first?' · first':'')+'</small></span>').join('')+'</div>':'<p class="note">None yet. First stop: $1.</p>')+'</div></div>'
+ +'<div class="grid2"><div class="card"><h2>Badges · '+badges.length+'</h2>'+(badges.length?'<div class="minis">'+badges.map(b=>'<button type="button" class="mini-b" data-share="badge" data-pid="'+p.id+'" data-b="'+esc(b.name)+'" title="'+esc(b.desc)+' · tap to share"><i>'+b.ic+'</i>'+esc(b.name)+'<small>'+nice(b.d)+'</small></button>').join('')+'</div>':'<p class="note">None yet.</p>')+'</div>'
+ +'<div class="card"><h2>Milestones · '+ms.length+'</h2>'+(ms.length?'<div class="minis">'+ms.map(x=>'<button type="button" class="mini-b'+(x.first?' gold':'')+'" data-share="milestone" data-pid="'+p.id+'" data-m="'+x.m+'" title="Tap to share"><i>'+(x.first?'★':'✓')+'</i>'+short(x.m)+' '+esc(MSN[x.m]||'')+'<small>'+nice(x.d)+(x.first?' · first':'')+'</small></button>').join('')+'</div>':'<p class="note">None yet. First stop: $1.</p>')+'</div></div>'
  +'<div class="card"><h2>Stores · '+p.stores.length+'</h2><div class="stores" style="padding:0">'+(p.stores.length?p.stores.map(s=>storePanel(s,false)).join(''):'<div class="empty">No stores yet.</div>')+'</div></div>'
  +'<div class="card"><h2>Recent reports</h2><ul class="feed">'+(mylog.length?mylog.map(r=>{const st=p.stores.find(s=>s.username===r.store);return '<li><div>'+slink(r.store,st?st.name:r.store)+' · '+(r.from===r.to?nice(r.from):nice(r.from)+'–'+nice(r.to))+(r.replaced?' <span class="note">(correction)</span>':'')+'<div class="w">'+new Date(r.at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:TZ})+' ET</div></div><div class="p'+(r.profit<0?' neg':'')+'">'+usd(r.profit)+'</div></li>'}).join(''):'<li><div class="note">No reports yet.</div></li>')+'</ul></div>'
  +(mine&&ME.admin?'<div class="card admin"><h2>League admin</h2><div id="adm">Loading…</div></div>':'');
@@ -800,3 +804,16 @@ async function reload(){await fetchData();render();renderMe();renderAcct();rende
   $('#upd').textContent=LOCKED()?'Numbers are private. Log in to see them.':last?'Latest numbers: '+nice(last)+'. Profits are self-reported; every report is listed under Recent reports.':'No numbers reported yet.';
  }catch(e){$('#board').innerHTML='<li class="empty">Couldn\'t load the scoreboard. Refresh in a minute.</li>';console.error(e)}
 })();
+
+/* share buttons anywhere on the page */
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-share]'),tr=e.target.closest('tr[data-day]');
+ if(!b&&!tr)return;if(LOCKED())return;
+ if(tr){const p=PL.find(x=>x.stores.some(s=>s.username===tr.dataset.store));const sp=p&&specDay(p,tr.dataset.day);if(sp)openCard(sp,{send:true});return}
+ e.preventDefault();const p=PL.find(x=>x.id===b.dataset.pid),k=b.dataset.share;
+ if(k==='race')openCard(specRace(),{send:true});
+ else if(k==='player'&&p)openCard(specPlayer(p),{send:true});
+ else if(k==='projection'&&p)openCard(specProjection(p),{send:true});
+ else if(k==='milestone'&&p)openCard(specMilestone(p,+b.dataset.m),{send:true});
+ else if(k==='badge'&&p){const r=(window.BROWS||[]).find(x=>x.name===b.dataset.b),o=r&&r.got.find(g=>g.x.id===p.id);if(o)openCard(specBadge(p,r,o.d),{send:true})}
+});
