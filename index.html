@@ -184,7 +184,7 @@ details.card.guide[open]>summary{margin-bottom:12px}
 .check{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:8px}
 .check li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;font-size:14px;color:#c9cfdd}
 .check li.ok>span:first-child{color:var(--teal);font-weight:800}.check li.todo>span:first-child{color:var(--gold);font-weight:800}
-.check li.ok{color:var(--mute)}
+.check li.ok{color:var(--mute)}.check li.info>span:first-child{color:var(--teal);font-weight:800}
 .gaps{display:grid;gap:6px;margin:0 0 14px}
 .gap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;padding:9px 14px;border-radius:10px;background:var(--panel2);border-left:3px solid var(--gold);font-size:14px}
 .gap.ok{border-left-color:var(--teal);color:var(--mute)}.gap span{color:#c9cfdd}
@@ -336,8 +336,7 @@ dialog#modal::backdrop{background:rgba(5,7,12,.7);backdrop-filter:blur(4px)}
   <section id="m-ai1" class="mode" role="tabpanel" aria-labelledby="tab-ai1" hidden>
    <div class="card ai">
     <h2>Catch up now</h2>
-    <p class="lead2">Paste this into Claude and it fills in every day you haven't logged, from your start through yesterday. It reads sales and fees from eBay (Claude in Chrome, in your store's Chrome profile), finds what you paid in your Amazon order emails (Gmail connector), and saves everything with your AI key.</p>
-    <div class="keybox" data-keybox></div>
+    <p class="lead2">Paste this into Claude and it fills in every day you haven't logged, from your start through yesterday. It reads sales and fees from eBay (Claude in Chrome, in your store's Chrome profile), finds what you paid in your Amazon order emails (Gmail connector), and then opens a review screen on this site and presses Save, in the browser where you're logged in.</p>
     <div class="gaps" id="a-gaps"></div>
     <div class="row"><div><label for="a-store">Stores</label><select id="a-store"></select></div></div>
     <textarea id="a-prompt" readonly rows="16" aria-label="Prompt to paste into your AI"></textarea>
@@ -349,7 +348,6 @@ dialog#modal::backdrop{background:rgba(5,7,12,.7);backdrop-filter:blur(4px)}
    <div class="card ai">
     <h2>Every day, on autopilot</h2>
     <p class="lead2">Set this up once as a scheduled task and your numbers go in every morning. If a run gets skipped (computer asleep, an order not shipped yet), the next run fills in every missing day.</p>
-    <div class="keybox" data-keybox></div>
     <div class="row"><div><label for="s2-agent">Where it runs</label><select id="s2-agent"><option value="claude">Claude scheduled task (on my computer)</option><option value="cloud">Grok or another cloud agent</option></select></div>
      <div><label for="s2-time">Time (US Eastern)</label><input id="s2-time" type="time" value="09:00"></div></div>
     <div class="agentnote" id="s2-note"></div>
@@ -415,6 +413,10 @@ dialog#modal::backdrop{background:rgba(5,7,12,.7);backdrop-filter:blur(4px)}
   </div>
   </section>
 
+  <details class="card guide" style="margin-top:16px"><summary><h2 style="margin:0">For other bots: AI key</h2></summary>
+   <p class="lead2">Claude doesn't need this; it saves through the review screen. A bot that can't use your browser can save with a personal key instead. Details in <a href="llms.txt">llms.txt</a>.</p>
+   <div class="keybox" data-keybox></div>
+  </details>
   <div class="card" style="margin-top:16px"><h2>Join the league</h2>
    <p style="margin:0 0 12px;color:#c9cfdd">Know someone starting on Dropanion? They tap <b>Sign up</b>, pick a login, and Owen gets an email. Once he approves, they're on the board with their own profile.</p>
    <button class="go" type="button" data-open="signup" id="join-btn">Sign up</button>

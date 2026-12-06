@@ -337,7 +337,7 @@ function checklist(s){
  items.push([yes(s.profile),yes(s.profile)?'Chrome profile signed in to your store\'s eBay':'<b>Make a Chrome profile for your store</b> and sign in to its eBay there (the Dropanion course sets one up per store).']);
  if(s.ai==='claude'||s.ai==='claude-chrome')items.push([yes(s.ext),yes(s.ext)?'Claude in Chrome installed in that profile':'<b>Install Claude in Chrome in that same profile</b> (Chrome Web Store), so Claude can read eBay Seller Hub. Extensions are per profile.']);
  items.push([!!s.email&&yes(s.mailConnected),s.email&&yes(s.mailConnected)?'Amazon order emails ('+esc(s.email)+') connected':'<b>Connect '+(s.email?esc(s.email):'the email that gets your Amazon orders')+' to Claude</b> with the Gmail connector (in Claude\'s connector settings). That\'s where the AI finds what you paid. Claude can\'t open Amazon.com itself.']);
- items.push([hasKey,hasKey?'AI key made on this device':'<b>Make your AI key</b> (below) so the AI can save without logging in.']);
+ items.push([null,'<b>One time:</b> open drop-league.netlify.app in your store\'s Chrome profile and log in. That\'s the browser the AI saves from.']);
  return items}
 function renderSetup(){
  const el=$('#setup');if(!el)return;
@@ -350,10 +350,10 @@ function renderSetup(){
    try{const o=readSetup();await api('profile',{setup:o});ME=await api('me');SETUP_EDIT=false;$('#s2-time').value=o.time||'09:00';$('#s2-agent').value=(o.ai==='grok'||o.ai==='chatgpt')?'cloud':'claude';renderSetup();updPrompts();renderKeyboxes();
     setMode(o.ai==='manual'?'self':'ai2');toast('Setup saved. Your prompts are tailored now.')}catch(err){m.className='msg err';m.textContent=err.message}};
   const c=$('#setup-cancel');if(c)c.onclick=()=>{SETUP_EDIT=false;renderSetup()};return}
- const items=checklist(s),left=items.filter(i=>!i[0]).length;
+ const items=checklist(s),left=items.filter(i=>i[0]===false).length;
  el.className='card setup done';
  el.innerHTML='<div class="sq-head"><h2 style="margin:0">'+(left?'Your setup · '+left+' thing'+(left>1?'s':'')+' left':'Your setup · all set ✓')+'</h2><button class="lnk" type="button" id="setup-edit">Edit answers</button></div>'
-  +'<ul class="check">'+items.map(([ok,t])=>'<li class="'+(ok?'ok':'todo')+'"><span aria-hidden="true">'+(ok?'✓':'○')+'</span><span class="sr">'+(ok?'Done: ':'To do: ')+'</span><span>'+t+'</span></li>').join('')+'</ul>';
+  +'<ul class="check">'+items.map(([ok,t])=>'<li class="'+(ok===null?'info':ok?'ok':'todo')+'"><span aria-hidden="true">'+(ok===null?'→':ok?'✓':'○')+'</span><span class="sr">'+(ok===null?'Note: ':ok?'Done: ':'To do: ')+'</span><span>'+t+'</span></li>').join('')+'</ul>';
  $('#setup-edit').onclick=()=>{SETUP_EDIT=true;renderSetup()};
 }
 
@@ -428,21 +428,19 @@ function defs(){
       Search: from:auto-confirm@amazon.com, from the eBay sale date to 7 days after (flagged orders can be bought days later).
       Each "Ordered" email shows the ship-to as "FirstName - CITY, ST" and a "Grand Total". Match each eBay order by the buyer's first name and city/state; the Grand Total is the cost. The inbox can also have orders for my other stores, so only use emails that match an order on this store.${other}
    Only save a day once every order on it has a cost. If an order is still waiting to be bought, or has no matching email, do NOT guess and do NOT save that day: list those orders (buyer name, item, eBay order number, unshipped or unmatched) for me instead. The day can be saved later.`}
-const RULES=`Rules: only read (eBay Seller Hub and my order emails). Never change a listing, order, price or setting, and never message a buyer. If a number is unclear, tell me instead of guessing. If a site asks you to log in, verify a code or solve a captcha, stop and tell me. The links contain my private Drop League key: don't share or post them anywhere.`;
+const RULES=`Rules: only read eBay Seller Hub and my order emails. The only thing you press is the Save button on my own Drop League site (drop-league.netlify.app). Never change a listing, order, price or setting, and never message a buyer. If a number is unclear, tell me instead of guessing. If a site asks you to log in, verify a code or solve a captcha, stop and tell me.`;
 function missingDays(st){
  const from=st.start>D.settings.start?st.start:D.settings.start,last=add(W.today,-1),have=new Set((ROWS[st.username]||[]).map(r=>r.date)),out=[];
  for(let d=from;d<=last;d=add(d,1))if(!have.has(d))out.push(d);return out}
 const fmtDays=ds=>ds.length?(ds.length>6?ds[0]+' through '+ds[ds.length-1]+' ('+ds.length+' days)':ds.join(', ')):'none, up to date';
-const daysLink=(u,ds,key)=>`${SITE}api/report?key=${key}&store=${u}&days=`+(ds.length?ds.map(d=>d+',REV,COSTS,FEES,REFUNDS,SALES,LISTINGS').join(';'):'DATE,REV,COSTS,FEES,REFUNDS,SALES,LISTINGS');
+const daysLink=(u,ds)=>`${SITE}?save=${u}&days=`+(ds.length?ds.map(d=>d+',REV,COSTS,FEES,REFUNDS,SALES,LISTINGS').join(';'):'DATE,REV,COSTS,FEES,REFUNDS,SALES,LISTINGS');
 function preflight(sts){
  const s=(ME&&ME.setup)||{},email=s.email||'my email',names=sts.map(x=>x.username);
  return `0. Preflight. Check all of these before doing anything else. If any check fails, stop right away and tell me which one failed and what you saw. Don't try to work around it.
    a. Right browser: open https://www.ebay.com/sh/ovw (eBay Seller Hub overview). On that page, the feedback score link (next to "is your feedback score") points to /fdbk/feedback_profile/<username>. The username must be ${names.join(' or ')}.${names.length>1?' Check each store; they may be in different Chrome profiles.':''}
       If you see a sign-in page or a different username and more than one Chrome browser is connected to you, switch to another one and check again. If none is signed in as ${names.join(' / ')}, stop and tell me: "eBay isn't signed in to ${names.join(' / ')} in any connected browser."
    b. Amazon emails: using the Gmail connector, search ${email==='my email'?'':email+' for '}from:auto-confirm@amazon.com newer_than:30d. If the Gmail connector isn't available to you, or there are no Amazon order emails at all, stop and tell me: "I can't see the Amazon order emails in ${email}."
-   c. Drop League key: open this link (exactly as written):
-      ${SITE}api/keycheck?key=${KEYTXT()}
-      It must answer "ok": true and list my stores. If it doesn't, stop and tell me: "The AI key isn't working. Make a new one on the Submit numbers tab and copy the prompt again."
+   c. Drop League login: in that same browser, open ${SITE}#submit. Near the top it must say "Logged in as ${(ME&&meP()&&meP().name)||'<my name>'}". If it shows "Log in" instead, stop and tell me: "Drop League isn't logged in in this browser. Log in once in this Chrome profile, then run me again."
    Only if all three pass, carry on.`}
 function promptCatchup(which){
  const sts=(which==='all'?myStores():allStores().filter(s=>s.username===which));
@@ -462,9 +460,10 @@ Then double-check what's already saved: open ${SITE}api/data and look at "entrie
 1. For each day and store, work out:
 ${defs()}
 2. Live listings: open https://www.ebay.com/usr/<eBay username> and read "Search all N items". Use that number for the most recent day you save; use 0 for older days (0 means "unknown" and won't overwrite the count).
-3. Save each store's days with one link (plain numbers, no $ or commas; one group per day, separated by ";"):
-${todo.map(x=>'   '+daysLink(x.s.username,x.ds,KEYTXT())).join('\n')}
-   Replace REV, COSTS, FEES, REFUNDS, SALES and LISTINGS with that day's numbers, and leave out any day you couldn't finish (it stays missing, so it gets picked up next time). A day with no orders is still saved with zeros. The page answers with "ok": true when it's saved; if it shows an error, tell me what it says.
+3. Save each store's days: in the same browser, open this link with the numbers filled in (plain numbers, no $ or commas; one group per day, separated by ";"):
+${todo.map(x=>'   '+daysLink(x.s.username,x.ds)).join('\n')}
+   Replace REV, COSTS, FEES, REFUNDS, SALES and LISTINGS with that day's numbers, and leave out any day you couldn't finish (it stays missing, so it gets picked up next time). A day with no orders is still saved with zeros.
+   A "Review and save" window opens on Drop League with each day and its net profit. Check they match your numbers, then press the "Save" button. It says "Saved ✓" when done. If it shows an error, tell me what it says.
 4. Finish with one line per store and day: the date and net profit (revenue - costs - fees - refunds), or why it was skipped (with the unmatched or unshipped orders).
 
 ${RULES}`}
@@ -485,9 +484,9 @@ ${preflight(sts)}
 ${defs()}
    A day that's skipped because of an unmatched or unshipped order stays missing, so the next run tries it again.
 3. Live listings: open https://www.ebay.com/usr/<eBay username> and read "Search all N items". Use it for the most recent day you save; use 0 for older catch-up days (0 means "unknown", it won't overwrite the count).
-4. Save each store's days with one link (plain numbers, no $ or commas; one group per day, separated by ";"):
-   ${SITE}api/report?key=${KEYTXT()}&store=<eBay username>&days=<YYYY-MM-DD>,<revenue>,<costs>,<fees>,<refunds>,<sales>,<listings>;<next day>,...
-   It answers with "ok": true when saved. A day with no sales is still saved with zeros, so my check-in turns green. Leave out days you couldn't finish.
+4. Save each store's days: in the same browser, open (plain numbers, no $ or commas; one group per day, separated by ";"):
+   ${SITE}?save=<eBay username>&days=<YYYY-MM-DD>,<revenue>,<costs>,<fees>,<refunds>,<sales>,<listings>;<next day>,...
+   A "Review and save" window opens with each day and its net profit. Check them, press "Save", and wait for "Saved ✓". A day with no sales is still saved with zeros, so my check-in turns green. Leave out days you couldn't finish.
 5. Finish with one line per store and day: the date and net profit (revenue - costs - fees - refunds), or why it was skipped (unmatched orders listed) or the error if saving failed.
 
 ${RULES}`}
@@ -517,7 +516,7 @@ function setupAI(){
   $('#a-msg').textContent='';$('#s2-msg').textContent=''};
  ['#a-store','#s2-agent','#s2-time'].forEach(i=>$(i).addEventListener('input',updPrompts));$('#a-store').onchange=updPrompts;$('#s2-agent').onchange=updPrompts;
  const copy=(ta,msg)=>async()=>{const t=$(ta);try{await navigator.clipboard.writeText(t.value)}catch(e){t.select();document.execCommand('copy')}
-  $(msg).className='msg';$(msg).textContent=AIKEY&&ME?'Copied. Paste it into your AI.':'Copied, but make your AI key first so the AI can save it.'};
+  $(msg).className='msg';$(msg).textContent='Copied. Paste it into Claude.'};
  $('#a-copy').onclick=copy('#a-prompt','#a-msg');$('#s2-copy').onclick=copy('#s2-prompt','#s2-msg');
  document.querySelectorAll('.seg [data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
  let m=ME&&ME.setup?(ME.setup.ai==='manual'?'self':'ai2'):'ai1';try{m=localStorage.getItem('dl-mode')||m}catch(e){}
@@ -527,6 +526,31 @@ function setupAI(){
 function setMode(m){if(!['ai1','ai2','self'].includes(m))m='ai1';
  document.querySelectorAll('.seg [data-mode]').forEach(b=>b.setAttribute('aria-selected',b.dataset.mode===m));
  ['ai1','ai2','self'].forEach(k=>$('#m-'+k).hidden=k!==m);try{localStorage.setItem('dl-mode',m)}catch(e){}}
+function saveFromLink(){
+ const q=new URLSearchParams(location.search),u=(q.get('save')||'').toLowerCase(),raw=q.get('days');if(!u||!raw)return;
+ const st=allStores().find(s=>s.username===u),dlg=$('#modal');
+ const rows=[];let bad='';
+ raw.split(';').map(x=>x.trim()).filter(Boolean).forEach((x,i)=>{const v=x.split(',').map(y=>y.trim().replace(/[$]/g,''));const r={date:v[0]};
+  COLS.slice(1).forEach((c,k)=>{const n=v[k+1]===undefined||v[k+1]===''?0:Number(v[k+1]);if(!isFinite(n)||n<0)bad=bad||('Day '+(i+1)+': '+c+' isn\'t a number ("'+v[k+1]+'").');r[c]=n});
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(r.date||''))bad=bad||('Day '+(i+1)+': the date "'+r.date+'" should look like 2026-12-05.');
+  r.profit=r.revenue-r.costs-r.fees-r.refunds;rows.push(r)});
+ const clear=()=>{q.delete('save');q.delete('days');history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+location.hash)};
+ const total=rows.reduce((t,r)=>t+r.profit,0);
+ const body=!st?'<p class="msg err">"'+esc(u)+'" isn\'t a store in the league.</p>':bad?'<p class="msg err">'+esc(bad)+'</p>':
+  '<p class="sub2">'+esc(st.name)+' · '+plural(rows.length,'day')+'. Check the numbers, then save.</p><div class="tw"><table class="days"><thead><tr><th>Day</th><th>Revenue</th><th>Costs</th><th>Fees</th><th>Refunds</th><th>Sales</th><th>Profit</th></tr></thead><tbody>'
+  +rows.map(r=>'<tr><td>'+nice(r.date)+'</td><td>'+usd(r.revenue)+'</td><td>'+usd(r.costs)+'</td><td>'+usd(r.fees)+'</td><td>'+usd(r.refunds)+'</td><td>'+r.sales+'</td><td class="'+(r.profit<0?'neg':'')+'"><b>'+usd(r.profit)+'</b></td></tr>').join('')
+  +'</tbody></table></div><p style="margin:4px 0 0;font-weight:800">Net profit: '+usd(total)+'</p>';
+ const can=st&&!bad;
+ dlg.innerHTML='<div class="mform"><div class="mhead"><h3>Review and save</h3><button class="x" type="button" aria-label="Close">×</button></div><div class="mbody">'+body+'</div><div class="msg" id="m-msg" role="status"></div>'
+  +'<div class="mfoot">'+(can?(ME?'<button class="go" type="button" id="rs-save">Save '+plural(rows.length,'day')+'</button><span class="note">Saving as '+esc(meP()?meP().name:'you')+'</span>':'<button class="go" type="button" data-open="login">Log in to save</button><span class="note">You need to be logged in on this browser.</span>'):'')+'</div></div>';
+ dlg.querySelector('.x').onclick=()=>{clear();closeModal()};
+ dlg.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{const after=MODALS.login.run;MODALS.login.run=async()=>{await after();MODALS.login.run=after;saveFromLink()};openModal('login')});
+ const sv=$('#rs-save');if(sv)sv.onclick=async()=>{sv.disabled=true;modalMsg('Saving…');
+  try{const j2=await api('report',{store:u,rows:rows.map(r=>Object.fromEntries(COLS.map(c=>[c,r[c]])))});clear();
+   modalMsg('Saved ✓ '+plural(j2.days,'day')+' for '+j2.store+(j2.replaced?' ('+j2.replaced+' corrected)':'')+' · net profit '+usd(j2.profit)+'.');sv.remove();await reload()}
+  catch(err){modalMsg(err.message,true);sv.disabled=false}};
+ if(!dlg.open)dlg.showModal();
+}
 function prefillFromLink(){
  const q=new URLSearchParams(location.search).get('report');if(!q)return;
  const v=q.split(',').map(x=>x.trim().replace(/[$]/g,'')),m=$('#d-msg');
@@ -731,7 +755,7 @@ async function reload(){await fetchData();render();renderMe();renderAcct();rende
  route();tipify();
  try{
   await fetchData();await restoreSession();
-  render();renderMe();renderAcct();renderSetup();setupLinks();setupChat();
+  render();renderMe();renderAcct();renderSetup();setupLinks();setupChat();saveFromLink();
   const last=Object.values(ROWS).flat().map(r=>r.date).sort().pop();
   $('#upd').textContent=last?'Latest numbers: '+nice(last)+'. Profits are self-reported; every report is listed under Recent reports.':'No numbers reported yet.';
  }catch(e){$('#board').innerHTML='<li class="empty">Couldn\'t load the scoreboard. Refresh in a minute.</li>';console.error(e)}
