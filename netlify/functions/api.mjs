@@ -13,6 +13,9 @@
 //   GET  admin/pending                        -> signups waiting
 //   POST admin/approve {username} | admin/decline {username}
 //   POST admin/reset {player}                 -> new one-time setup link (forgotten password)
+// Chat
+//   GET  chat?since=<ms>                      league chat messages (newest 200)
+//   POST chat     (auth) {text}              post a message
 // League
 //   GET  data                                 everything the scoreboard needs (no secrets)
 //   POST report   (auth) {store, rows}        or text/csv body with ?store=
@@ -325,6 +328,21 @@ async function admin(s, base, a, route, b) {
   throw new Bad("Not found", 404);
 }
 
+async function chatPost(s, base, entry) {
+  const chat = await getJ(s, "chat", []);
+  chat.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), ...entry });
+  await s.setJSON("chat", chat.slice(-500));
+}
+async function chat(s, base, a, b) {
+  const text = clean(b.text, 500);
+  if (!text) throw new Bad("Type a message first.");
+  const chatLog = await getJ(s, "chat", []);
+  const mine = chatLog.filter((m) => m.pid === a.pid);
+  if (mine.length && Date.now() - mine[mine.length - 1].at < 600) throw new Bad("Slow down a sec.", 429);
+  await chatPost(s, base, { pid: a.pid, text });
+  return json({ ok: true });
+}
+
 async function report(s, base, a, body) {
   const username = String(body.store || "").toLowerCase();
   const own = ownerOf(base, username);
@@ -343,7 +361,10 @@ async function report(s, base, a, body) {
   log.unshift({ store: username, by: base.players[a.pid].name, byId: a.pid, from: days[0], to: days[days.length - 1], days: rows.length,
     profit: Math.round(profit * 100) / 100, replaced, at: new Date().toISOString().slice(0, 19) + "Z" });
   await s.setJSON("log", log.slice(0, 300));
-  return json({ ok: true, store: own.s.name, days: rows.length, replaced, profit: Math.round(profit * 100) / 100 });
+  const p2 = Math.round(profit * 100) / 100, who2 = own.p.name;
+  await chatPost(s, base, { pid: own.pid, system: true,
+    text: `${who2} logged ${rows.length === 1 ? days[0] : rows.length + " days (" + days[0] + " to " + days[days.length - 1] + ")"} for ${own.s.name}: ${p2 < 0 ? "-" : "+"}$${Math.abs(p2).toFixed(2)}${replaced ? " (correction)" : ""}` });
+  return json({ ok: true, store: own.s.name, days: rows.length, replaced, profit: p2 });
 }
 
 async function addStore(s, base, extraStores, a, b) {
@@ -372,6 +393,11 @@ export default async (req) => {
     }
     const { base, extraStores } = await loadLeague(url, s);
     if (req.method === "GET" && route === "data") return await routeData(s, base);
+    if (req.method === "GET" && route === "chat") {
+      const since = Number(url.searchParams.get("since") || 0);
+      const all = await getJ(s, "chat", []);
+      return json({ ok: true, messages: (since ? all.filter((m) => m.at > since) : all).slice(-200), now: Date.now() });
+    }
     if (req.method === "GET" && route === "me") return await me(s, base, await needAuth(req, s));
     if (req.method === "GET" && route === "report") {
       // One day: &date=&revenue=… · Several days: &days=DATE,revenue,costs,fees,refunds,sales,listings;DATE,…
@@ -406,6 +432,7 @@ export default async (req) => {
       case "profile": return await profile(s, await needAuth(req, s), b);
       case "password": return await changePw(s, await needAuth(req, s), b);
       case "report": return await report(s, base, await reportAuth(req, s, url, b), b);
+      case "chat": return await chat(s, base, await needAuth(req, s), b);
       case "aikey": return await aikey(s, await needAuth(req, s), b);
       case "store": return await addStore(s, base, extraStores, await needAuth(req, s), b);
       default:

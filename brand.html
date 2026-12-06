@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drop League · Brand</title>
+<meta name="description" content="The Drop League brand: logo, colours, type, voice and assets.">
+<link rel="icon" type="image/svg+xml" href="mark.svg"><link rel="icon" type="image/png" href="favicon.png">
+<meta property="og:title" content="Drop League · Brand"><meta property="og:image" content="https://drop-league.netlify.app/og.png">
+<meta name="theme-color" content="#0b0e16">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Rubik+Mono+One&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b0e16;--panel:#131826;--panel2:#1a2133;--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.16);--ink:#eef1f7;--mute:#8d96ad;--red:#ff6b4a;--teal:#3ad1c5;--gold:#f5c451;--r:14px}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;background:radial-gradient(1200px 500px at 15% -10%,rgba(255,107,74,.14),transparent 60%),radial-gradient(1000px 500px at 95% 0%,rgba(58,209,197,.12),transparent 60%),var(--bg) no-repeat}
+.wrap{max-width:1040px;margin:0 auto;padding:clamp(20px,3.4vw,44px) max(4vw,16px) 64px}
+h1,h2,h3,.disp{font-family:"Rubik Mono One",Archivo,sans-serif;font-weight:400;letter-spacing:.01em}
+h2{font-size:13px;letter-spacing:.08em;color:var(--mute);margin:0 0 16px}
+h3{font-size:17px;margin:0 0 6px}
+a{color:var(--teal);font-weight:700;text-underline-offset:3px}
+.back{color:var(--mute);text-decoration:none;font-weight:700}.back:hover{color:var(--ink)}
+section{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:clamp(18px,3vw,30px);margin:0 0 16px}
+.hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:28px;align-items:center;background:linear-gradient(135deg,var(--panel2),var(--panel));margin-top:18px}
+.hero img{width:clamp(110px,16vw,168px);border-radius:28%;box-shadow:0 24px 60px -20px rgba(255,107,74,.6)}
+.hero h1{margin:0;font-size:clamp(34px,6vw,64px);line-height:1;background:linear-gradient(90deg,#fff 30%,#ffb39f);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{margin:12px 0 0;font-size:clamp(17px,2.2vw,21px);color:#c9cfdd}
+@media(max-width:620px){.hero{grid-template-columns:1fr}}
+.lead{color:#c9cfdd;margin:0 0 18px;max-width:70ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
+.tile{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:16px}
+.logo-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
+.stage{border-radius:12px;border:1px solid var(--line);display:grid;place-items:center;min-height:200px;padding:24px}
+.stage.dark{background:var(--bg)}.stage.light{background:#f3f1ec}
+.lock{display:flex;align-items:center;gap:14px}.lock img{width:64px;border-radius:16px}.lock span{font-family:"Rubik Mono One";font-size:26px}
+.stage.light .lock span{color:#0b0e16}
+.cap{font-size:13px;color:var(--mute);margin-top:8px}
+.sw{border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--panel2)}
+.sw i{display:block;height:84px}.sw div{padding:10px 12px;font-size:13px}.sw b{display:block;font-size:15px}.sw code{color:var(--mute)}
+.type-a{font-family:"Rubik Mono One";font-size:clamp(28px,5vw,48px);line-height:1.05}
+.type-b{font-weight:800;font-size:clamp(30px,5vw,48px);letter-spacing:-.025em;font-variant-numeric:tabular-nums}
+.type-c{font-size:16px;color:#c9cfdd}
+.voice{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
+.say{border-left:3px solid var(--teal);padding:10px 14px;background:var(--panel2);border-radius:8px;margin:8px 0;font-weight:600}
+.no{border-left-color:#ff6b6b;color:#c9cfdd;font-weight:400;text-decoration:line-through;text-decoration-color:rgba(255,107,107,.5)}
+ul.rules{margin:0;padding-left:1.2em;color:#c9cfdd}ul.rules li{margin:6px 0}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{padding:6px 12px;border-radius:999px;font-weight:700;font-size:14px;border:1px solid}
+.dl{display:flex;flex-wrap:wrap;gap:10px}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:999px;background:var(--ink);color:var(--bg);text-decoration:none;font-weight:800}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line2)}
+.mock{display:grid;gap:10px}
+.card-demo{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;position:relative;overflow:hidden}
+.card-demo::before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--pc)}
+.card-demo .n{font-family:"Rubik Mono One";color:var(--pc);font-size:15px}
+.card-demo .m{font-weight:800;font-size:30px;letter-spacing:-.02em}
+.bar{height:8px;border-radius:999px;background:rgba(255,255,255,.07);overflow:hidden;margin-top:8px}.bar i{display:block;height:100%;background:var(--pc);box-shadow:0 0 12px var(--pc)}
+footer{color:var(--mute);font-size:13px;margin-top:24px}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <a class="back" href="/">← Back to the scoreboard</a>
+
+ <section class="hero">
+  <img src="mark.svg" alt="Drop League logo: a cardboard box dropping in">
+  <div><h1>Drop League</h1><p>First to $10,000 profit wins. Loser pays the tab.</p></div>
+ </section>
+
+ <section>
+  <h2>The idea</h2>
+  <p class="lead">Drop League is a head-to-head race between friends building Dropanion eBay stores. It should feel like a night at the arcade: dark room, bright scoreboard, two fighters, one winner. Calm surfaces, loud numbers. Color only shows up when it means something: who's who, and what's been won.</p>
+  <div class="grid">
+   <div class="tile"><h3>Competitive</h3><p class="cap" style="margin:0">Every screen answers "who's winning?" first.</p></div>
+   <div class="tile"><h3>Honest</h3><p class="cap" style="margin:0">Real profit after every cost. No vanity numbers.</p></div>
+   <div class="tile"><h3>Fun</h3><p class="cap" style="margin:0">Trash talk, badges, pixel fighters. It's a game, not a spreadsheet.</p></div>
+  </div>
+ </section>
+
+ <section>
+  <h2>Logo</h2>
+  <p class="lead">The mark is a cardboard box mid-drop: the product, the hustle, and the "drop" in the name. It always sits on its dark rounded tile. Next to it, the wordmark is set in Rubik Mono One.</p>
+  <div class="logo-row">
+   <div><div class="stage dark"><div class="lock"><img src="mark.svg" alt=""><span>DROP LEAGUE</span></div></div><div class="cap">Primary lockup on Night</div></div>
+   <div><div class="stage light"><div class="lock"><img src="mark.svg" alt=""><span>DROP LEAGUE</span></div></div><div class="cap">On light backgrounds, keep the dark tile</div></div>
+  </div>
+  <ul class="rules" style="margin-top:16px">
+   <li>Keep clear space around the mark equal to the height of the motion lines.</li>
+   <li>Don't recolor the box, stretch the tile, or remove the motion lines.</li>
+   <li>Smallest size: 20 px (favicon). Below 32 px, the mark goes alone, without the wordmark.</li>
+  </ul>
+ </section>
+
+ <section>
+  <h2>Color</h2>
+  <p class="lead">Night and two panel shades carry the page. Coral is the brand color and Player 1. Teal is Player 2 and anything you can tap. Gold is reserved for wins: claimed milestones, earned badges, the champion.</p>
+  <div class="grid">
+   <div class="sw"><i style="background:#0b0e16"></i><div><b>Night</b><code>#0B0E16</code><br>Background</div></div>
+   <div class="sw"><i style="background:#131826"></i><div><b>Panel</b><code>#131826</code><br>Cards</div></div>
+   <div class="sw"><i style="background:#1a2133"></i><div><b>Panel 2</b><code>#1A2133</code><br>Inner cards, inputs</div></div>
+   <div class="sw"><i style="background:#eef1f7"></i><div><b>Ink</b><code>#EEF1F7</code><br>Text</div></div>
+   <div class="sw"><i style="background:#8d96ad"></i><div><b>Mute</b><code>#8D96AD</code><br>Labels, secondary</div></div>
+   <div class="sw"><i style="background:#ff6b4a"></i><div><b>Coral</b><code>#FF6B4A</code><br>Brand · Player 1</div></div>
+   <div class="sw"><i style="background:#3ad1c5"></i><div><b>Teal</b><code>#3AD1C5</code><br>Player 2 · links, focus</div></div>
+   <div class="sw"><i style="background:#f5c451"></i><div><b>Gold</b><code>#F5C451</code><br>Wins only</div></div>
+  </div>
+  <h3 style="margin-top:22px">Player colors</h3>
+  <p class="cap" style="margin:0 0 10px">Each player keeps one color everywhere: name, card edge, progress bar, chart line, chat bubble. New players get the next one in order.</p>
+  <div class="chips">
+   <span class="chip" style="color:#ff6b4a">1 · Coral</span><span class="chip" style="color:#3ad1c5">2 · Teal</span><span class="chip" style="color:#9b8cff">3 · Violet</span><span class="chip" style="color:#7cc4ff">4 · Sky</span><span class="chip" style="color:#6fd07f">5 · Green</span><span class="chip" style="color:#ff8fc8">6 · Pink</span>
+  </div>
+ </section>
+
+ <section>
+  <h2>Type</h2>
+  <div class="grid">
+   <div class="tile"><div class="type-a">DROP</div><div class="cap">Rubik Mono One · headlines, names, section labels. Always caps, always short.</div></div>
+   <div class="tile"><div class="type-b">$1,284.50</div><div class="cap">Archivo 800 · money and stats, tabular numbers, tight tracking.</div></div>
+   <div class="tile"><div class="type-c">Archivo 400–600 · everything you read. Plain sentences, one idea each.</div><div class="cap">Body text</div></div>
+  </div>
+ </section>
+
+ <section>
+  <h2>In use</h2>
+  <div class="mock">
+   <div class="card-demo" style="--pc:#ff6b4a"><div class="n">OWEN</div><div class="m">$604.29</div><div class="bar"><i style="width:6%"></i></div></div>
+   <div class="card-demo" style="--pc:#3ad1c5"><div class="n">TATE</div><div class="m">$203.03</div><div class="bar"><i style="width:2%"></i></div></div>
+  </div>
+ </section>
+
+ <section>
+  <h2>Voice</h2>
+  <p class="lead">Talk like a friend keeping score: short, a little cocky, numbers first. Explain beginner terms in plain words, never in jargon.</p>
+  <div class="voice">
+   <div><h3>Say</h3><div class="say">Owen leads by $401.26.</div><div class="say">Tate took the day.</div><div class="say">Logged Dec 3: +$23.69.</div></div>
+   <div><h3>Don't say</h3><div class="say no">Congratulations on your outstanding performance metrics!</div><div class="say no">Player 1 is currently in a leading position.</div><div class="say no">Your submission was processed successfully.</div></div>
+  </div>
+ </section>
+
+ <section>
+  <h2>Assets</h2>
+  <div class="dl">
+   <a class="btn" href="mark.svg" download>Logo mark (SVG)</a>
+   <a class="btn ghost" href="mark.png" download>Logo mark (PNG, 1024)</a>
+   <a class="btn ghost" href="og.png" download>Link preview (1200×630)</a>
+   <a class="btn ghost" href="group-icon.png" download>Group chat icon</a>
+  </div>
+ </section>
+
+ <footer>Drop League · Season 1 · <a href="/">drop-league.netlify.app</a></footer>
+</div>
+</body>
+</html>

@@ -1,6 +1,6 @@
 /* Drop League scoreboard. Reads data.json, entries/<store>.csv and reports.json; everything shown is computed here. */
 const REPO='felariop-jpg/drop-league',COLS=['date','revenue','costs','fees','refunds','sales','listings'];
-const COLORS=['#ff6b4a','#3ad1c5','#9b8cff','#f5c451','#6fd07f','#ff8fc8'];
+const COLORS=['#ff6b4a','#3ad1c5','#9b8cff','#7cc4ff','#6fd07f','#ff8fc8']; // gold (#f5c451) is reserved for wins
 let D,TZ='America/New_York',ROWS={},LOG=[],W,LP=null,CW=0,ME=null,TOKEN=null,STATIC=false,PL=[];
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -357,6 +357,50 @@ function renderSetup(){
  $('#setup-edit').onclick=()=>{SETUP_EDIT=true;renderSetup()};
 }
 
+/* ---------- league chat ---------- */
+let CHAT=[],CHAT_AT=0,CHAT_T=null,CHAT_BUSY=false;
+const chatSeen=()=>{try{return +localStorage.getItem('dl-chat-seen')||0}catch(e){return 0}};
+function markChatSeen(){const last=CHAT.length?CHAT[CHAT.length-1].at:0;try{localStorage.setItem('dl-chat-seen',String(last))}catch(e){}renderChatBadge()}
+function renderChatBadge(){const t=$('#t-chat');if(!t)return;const seen=chatSeen();
+ const n=CHAT.filter(m=>m.at>seen&&!(ME&&m.pid===ME.player&&!m.system)).length;
+ let b=t.querySelector('.cbadge');if(!n){if(b)b.remove();return}
+ if(!b){b=document.createElement('span');b.className='cbadge';t.appendChild(b)}b.textContent=n>9?'9+':n;b.setAttribute('aria-label',n+' new messages')}
+async function loadChat(){
+ if(CHAT_BUSY||STATIC)return;CHAT_BUSY=true;
+ try{const r=await fetch('/api/chat?since='+CHAT_AT);if(!r.ok)throw 0;const j=await r.json();
+  if(j.messages.length){const ids=new Set(CHAT.map(m=>m.id));j.messages.forEach(m=>{if(!ids.has(m.id))CHAT.push(m)});CHAT.sort((a,b)=>a.at-b.at);CHAT_AT=CHAT[CHAT.length-1].at;
+   if(location.hash==='#chat'){renderChat(true);if(!document.hidden)markChatSeen()}else renderChatBadge()}
+  else if(!$('#chat-list').dataset.ready)renderChat(true);
+ }catch(e){}finally{CHAT_BUSY=false}}
+function chatLoop(){clearTimeout(CHAT_T);const fast=location.hash==='#chat'&&!document.hidden;CHAT_T=setTimeout(async()=>{await loadChat();chatLoop()},fast?6000:45000)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){loadChat();chatLoop();if(location.hash==='#chat')markChatSeen()}});
+const chatTime=ms=>new Date(ms).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+function renderChat(scroll){
+ const el=$('#chat-list');if(!el)return;el.dataset.ready=1;
+ const near=el.scrollHeight-el.scrollTop-el.clientHeight<120;
+ if(!CHAT.length)el.innerHTML='<div class="chat-empty">No messages yet. Open with some trash talk.</div>';
+ else{let prev=null,html='';
+  CHAT.forEach(m=>{const p=PL.find(x=>x.id===m.pid)||{id:m.pid,name:m.pid,color:'var(--mute)',pr:{}};
+   const day=new Date(m.at).toDateString();if(!prev||new Date(prev.at).toDateString()!==day)html+='<div class="chat-day">'+new Date(m.at).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})+'</div>';
+   if(m.system){html+='<div class="chat-sys"><span style="color:'+p.color+'">●</span> '+linkify(m.text)+' <time>'+chatTime(m.at).split(', ').pop()+'</time></div>';prev=null;prev={at:m.at};return}
+   const mine=ME&&m.pid===ME.player,grouped=prev&&prev.pid===m.pid&&!prev.system&&m.at-prev.at<5*60e3;
+   html+='<div class="msg-row'+(mine?' mine':'')+(grouped?' grouped':'')+'" style="--pc:'+p.color+'">'
+    +(grouped?'<span class="av-space"></span>':'<a href="#u/'+p.id+'" class="av" aria-label="'+esc(p.name)+'">'+face(p,'mini')+'</a>')
+    +'<div class="bubble">'+(grouped?'':'<div class="who"><a href="#u/'+p.id+'" class="plink" style="color:'+p.color+'">'+esc(p.name)+'</a> <time>'+chatTime(m.at)+'</time></div>')
+    +'<div class="txt">'+linkify(m.text)+'</div></div></div>';prev=m});
+  el.innerHTML=html}
+ if(scroll||near)el.scrollTop=el.scrollHeight;
+ const f=$('#chat-f'),inp=$('#chat-in');
+ if(!ME){f.classList.add('locked');inp.disabled=true;inp.placeholder='Log in to chat';}else{f.classList.remove('locked');inp.disabled=false;inp.placeholder='Talk your talk…'}
+}
+function setupChat(){
+ const f=$('#chat-f'),inp=$('#chat-in');if(!f||f.dataset.on)return;f.dataset.on=1;
+ f.onsubmit=async e=>{e.preventDefault();if(!ME){openModal('login');return}const t=inp.value.trim();if(!t)return;
+  inp.disabled=true;try{await api('chat',{text:t});inp.value='';await loadChat();renderChat(true);markChatSeen()}catch(err){toast(err.message)}finally{inp.disabled=false;inp.focus()}};
+ f.addEventListener('click',()=>{if(!ME)openModal('login')});
+ loadChat();chatLoop();
+}
+
 /* ---------- AI modes on the Submit tab ---------- */
 const SITE=location.origin+'/';
 let AIKEY=null;try{AIKEY=localStorage.getItem('dl-aikey')}catch(e){}
@@ -484,9 +528,9 @@ function send(title,u,rows,m){
   document.querySelectorAll('.filled').forEach(e=>e.classList.remove('filled'));reload()}).catch(err=>{m.className='msg err';m.textContent=err.message})}
 
 /* tabs */
-function route(){const h=location.hash,v=h==='#submit'?'sub':h==='#badges'?'bd':h.startsWith('#u/')?'pf':'sb';
- for(const k of ['sb','bd','sub','pf']){$('#v-'+k).hidden=k!==v;const t=$('#t-'+k);if(t)t.setAttribute('aria-current',k===v?'page':'false')}
- if(v==='sb'&&LP)chart(LP);if(v==='pf'&&D)renderProfile()}
+function route(){const h=location.hash,v=h==='#submit'?'sub':h==='#badges'?'bd':h==='#chat'?'chat':h.startsWith('#u/')?'pf':'sb';
+ for(const k of ['sb','bd','chat','sub','pf']){$('#v-'+k).hidden=k!==v;const t=$('#t-'+k);if(t)t.setAttribute('aria-current',k===v?'page':'false')}
+ if(v==='sb'&&LP)chart(LP);if(v==='pf'&&D)renderProfile();if(v==='chat'&&D){renderChat(true);markChatSeen();loadChat();chatLoop()}}
 addEventListener('hashchange',()=>{route();scrollTo(0,0)});
 let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{const w=$('#chart').clientWidth;if(LP&&w&&w!==CW)chart(LP)},150)});
 
@@ -510,7 +554,7 @@ async function restoreSession(){
 }
 function saveSession(j){TOKEN=j.token;try{localStorage.setItem('dl-token',j.token);localStorage.removeItem('dl-key')}catch(e){}}
 function logout(expired){TOKEN=null;ME=null;try{localStorage.removeItem('dl-token')}catch(e){}
- formsReady=false;if(D){render();renderMe();renderAcct();renderSetup();renderKeyboxes();updPrompts()}
+ formsReady=false;if(D){render();renderMe();renderAcct();renderSetup();renderKeyboxes();updPrompts();renderChat()}
  if(expired)toast('You were logged out. Log in again.')}
 function toast(t){let el=$('#toast');if(!el){el=document.createElement('div');el.id='toast';el.setAttribute('role','status');document.body.appendChild(el)}
  el.textContent=t;el.classList.add('on');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('on'),3200)}
@@ -655,7 +699,7 @@ async function fetchData(){
  catch(e){STATIC=true;D=await (await fetch('data.json'+bust)).json();ROWS={};LOG=[];allStores().forEach(s=>ROWS[s.username]=[])}
  TZ=D.settings.tz||TZ;
 }
-async function reload(){await fetchData();render();renderMe();renderAcct();renderSetup();renderKeyboxes();updPrompts();
+async function reload(){await fetchData();render();renderMe();renderAcct();renderSetup();renderKeyboxes();updPrompts();renderChat();loadChat();
  const last=Object.values(ROWS).flat().map(r=>r.date).sort().pop();
  $('#upd').textContent=last?'Latest numbers: '+nice(last)+'. Profits are self-reported; every report is listed under Recent reports.':'No numbers reported yet.'}
 
@@ -664,7 +708,7 @@ async function reload(){await fetchData();render();renderMe();renderAcct();rende
  route();tipify();
  try{
   await fetchData();await restoreSession();
-  render();renderMe();renderAcct();renderSetup();setupLinks();
+  render();renderMe();renderAcct();renderSetup();setupLinks();setupChat();
   const last=Object.values(ROWS).flat().map(r=>r.date).sort().pop();
   $('#upd').textContent=last?'Latest numbers: '+nice(last)+'. Profits are self-reported; every report is listed under Recent reports.':'No numbers reported yet.';
  }catch(e){$('#board').innerHTML='<li class="empty">Couldn\'t load the scoreboard. Refresh in a minute.</li>';console.error(e)}

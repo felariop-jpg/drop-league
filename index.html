@@ -7,7 +7,7 @@
 <script>(function(){var N="https://drop-league.netlify.app/";if(location.hostname==="felariop-jpg.github.io"&&N.indexOf("__")<0){location.replace(N+location.search+location.hash)}})();</script>
 <title>Drop League · Race to $10K</title>
 <meta name="description" content="Owen vs Tate: first to $10,000 net profit on eBay. Loser pays the tab.">
-<link rel="icon" type="image/png" href="favicon.png"><link rel="alternate" type="text/plain" href="/llms.txt" title="Guide for AI agents"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/svg+xml" href="mark.svg"><link rel="icon" type="image/png" href="favicon.png"><link rel="alternate" type="text/plain" href="/llms.txt" title="Guide for AI agents"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta property="og:title" content="Drop League · Race to $10K"><meta property="og:description" content="First to $10,000 net profit on eBay wins. Loser pays the tab.">
 <meta property="og:image" content="https://drop-league.netlify.app/og.png"><meta property="og:url" content="https://drop-league.netlify.app/"><meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -39,7 +39,8 @@ h2{font-size:13px;line-height:1.2;margin:0 0 14px;color:var(--mute);letter-spaci
 .tabs a{font-weight:700;text-decoration:none;color:var(--mute);padding:8px 18px;min-height:40px;display:inline-flex;align-items:center;justify-content:center;border-radius:999px;transition:color .2s,background .2s}
 .tabs a:hover{color:var(--ink)}
 .tabs a[aria-current=page]{background:var(--ink);color:var(--bg)}
-@media(max-width:600px){.tabs{display:flex}.tabs a{flex:1 1 0;padding:8px 6px}.tabs .lg{display:none}}
+.tabs .sm{display:none}
+@media(max-width:600px){.tabs{display:flex}.tabs a{flex:1 1 0;padding:8px 6px}.tabs .lg{display:none}.tabs .sm{display:inline}}
 a:focus-visible,button:focus-visible,input:focus,select:focus{outline:2px solid var(--teal);outline-offset:2px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:clamp(16px,2.4vw,24px);margin-bottom:16px}
 /* race banner */
@@ -187,6 +188,34 @@ details.card.guide[open]>summary{margin-bottom:12px}
 .gaps{display:grid;gap:6px;margin:0 0 14px}
 .gap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;padding:9px 14px;border-radius:10px;background:var(--panel2);border-left:3px solid var(--gold);font-size:14px}
 .gap.ok{border-left-color:var(--teal);color:var(--mute)}.gap span{color:#c9cfdd}
+/* chat */
+.tabs a{position:relative}
+.cbadge{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--red);color:#1a0d08;font:800 11px/18px Archivo,sans-serif;text-align:center;box-shadow:0 0 0 2px var(--bg)}
+.chat{display:flex;flex-direction:column;padding:0;overflow:hidden;height:min(72vh,720px)}
+.chat-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px;padding:16px 20px;border-bottom:1px solid var(--line)}
+.chat-list{flex:1;overflow-y:auto;padding:12px 16px 16px;display:flex;flex-direction:column;gap:2px;overscroll-behavior:contain}
+.chat-empty{margin:auto;color:var(--mute);font-weight:600}
+.chat-day{align-self:center;font-size:12px;font-weight:700;color:var(--mute);margin:14px 0 8px;padding:3px 10px;border-radius:999px;background:var(--panel2)}
+.chat-sys{align-self:center;max-width:90%;font-size:13px;color:#c9cfdd;background:rgba(255,255,255,.03);border:1px dashed var(--line2);border-radius:10px;padding:6px 12px;margin:6px 0;text-align:center}
+.chat-sys time,.who time{color:var(--mute);font-size:11px;font-weight:600;margin-left:6px}
+.msg-row{display:flex;gap:10px;align-items:flex-end;margin-top:10px;max-width:86%}.msg-row.grouped{margin-top:2px}
+.msg-row.mine{align-self:flex-end;flex-direction:row-reverse}
+.av,.av-space{width:30px;flex:none}.av .mini{display:grid}
+.bubble{background:var(--panel2);border:1px solid var(--line);border-radius:16px 16px 16px 4px;padding:8px 12px;min-width:0}
+.mine .bubble{background:color-mix(in srgb,var(--pc) 18%,var(--panel2));border-color:color-mix(in srgb,var(--pc) 35%,transparent);border-radius:16px 16px 4px 16px}
+.who{font-size:13px;font-weight:800;margin-bottom:2px}.mine .who{text-align:right}
+.txt{font-size:15px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
+.chat-f{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line);background:var(--panel)}
+.chat-f input{margin:0;border-radius:999px;padding:10px 16px}
+.chat-f.locked{cursor:pointer}.chat-f.locked input{pointer-events:none;opacity:.6}
+@media(max-width:600px){.chat{height:calc(100dvh - 260px);min-height:380px}.msg-row{max-width:94%}}
+/* brand */
+.brandlock{display:flex;align-items:center;gap:14px;text-decoration:none;color:inherit}
+.logo-mark{width:56px;height:56px;border-radius:14px;flex:none;box-shadow:0 10px 30px -12px rgba(255,107,74,.6)}
+@media(max-width:600px){.logo-mark{width:44px;height:44px;border-radius:11px}.brandlock{gap:10px}}
+.foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:28px;padding-top:18px;border-top:1px solid var(--line);font-size:13px;color:var(--mute)}
+.foot img{border-radius:6px}.foot a{color:var(--mute);font-weight:600}.foot a:hover{color:var(--ink)}
+.foot span{margin-right:auto}
 /* accounts */
 .topr{display:flex;flex-direction:column;align-items:flex-end;gap:10px}
 @media(max-width:700px){.topr{flex-direction:row-reverse;width:100%;justify-content:space-between;align-items:center}}
@@ -249,8 +278,8 @@ dialog#modal::backdrop{background:rgba(5,7,12,.7);backdrop-filter:blur(4px)}
 </head>
 <body>
 <section class="band"><div class="wrap">
- <div class="top"><div><h1>Drop League</h1><div class="meta" id="season">Race to $10,000 net profit · loading…</div></div><div class="topr"><div id="acct" class="acct"></div><div class="stake" id="stake" hidden></div></div></div>
- <nav class="tabs"><a href="#scoreboard" id="t-sb">Scoreboard</a><a href="#badges" id="t-bd">Badges</a><a href="#submit" id="t-sub">Submit<span class="lg">&nbsp;numbers</span></a></nav>
+ <div class="top"><a class="brandlock" href="#scoreboard" aria-label="Drop League home"><img class="logo-mark" src="mark.svg" alt="" width="56" height="56"><div><h1>Drop League</h1><div class="meta" id="season">Race to $10,000 net profit · loading…</div></div></a><div class="topr"><div id="acct" class="acct"></div><div class="stake" id="stake" hidden></div></div></div>
+ <nav class="tabs"><a href="#scoreboard" id="t-sb"><span class="lg">Scoreboard</span><span class="sm">Board</span></a><a href="#badges" id="t-bd">Badges</a><a href="#chat" id="t-chat">Chat</a><a href="#submit" id="t-sub">Submit<span class="lg">&nbsp;numbers</span></a></nav>
 
  <div id="v-sb">
   <div id="winner"></div>
@@ -278,6 +307,14 @@ dialog#modal::backdrop{background:rgba(5,7,12,.7);backdrop-filter:blur(4px)}
  </div>
 
  <div id="v-pf" hidden></div>
+
+ <div id="v-chat" hidden>
+  <div class="card chat">
+   <div class="chat-head"><h2 style="margin:0">League chat</h2><span class="note">Trash talk lives here. Reports post automatically.</span></div>
+   <div id="chat-list" class="chat-list" aria-live="polite"></div>
+   <form id="chat-f" class="chat-f" autocomplete="off"><label class="sr" for="chat-in">Message</label><input id="chat-in" maxlength="500" placeholder="Talk your talk…" enterkeyhint="send"><button class="go" type="submit">Send</button></form>
+  </div>
+ </div>
 
  <div id="v-bd" hidden>
   <div class="card race" id="bd-sum"></div>
@@ -383,6 +420,7 @@ dialog#modal::backdrop{background:rgba(5,7,12,.7);backdrop-filter:blur(4px)}
   <form name="join" method="POST" data-netlify="true" netlify-honeypot="company" hidden><input name="company"><input name="name"><input name="ebay"><input name="day1"><input name="contact"></form>
  </div>
  <p class="note" id="upd" style="margin-top:18px"></p>
+ <footer class="foot"><img src="mark.svg" alt="" width="22" height="22"><span><b>Drop League</b> · Season 1 · First to $10K wins</span><a href="brand.html">Brand</a><a href="llms.txt">For AI agents</a></footer>
 </div></section>
 <div id="tipbox" role="tooltip"></div>
 <dialog id="modal" aria-label="Account"></dialog>
