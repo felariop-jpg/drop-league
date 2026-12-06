@@ -228,7 +228,8 @@ async function signup(s, base, b) {
 async function me(s, base, a) {
   const p = base.players[a.pid];
   return json({ ok: true, player: a.pid, username: a.username, name: p?.name, admin: isAdmin(base, a.pid), profile: await publicProfile(s, a.pid),
-    aiKey: a.user.aiKey ? { hint: a.user.aiKeyHint, made: a.user.aiKeyMade } : null });
+    aiKey: a.user.aiKey ? { hint: a.user.aiKeyHint, made: a.user.aiKeyMade } : null,
+    setup: (await getJ(s, "profiles/" + a.pid, {})).setup || null });
 }
 async function aikey(s, a, b) {
   if (a.user.aiKey) await s.delete("aikeys/" + a.user.aiKey);
@@ -248,6 +249,20 @@ async function profile(s, a, b) {
   if ("name" in b) pr.name = clean(b.name, 30) || null;
   if ("bio" in b) pr.bio = clean(b.bio, 280);
   if ("trash" in b) pr.trash = clean(b.trash, 80);
+  if (b.setup && typeof b.setup === "object") {
+    // Private: how this player sends numbers (shown only to them, used to build their AI prompts).
+    const s0 = b.setup, pick = (v, ok) => (ok.includes(v) ? v : null);
+    pr.setup = {
+      ai: pick(s0.ai, ["claude-chrome", "claude", "grok", "chatgpt", "other", "manual"]),
+      profile: pick(s0.profile, ["yes", "no", "unsure"]),
+      ext: pick(s0.ext, ["yes", "no", "unsure"]),
+      email: clean(s0.email, 120),
+      mailConnected: pick(s0.mailConnected, ["yes", "no", "unsure"]),
+      handFulfill: pick(s0.handFulfill, ["amazon", "other", "rarely"]),
+      time: /^\d{2}:\d{2}$/.test(s0.time || "") ? s0.time : "09:00",
+      done: todayET(),
+    };
+  }
   if (b.removePhoto) { pr.photo = null; await s.delete("photos/" + a.pid); }
   if (b.photo) {
     const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(b.photo));

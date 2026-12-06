@@ -307,22 +307,77 @@ function fillForms(P){
   api('store',{player:pid,name,username:user,start}).then(j=>{m.className='msg';m.textContent='Added '+j.name+'. '+j.player+' now has '+plural(j.count,'store')+' in the race.';
    $('#s-name').value='';$('#s-user').value='';formsReady=false;reload()}).catch(err=>{m.className='msg err';m.textContent=err.message})};
 }
+/* ---------- first-time setup questionnaire (private to each player) ---------- */
+let SETUP_EDIT=false;
+const SQ=[
+ ['ai','Which AI will send your numbers?',[['claude-chrome','Claude + Claude in Chrome (recommended)'],['claude','Claude, no Chrome extension yet'],['grok','Grok'],['chatgpt','ChatGPT'],['manual','None, I\'ll type them in']]],
+ ['profile','Do you have a Chrome profile signed in to your store\'s eBay?',[['yes','Yes'],['no','No'],['unsure','Not sure']]],
+ ['ext','Is Claude in Chrome installed in that profile?',[['yes','Yes'],['no','No'],['unsure','Not sure']],s=>s.ai==='claude-chrome'||s.ai==='claude'],
+ ['email','Which email gets your Amazon order emails?','email'],
+ ['mailConnected','Is that email connected to your AI (Gmail connector)?',[['yes','Yes'],['no','No'],['unsure','Not sure']],s=>s.ai!=='manual'],
+ ['handFulfill','When Dropanion flags an order, where do you usually buy it?',[['amazon','Amazon, by hand'],['other','Sometimes Walmart, Target, etc.'],['rarely','Hasn\'t happened yet']]],
+ ['time','What time should the daily run happen? (US Eastern)','time',s=>s.ai!=='manual']
+];
+function setupForm(s){
+ s=s||{ai:'claude-chrome',profile:'yes',ext:'unsure',email:'',mailConnected:'unsure',handFulfill:'amazon',time:'09:00'};
+ return '<form id="setup-f" class="setupf"><div class="sq-head"><h2 style="margin:0">Quick setup</h2><span class="note">7 questions · 1 minute · only you see this</span></div>'
+  +'<p class="lead2" style="margin-top:8px">Your answers tailor the AI prompts to how you actually run your store, and show you what still needs connecting.</p>'
+  +SQ.map(([k,q,opts,show])=>'<fieldset class="sq" data-k="'+k+'"'+(show&&!show(s)?' hidden':'')+'><legend>'+q+'</legend>'
+   +(opts==='email'?'<input type="email" name="email" value="'+esc(s.email||'')+'" placeholder="you@gmail.com" autocomplete="email">'
+   :opts==='time'?'<input type="time" name="time" value="'+esc(s.time||'09:00')+'">'
+   :'<div class="opts">'+opts.map(([v,l])=>'<label class="opt"><input type="radio" name="'+k+'" value="'+v+'"'+(s[k]===v?' checked':'')+'><span>'+l+'</span></label>').join('')+'</div>')
+   +'</fieldset>').join('')
+  +'<div class="copyrow"><button class="go" type="submit">Save setup</button>'+(ME&&ME.setup?'<button class="pill ghost" type="button" id="setup-cancel">Cancel</button>':'')+'<span class="msg" id="setup-msg" role="status"></span></div></form>'}
+function readSetup(){const f=$('#setup-f'),o={};SQ.forEach(([k,,opts])=>{if(opts==='email'||opts==='time')o[k]=f.elements[k].value.trim();else{const c=f.querySelector('input[name="'+k+'"]:checked');o[k]=c?c.value:null}});return o}
+function checklist(s){
+ const items=[],yes=v=>v==='yes';
+ const hasKey=!!(AIKEY&&ME&&ME.aiKey&&AIKEY.endsWith(ME.aiKey.hint));
+ if(s.ai==='manual'){items.push([true,'Using <b>Do it myself</b>. You can switch to an AI anytime by editing your setup.']);return items}
+ if(s.ai==='grok'||s.ai==='chatgpt')items.push([false,'<b>'+(s.ai==='grok'?'Grok':'ChatGPT')+' can\'t get into your signed-in eBay Seller Hub</b>, which is where the sales and fees come from. Use Claude with Claude in Chrome for automatic reports, or use Do it myself.']);
+ items.push([yes(s.profile),yes(s.profile)?'Chrome profile signed in to your store\'s eBay':'<b>Make a Chrome profile for your store</b> and sign in to its eBay there (the Dropanion course sets one up per store).']);
+ if(s.ai==='claude'||s.ai==='claude-chrome')items.push([yes(s.ext),yes(s.ext)?'Claude in Chrome installed in that profile':'<b>Install Claude in Chrome in that same profile</b> (Chrome Web Store), so Claude can read eBay Seller Hub. Extensions are per profile.']);
+ items.push([!!s.email&&yes(s.mailConnected),s.email&&yes(s.mailConnected)?'Amazon order emails ('+esc(s.email)+') connected':'<b>Connect '+(s.email?esc(s.email):'the email that gets your Amazon orders')+' to Claude</b> with the Gmail connector (in Claude\'s connector settings). That\'s where the AI finds what you paid. Claude can\'t open Amazon.com itself.']);
+ items.push([hasKey,hasKey?'AI key made on this device':'<b>Make your AI key</b> (below) so the AI can save without logging in.']);
+ return items}
+function renderSetup(){
+ const el=$('#setup');if(!el)return;
+ if(!ME||STATIC){el.innerHTML='';el.hidden=true;const sg=document.querySelector('.seg');if(sg&&sg.hidden){sg.hidden=false;setMode('ai1')}return}
+ el.hidden=false;const s=ME.setup;const hideModes=!s||SETUP_EDIT;document.querySelector('.seg').hidden=hideModes;['ai1','ai2','self'].forEach(k=>{if(hideModes)$('#m-'+k).hidden=true});if(!hideModes&&[...document.querySelectorAll('.mode')].every(x=>x.hidden)){let m=s.ai==='manual'?'self':'ai2';try{m=localStorage.getItem('dl-mode')||m}catch(e){}setMode(m)}
+ if(!s||SETUP_EDIT){el.className='card setup';el.innerHTML=setupForm(s);
+  const f=$('#setup-f');
+  f.addEventListener('change',()=>{const cur=readSetup();SQ.forEach(([k,,,show])=>{const fs=f.querySelector('[data-k="'+k+'"]');if(show)fs.hidden=!show(cur)})});
+  f.onsubmit=async e=>{e.preventDefault();const m=$('#setup-msg');m.className='msg';m.textContent='Saving…';
+   try{const o=readSetup();await api('profile',{setup:o});ME=await api('me');SETUP_EDIT=false;$('#s2-time').value=o.time||'09:00';$('#s2-agent').value=(o.ai==='grok'||o.ai==='chatgpt')?'cloud':'claude';renderSetup();updPrompts();renderKeyboxes();
+    setMode(o.ai==='manual'?'self':'ai2');toast('Setup saved. Your prompts are tailored now.')}catch(err){m.className='msg err';m.textContent=err.message}};
+  const c=$('#setup-cancel');if(c)c.onclick=()=>{SETUP_EDIT=false;renderSetup()};return}
+ const items=checklist(s),left=items.filter(i=>!i[0]).length;
+ el.className='card setup done';
+ el.innerHTML='<div class="sq-head"><h2 style="margin:0">'+(left?'Your setup · '+left+' thing'+(left>1?'s':'')+' left':'Your setup · all set ✓')+'</h2><button class="lnk" type="button" id="setup-edit">Edit answers</button></div>'
+  +'<ul class="check">'+items.map(([ok,t])=>'<li class="'+(ok?'ok':'todo')+'"><span aria-hidden="true">'+(ok?'✓':'○')+'</span><span class="sr">'+(ok?'Done: ':'To do: ')+'</span><span>'+t+'</span></li>').join('')+'</ul>';
+ $('#setup-edit').onclick=()=>{SETUP_EDIT=true;renderSetup()};
+}
+
 /* ---------- AI modes on the Submit tab ---------- */
 const SITE=location.origin+'/';
 let AIKEY=null;try{AIKEY=localStorage.getItem('dl-aikey')}catch(e){}
 const myStores=()=>{const p=meP();return p?p.stores:[]};
 const fillLink=(u,d,key)=>`${SITE}api/report?key=${key}&store=${u}&date=${d}&revenue=REVENUE&costs=COSTS&fees=FEES&refunds=REFUNDS&sales=SALES&listings=LISTINGS`;
 const KEYTXT=()=>AIKEY||'PASTE_YOUR_AI_KEY';
-const DEFS=`   Start from eBay, not Dropanion. eBay has every sale, including flagged orders I fulfilled by hand:
-   a. eBay Seller Hub → Orders (ebay.com/sh/ord): every order placed that day (US Eastern; eBay shows Pacific times) for this eBay account. Skip orders marked Canceled.
-   b. Open each order. Its "What you earned" box shows: Order total, Sales tax, Selling costs (Transaction fees, Ad Fee Standard) and Order earnings.
+function defs(){
+ const s=(ME&&ME.setup)||{},email=s.email||'my email';
+ const other=s.handFulfill==='other'?' Also check Walmart, Target, Home Depot, Lowe\'s and Best Buy order emails, since I sometimes buy substitutes there.':'';
+ return `   Start from eBay, not Dropanion. eBay has every sale, including flagged orders I fulfilled by hand:
+   a. eBay Seller Hub → Orders (ebay.com/sh/ord), in my store's Chrome profile: every order placed that day (US Eastern; eBay shows Pacific times). Skip orders marked Canceled.
+   b. Open each order. Its "What you earned" box shows Order total, Sales tax, Selling costs (Transaction fees, Ad Fee Standard) and Order earnings.
       revenue = Order total minus Sales tax
-      fees = revenue minus Order earnings (that covers the transaction fee and the Promoted Listings ad fee)
+      fees = revenue minus Order earnings (covers the transaction fee and the Promoted Listings ad fee)
    c. refunds = money sent back to buyers that day, for any order (status "Refunded", returns, partial refunds). 0 if none.
    d. sales = number of those orders (not counting canceled ones)
-   e. costs = what I paid to buy each of those orders, including tax and shipping. Get it from Dropanion's Profit Dashboard, which logs orders Dropanion fulfilled automatically and any I added with "Add Manual Order". If you can open my Amazon order history (or Walmart/Target for substitutes), you can also match by the buyer's ship-to name there.
-   Only save a day once every order on it has a cost. If any order is still waiting to be fulfilled, or has no cost you can find, do NOT guess and do NOT save that day: list those orders (buyer name, item, eBay order number, and whether it's unshipped or just unmatched) for me instead. The day can be saved later, once they're done.`;
-const RULES=`Rules: only read (Dropanion, eBay, Amazon and my order history at other stores). Never change a listing, order, price or setting, and never message a buyer. If a number is unclear, tell me instead of guessing. If a site asks you to log in, verify a code or solve a captcha, stop and tell me. The links contain my private Drop League key: don't share or post them anywhere.`;
+   e. costs = what I paid to buy each order, from my Amazon order emails in ${email} (use the Gmail connector; don't open amazon.com).
+      Search: from:auto-confirm@amazon.com, from the eBay sale date to 7 days after (flagged orders can be bought days later).
+      Each "Ordered" email shows the ship-to as "FirstName - CITY, ST" and a "Grand Total". Match each eBay order by the buyer's first name and city/state; the Grand Total is the cost. The inbox can also have orders for my other stores, so only use emails that match an order on this store.${other}
+   Only save a day once every order on it has a cost. If an order is still waiting to be bought, or has no matching email, do NOT guess and do NOT save that day: list those orders (buyer name, item, eBay order number, unshipped or unmatched) for me instead. The day can be saved later.`}
+const RULES=`Rules: only read (eBay Seller Hub and my order emails). Never change a listing, order, price or setting, and never message a buyer. If a number is unclear, tell me instead of guessing. If a site asks you to log in, verify a code or solve a captcha, stop and tell me. The links contain my private Drop League key: don't share or post them anywhere.`;
 function promptToday(u,d){
  const st=allStores().find(s=>s.username===u)||{name:u};
  return `Get my Drop League numbers for one day and save them.
@@ -331,7 +386,7 @@ Store: ${st.name} (eBay username: ${u})
 Day: ${d} (${new Date(d+'T12:00:00Z').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'})}, US Eastern time)
 
 1. Work out these numbers for that day:
-${DEFS}
+${defs()}
 2. Live listings: open https://www.ebay.com/usr/${u} and read the number in the search box ("Search all N items").
 3. Save it by opening this link with the numbers filled in (plain numbers, no $ or commas):
    ${fillLink(u,d,KEYTXT())}
@@ -352,7 +407,7 @@ ${list}
 Each run:
 1. See what's already saved: open ${SITE}api/data and look at "entries" for each of my stores (each row has a "date"). List the days from the last 7 days (US Eastern dates, ending yesterday, never before the store's start date) that have no row. Yesterday is always included if it's missing.
 2. For each missing day and store, work out:
-${DEFS}
+${defs()}
    A day that's skipped because of an unmatched order stays missing, so the next run tries it again.
 3. Live listings: for yesterday, open https://www.ebay.com/usr/<eBay username> and read "Search all N items". For older catch-up days use 0 (0 means "unknown", it won't overwrite the count).
 4. Save each day by opening (plain numbers, no $ or commas):
@@ -371,23 +426,24 @@ function renderKeyboxes(){
   el.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openModal(b.dataset.open));
   el.querySelectorAll('[data-newkey]').forEach(b=>b.onclick=async()=>{
    if(ME.aiKey&&!b.dataset.sure){b.dataset.sure=1;b.textContent='Old key stops working. Sure?';return}
-   try{const j=await api('aikey',{});AIKEY=j.key;try{localStorage.setItem('dl-aikey',j.key)}catch(e){}ME=await api('me');renderKeyboxes();updPrompts();toast('AI key made. It\'s in the prompts now.')}catch(e){toast(e.message)}})});
+   try{const j=await api('aikey',{});AIKEY=j.key;try{localStorage.setItem('dl-aikey',j.key)}catch(e){}ME=await api('me');renderKeyboxes();renderSetup();updPrompts();toast('AI key made. It\'s in the prompts now.')}catch(e){toast(e.message)}})});
 }
 let updPrompts=()=>{};
 function setupAI(){
  $('#a-date').value=add(W.today,-1);$('#a-date').max=W.today;$('#a-date').min=D.settings.start;
+ if(ME&&ME.setup){$('#s2-time').value=ME.setup.time||'09:00';$('#s2-agent').value=(ME.setup.ai==='grok'||ME.setup.ai==='chatgpt')?'cloud':'claude'}
  updPrompts=()=>{const u=$('#a-store').value;$('#a-prompt').value=u?promptToday(u,$('#a-date').value||add(W.today,-1)):'Add a store first.';
   const ag=$('#s2-agent').value;$('#s2-prompt').value=promptDaily(ag,$('#s2-time').value);
   const n=$('#s2-note');n.className='agentnote'+(ag==='cloud'?' warn':'');
-  n.innerHTML=ag==='claude'?'<b>Best option.</b> Paste this into the Claude desktop app on your computer. It runs on schedule in your own Chrome, where you\'re already signed in to Dropanion, eBay and Amazon. Your computer needs to be awake at that time; a missed day gets caught up on the next run.'
-   :'<b>Heads up:</b> cloud agents (like Grok\'s scheduled tasks) run on their own servers, not in your browser, so they aren\'t signed in to Dropanion, eBay or Amazon. Saving to Drop League works anywhere thanks to your key, but getting the numbers only works if the agent can log in to those sites itself (2-step codes usually stop it). If it can\'t, use the Claude option.';
+  n.innerHTML=ag==='claude'?'<b>Best option.</b> Paste this into the Claude desktop app on your computer. It runs on schedule using Claude in Chrome in your store\'s Chrome profile (for eBay) and your Gmail connector (for Amazon costs). Your computer needs to be awake; a missed day gets caught up on the next run.'
+   :'<b>Heads up:</b> cloud agents (like Grok\'s scheduled tasks) run on their own servers, not in your browser, so they can\'t get into your signed-in eBay Seller Hub, which is where sales and fees come from. Saving to Drop League works anywhere thanks to your key, but the eBay step usually won\'t. Use the Claude option for hands-off reports.';
   $('#a-msg').textContent='';$('#s2-msg').textContent=''};
  ['#a-store','#a-date','#s2-agent','#s2-time'].forEach(i=>$(i).addEventListener('input',updPrompts));$('#a-store').onchange=updPrompts;$('#s2-agent').onchange=updPrompts;
  const copy=(ta,msg)=>async()=>{const t=$(ta);try{await navigator.clipboard.writeText(t.value)}catch(e){t.select();document.execCommand('copy')}
   $(msg).className='msg';$(msg).textContent=AIKEY&&ME?'Copied. Paste it into your AI.':'Copied, but make your AI key first so the AI can save it.'};
  $('#a-copy').onclick=copy('#a-prompt','#a-msg');$('#s2-copy').onclick=copy('#s2-prompt','#s2-msg');
  document.querySelectorAll('.seg [data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
- let m='ai1';try{m=localStorage.getItem('dl-mode')||'ai1'}catch(e){}
+ let m=ME&&ME.setup?(ME.setup.ai==='manual'?'self':'ai2'):'ai1';try{m=localStorage.getItem('dl-mode')||m}catch(e){}
  if(new URLSearchParams(location.search).get('report'))m='self';
  setMode(m);updPrompts();renderKeyboxes();
 }
@@ -440,7 +496,7 @@ async function restoreSession(){
 }
 function saveSession(j){TOKEN=j.token;try{localStorage.setItem('dl-token',j.token);localStorage.removeItem('dl-key')}catch(e){}}
 function logout(expired){TOKEN=null;ME=null;try{localStorage.removeItem('dl-token')}catch(e){}
- formsReady=false;if(D){render();renderMe();renderAcct();renderKeyboxes();updPrompts()}
+ formsReady=false;if(D){render();renderMe();renderAcct();renderSetup();renderKeyboxes();updPrompts()}
  if(expired)toast('You were logged out. Log in again.')}
 function toast(t){let el=$('#toast');if(!el){el=document.createElement('div');el.id='toast';el.setAttribute('role','status');document.body.appendChild(el)}
  el.textContent=t;el.classList.add('on');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('on'),3200)}
@@ -491,7 +547,7 @@ const MODALS={
   +field('m-user','Username','text','autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="24"')+field('m-pass','Password (8+ characters)','password','autocomplete="new-password"')+field('m-pass2','Password again','password','autocomplete="new-password"'),go:'Create login',
   run:async()=>{if($('#m-pass').value!==$('#m-pass2').value)throw new Error('The passwords don\'t match.');
    const j=await api('claim',{key:SETUP,username:$('#m-user').value,password:$('#m-pass').value});saveSession(j);SETUP=null;
-   await afterLogin('You\'re in, '+j.name+'. Add a photo and bio so Tate knows who he\'s up against.');openModal('edit')}},
+   const rival=PL.filter(p=>p.id!==j.player).sort((x,y)=>y.net-x.net)[0];await afterLogin('You\'re in, '+j.name+'. Add a photo and bio'+(rival?' so '+rival.name+' knows who they\'re up against.':'.'));openModal('edit')}},
  edit:{title:'Edit profile',body:()=>{const p=meP()||{pr:{}};return '<div class="photo-row">'+face(p,'big-face')+'<div><label class="pill" for="m-photo" tabindex="0">'+(p.pr.photo?'Change photo':'Add a photo')+'</label><input id="m-photo" type="file" accept="image/*" hidden>'
   +(p.pr.photo?' <button class="lnk" type="button" id="m-nophoto">Remove</button>':'')+'<p class="note" style="margin:6px 0 0">Shows on your profile and in the menu.</p></div></div>'
   +field('m-name','Display name','text','maxlength="30" value="'+esc(p.name||'')+'"')
@@ -585,7 +641,7 @@ async function fetchData(){
  catch(e){STATIC=true;D=await (await fetch('data.json'+bust)).json();ROWS={};LOG=[];allStores().forEach(s=>ROWS[s.username]=[])}
  TZ=D.settings.tz||TZ;
 }
-async function reload(){await fetchData();render();renderMe();renderAcct();renderKeyboxes();updPrompts();
+async function reload(){await fetchData();render();renderMe();renderAcct();renderSetup();renderKeyboxes();updPrompts();
  const last=Object.values(ROWS).flat().map(r=>r.date).sort().pop();
  $('#upd').textContent=last?'Latest numbers: '+nice(last)+'. Profits are self-reported; every report is listed under Recent reports.':'No numbers reported yet.'}
 
@@ -594,7 +650,7 @@ async function reload(){await fetchData();render();renderMe();renderAcct();rende
  route();tipify();
  try{
   await fetchData();await restoreSession();
-  render();renderMe();renderAcct();setupLinks();
+  render();renderMe();renderAcct();renderSetup();setupLinks();
   const last=Object.values(ROWS).flat().map(r=>r.date).sort().pop();
   $('#upd').textContent=last?'Latest numbers: '+nice(last)+'. Profits are self-reported; every report is listed under Recent reports.':'No numbers reported yet.';
  }catch(e){$('#board').innerHTML='<li class="empty">Couldn\'t load the scoreboard. Refresh in a minute.</li>';console.error(e)}

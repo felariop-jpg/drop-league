@@ -152,6 +152,7 @@ a{color:var(--teal);font-weight:700;text-decoration-thickness:1px;text-underline
 [data-g]:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 
 /* submit modes */
+.seg[hidden]{display:none}
 .seg{display:flex;gap:6px;padding:5px;margin:0 0 16px;background:var(--panel);border:1px solid var(--line);border-radius:14px}
 .seg button{flex:1 1 0;font:700 15px Archivo,sans-serif;color:var(--mute);background:transparent;border:0;border-radius:10px;padding:11px 8px;min-height:46px;cursor:pointer}
 .seg button[aria-selected=true]{background:var(--panel2);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line2)}
@@ -168,6 +169,21 @@ details.card.guide>summary{list-style:none;min-height:0;cursor:pointer}details.c
 details.card.guide>summary h2::after{content:" ▾";color:var(--mute)}details.card.guide:not([open])>summary h2::after{content:" ▸"}
 details.card.guide[open]>summary{margin-bottom:12px}
 
+.setup{border-color:rgba(245,196,81,.35);background:linear-gradient(160deg,rgba(245,196,81,.07),var(--panel) 55%)}
+.setup.done{border-color:var(--line);background:var(--panel)}
+.sq-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:6px 12px}
+.sq{border:0;padding:0;margin:0 0 14px}.sq legend{font-weight:700;margin-bottom:8px;padding:0}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opt{position:relative;color:var(--ink);font-size:14px;font-weight:600;cursor:pointer}
+.opt input{position:absolute;opacity:0;pointer-events:none}
+.opt span{display:inline-block;padding:9px 14px;border:1px solid var(--line2);border-radius:999px;background:var(--bg)}
+.opt input:checked+span{background:rgba(58,209,197,.16);border-color:var(--teal);color:#d6fffb}
+.opt input:focus-visible+span{outline:2px solid var(--teal);outline-offset:2px}
+.sq input[type=email],.sq input[type=time]{max-width:360px}
+.check{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:8px}
+.check li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;font-size:14px;color:#c9cfdd}
+.check li.ok>span:first-child{color:var(--teal);font-weight:800}.check li.todo>span:first-child{color:var(--gold);font-weight:800}
+.check li.ok{color:var(--mute)}
 /* accounts */
 .topr{display:flex;flex-direction:column;align-items:flex-end;gap:10px}
 @media(max-width:700px){.topr{flex-direction:row-reverse;width:100%;justify-content:space-between;align-items:center}}
@@ -267,6 +283,7 @@ dialog#modal::backdrop{background:rgba(5,7,12,.7);backdrop-filter:blur(4px)}
 
  <div id="v-sub" hidden>
   <div class="card me" id="me">Checking who you are…</div>
+  <div id="setup" hidden></div>
   <div class="seg" role="tablist" aria-label="How do you want to send numbers?">
    <button role="tab" type="button" data-mode="ai1" id="tab-ai1">🤖 AI: today</button>
    <button role="tab" type="button" data-mode="ai2" id="tab-ai2">⏰ AI: every day</button>
@@ -276,7 +293,7 @@ dialog#modal::backdrop{background:rgba(5,7,12,.7);backdrop-filter:blur(4px)}
   <section id="m-ai1" class="mode" role="tabpanel" aria-labelledby="tab-ai1" hidden>
    <div class="card ai">
     <h2>One day, right now</h2>
-    <p class="lead2">Paste this into an AI that can use <b>your</b> browser, where you're signed in to Dropanion, eBay and Amazon. Claude with Claude in Chrome is the easy one. It finds the numbers and saves them with your AI key. Nothing to click after.</p>
+    <p class="lead2">Paste this into Claude. It reads the day's sales and fees from eBay (through Claude in Chrome, in your store's Chrome profile), finds what you paid in your Amazon order emails (through the Gmail connector), and saves it with your AI key. Nothing to click after.</p>
     <div class="keybox" data-keybox></div>
     <div class="row"><div><label for="a-store">Store</label><select id="a-store"></select></div>
      <div><label for="a-date">Day</label><input id="a-date" type="date"></div></div>
