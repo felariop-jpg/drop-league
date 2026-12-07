@@ -86,6 +86,10 @@ function playerStats(id,i){
  t.series=[];let c=0;
  for(let d=S.start;d<=W.end;d=add(d,1)){c+=t.byDay[d]||0;t.series.push([d,c]);
   for(const m of S.milestones||[S.goal])if(c>=m&&!t.hit[m])t.hit[m]=d}
+ // Day N view: each player's own Day 1 = first day any of their stores counts in the league.
+ t.d1=stores.length?stores.map(s=>s.start>S.start?s.start:S.start).sort()[0]:S.start;
+ t.dseries=t.series.filter(([d])=>d>=t.d1).map(([d,v])=>[diff(t.d1,d)+1,v,d]);if(!t.dseries.length)t.dseries=[[1,0,t.d1]];
+ t.dayNow=Math.max(1,diff(t.d1,W.today)+1);
  t.crossed=t.hit[S.goal];
  if(!t.crossed&&t.pace>0)t.finish=add(W.end,Math.ceil((S.goal-t.net)/t.pace));
  return t}
@@ -106,6 +110,7 @@ function render(){
  // ranks with ties
  P.forEach((p,i)=>p.rank=i&&Math.abs(p.net-P[i-1].net)<0.005&&!p.crossed?P[i-1].rank:i+1);
  const tied=P.length>1&&P.every(p=>p.rank===1);
+ crowns(P);
  PL=P;renderCheckin(P);renderRace(P,tied);renderBoard(P,tied);renderMilestones(P);
  LP=P;chart(P);renderFeed();renderBadges(P);fillForms(P);if(location.hash.startsWith('#u/'))renderProfile();renderLocks();tipify();
  if(ME&&!LOCKED()&&typeof autoPost==='function')setTimeout(autoPost,1500);
@@ -139,8 +144,8 @@ function renderBoard(P,tied){
   const fin=p.crossed?'Reached '+usd0(S.goal)+' on '+nice(p.crossed):p.finish?'<span data-g="pace">On pace</span> for ~<b>'+niceY(p.finish)+'</b>':'No pace yet: needs a profitable week';
   const one=p.stores.length===1;
   return '<li class="pl'+(p.rank===1&&!tied&&p.net>0?' first':'')+'" style="--pc:'+p.color+'">'
-  +'<div class="ph"><div class="rk">'+(tied?'=':p.rank)+'</div>'+'<a class="artlink" href="#u/'+p.id+'" aria-label="'+esc(p.name)+'\'s profile">'+avatar(p,'art')+'</a>'
-  +'<div><div class="nm"><a class="h plink" href="#u/'+p.id+'">'+esc(p.name)+'</a><span class="note">'+plural(p.stores.length,'store')+'<button class="shr sm" type="button" data-share="player" data-pid="'+p.id+'" aria-label="Share '+esc(p.name)+'\'s player card">'+SHARE_IC+'</button></span></div>'+(p.pr.trash?'<div class="trash">“'+esc(p.pr.trash)+'”</div>':'')
+  +'<div class="ph"><div class="rk">'+(tied?'=':p.rank)+'</div>'+'<a class="artlink" href="#u/'+p.id+'" aria-label="'+esc(p.name)+'\'s profile">'+charBox(p,'art')+'</a>'
+  +'<div><div class="nm"><a class="h plink" href="#u/'+p.id+'">'+esc(p.name)+'</a><span class="note">'+(p.crowns?'<span class="crowns" title="Weekly crowns won (most profit Mon–Sun)">👑 '+p.crowns+'</span>':'')+plural(p.stores.length,'store')+'<button class="shr sm" type="button" data-share="player" data-pid="'+p.id+'" aria-label="Share '+esc(p.name)+'\'s player card">'+SHARE_IC+'</button></span></div>'+(p.pr.trash?'<div class="trash">“'+esc(p.pr.trash)+'”</div>':'')
   +'<div class="money'+(p.net<0?' neg':'')+'">'+usd(p.net)+'</div>'
   +'<div class="bar" role="progressbar" aria-label="'+esc(p.name)+'\'s progress to '+usd0(S.goal)+'" aria-valuenow="'+pct.toFixed(1)+'" aria-valuemin="0" aria-valuemax="100"><i style="width:'+pct+'%"></i></div>'
   +'<div class="sub"><span>'+pct.toFixed(1)+'% of '+usd0(S.goal)+(next&&next<S.goal?' · next <span data-g="milestone">milestone</span> '+short(next)+' ('+usd(next-p.net)+' to go)':'')+'</span><span class="f">'+fin+'</span></div></div></div>'
@@ -188,22 +193,54 @@ function renderFeed(){
   :'<li><div class="note">No reports yet.</div></li>'}
 
 function chart(P){
- const el=$('#chart'),S=D.settings,any=P.some(p=>p.stores.some(s=>s.rows.length));
- $('#legend').innerHTML=P.map(p=>'<span><i style="background:'+p.color+'"></i>'+esc(p.name)+'</span>').join('');
+ const el=$('#chart'),any=P.some(p=>p.stores.some(s=>s.rows.length));
+ $('#legend').innerHTML=P.map(p=>'<span><i style="background:'+p.color+'"></i>'+esc(p.name)+' <em class="dn">Day '+p.dayNow+'</em></span>').join('');
  if(!any){el.innerHTML='<div class="empty">No profit reported yet. The first report draws the first line.</div>';return}
  CW=el.clientWidth;const w=Math.max(300,CW),h=w<500?220:280,m={l:56,r:16,t:12,b:28},iw=w-m.l-m.r,ih=h-m.t-m.b;
- const n=Math.max(1,diff(S.start,W.end));
- let hi=0,lo=0;P.forEach(p=>p.series.forEach(([,v])=>{hi=Math.max(hi,v);lo=Math.min(lo,v)}));
+ const last=Math.max(2,...P.map(p=>p.dseries[p.dseries.length-1][0])),n=last-1;
+ let hi=0,lo=0;P.forEach(p=>p.dseries.forEach(([,v])=>{hi=Math.max(hi,v);lo=Math.min(lo,v)}));
  const step=[10,25,50,100,250,500,1000,2500].find(s=>(hi-lo)/s<=5)||2000;hi=Math.ceil(Math.max(hi,step)/step)*step;lo=Math.floor(lo/step)*step;
- const X=d=>m.l+diff(S.start,d)/n*iw,Y=v=>m.t+ih-(v-lo)/(hi-lo)*ih;
+ const X=i=>m.l+(i-1)/n*iw,Y=v=>m.t+ih-(v-lo)/(hi-lo)*ih;
  let g='';for(let v=lo;v<=hi;v+=step)g+='<line x1="'+m.l+'" x2="'+(w-m.r)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="#fff" stroke-opacity="'+(v===0?.3:.07)+'"/><text x="'+(m.l-8)+'" y="'+(Y(v)+4)+'" text-anchor="end" font-size="12" fill="var(--mute)">'+usd0(v).replace('.00','')+'</text>';
- const ticks=[S.start,W.end];if(n>6)ticks.splice(1,0,add(S.start,Math.round(n/2)));
- ticks.forEach((d,i)=>g+='<text x="'+X(d)+'" y="'+(h-6)+'" font-size="12" fill="var(--mute)" text-anchor="'+(i===0?'start':i===ticks.length-1?'end':'middle')+'">'+nice(d)+'</text>');
- const lines=P.map(p=>{const pts=p.series.map(([d,v])=>X(d).toFixed(1)+','+Y(v).toFixed(1)).join(' ');const [ld,lv]=p.series[p.series.length-1];
-  const area=pts+' '+X(ld).toFixed(1)+','+Y(Math.max(lo,0))+' '+X(S.start).toFixed(1)+','+Y(Math.max(lo,0));
-  return '<polygon points="'+area+'" fill="'+p.color+'" fill-opacity=".08"/><polyline fill="none" stroke="'+p.color+'" stroke-width="3" stroke-linejoin="round" points="'+pts+'"/><circle cx="'+X(ld)+'" cy="'+Y(lv)+'" r="4" fill="'+p.color+'"><title>'+esc(p.name)+': '+usd(lv)+' by '+nice(ld)+'</title></circle>'}).join('');
- el.innerHTML='<svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="Cumulative net profit by player">'+g+lines+'</svg>';
+ const ticks=[1,last];if(n>5)ticks.splice(1,0,Math.round((1+last)/2));
+ ticks.forEach((d,i)=>g+='<text x="'+X(d)+'" y="'+(h-6)+'" font-size="12" fill="var(--mute)" text-anchor="'+(i===0?'start':i===ticks.length-1?'end':'middle')+'">Day '+d+'</text>');
+ const lines=P.map(p=>{const S=p.dseries,pts=S.map(([i,v])=>X(i).toFixed(1)+','+Y(v).toFixed(1)).join(' ');const [li,lv,ld]=S[S.length-1];
+  const area=pts+' '+X(li).toFixed(1)+','+Y(Math.max(lo,0))+' '+X(1).toFixed(1)+','+Y(Math.max(lo,0));
+  return (S.length>1?'<polygon points="'+area+'" fill="'+p.color+'" fill-opacity=".08"/><polyline fill="none" stroke="'+p.color+'" stroke-width="3" stroke-linejoin="round" points="'+pts+'"/>':'')
+   +'<circle cx="'+X(li)+'" cy="'+Y(lv)+'" r="4" fill="'+p.color+'"><title>'+esc(p.name)+': '+usd(lv)+' by Day '+li+' ('+nice(ld)+')</title></circle>'}).join('');
+ el.innerHTML='<svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="Cumulative net profit by each player\'s day in the race">'+g+lines+'</svg>';
 }
+
+/* weekly crown: most profit Mon–Sun (finished weeks) wears the crown all next week */
+let WEEKS=[];
+function crowns(P){const S=D.settings;P.forEach(p=>{p.crowns=0;p.crown=false;p.crownWeeks=[]});WEEKS=[];
+ for(let ws=weekMon(S.start);add(ws,6)<W.today;ws=add(ws,7)){
+  const tot=P.map(p=>{let v=0;for(let i=0;i<7;i++)v+=p.byDay[add(ws,i)]||0;return [p,v]}),top=Math.max(...tot.map(x=>x[1]));
+  const win=top>0.004?tot.filter(x=>top-x[1]<0.005).map(x=>x[0]):[];
+  win.forEach(p=>{p.crowns++;p.crownWeeks.push(ws)});WEEKS.push({ws,win,top})}
+ const cur=WEEKS[WEEKS.length-1];if(cur&&add(cur.ws,13)>=W.today)cur.win.forEach(p=>p.crown=true)}
+
+/* gear: pixel loot that shows up on your character as you hit milestones (looks only, never scored) */
+const PAL={K:'#1b1209',B:'#c8955a',D:'#9c6b3a',R:'#e04a3a',G:'#9aa3b5',g:'#5d6577',W:'#eef1f7',L:'#7fb6d9',Y:'#f5c451',y:'#b8862a',T:'#d9c39a',O:'#ff9f1c'};
+const sprite=(rows,cls,title)=>{const h=rows.length,w=rows[0].length;let r='';rows.forEach((row,y)=>[...row].forEach((c,x)=>{if(PAL[c])r+='<rect x="'+x+'" y="'+y+'" width="1.02" height="1.02" fill="'+PAL[c]+'"/>'}));
+ return '<svg class="gear '+cls+'" viewBox="0 0 '+w+' '+h+'" shape-rendering="crispEdges" aria-hidden="true"><title>'+title+'</title>'+r+'</svg>'};
+const GEAR=[
+ [100,'boxes','Box stack','A little pile of orders at your feet.',['..KKKKK..','..KBRBK..','..KDRDK..','KKKKKKKKK','KBBRKBRBK','KDDRKDRDK','KKKKKKKKK']],
+ [500,'truck','Hand truck','Moving volume now.',['.G.......','.G.......','.GKKKKKK.','.GKBBRBK.','.GKDDRDK.','.GKKKKKK.','.GKBBRBK.','.GKDDRDK.','.GKKKKKK.','.GGGGGGGG','KKK......','KgK......','KKK......']],
+ [1000,'gun','Gold tape','Four figures. Your tape goes gold.',['..YYYY..','.YyyyyY.','YyY..YyY','Yy....yY','Yy....yY','YyY..YyY','.YyyyyY.','..YYYY..']],
+ [2500,'van','Delivery van','Your own fleet, parked behind you.',['...KKKKKKKKKKKKKKK..','..KWWWWWWWWWWWWWWWK.','.KLLWWWWWWWWWWWWWWK.','KLLLWWWWWWWWWWWWWWK.','KWWWWWRRRRRRRRRRRRK.','KWWWWWWWWWWWWWWWWWKK','KOWWWWWWWWWWWWWWWWKK','KKKKKKKKKKKKKKKKKKKK','..KKK.........KKK...','..KgK.........KgK...','...K...........K....']],
+ [5000,'gold','Gold frame','Halfway. Your card goes gold.',null],
+ [10000,'trophy','The trophy','$10K. Season over.',['YYYYYYYYY','YyYYYYYyY','Y.YYYYY.Y','.YYYYYYY.','..YYYYY..','...YyY...','....Y....','...yYy...','..YYYYY..','..yyyyy..']]];
+const CROWN=['Y...Y...Y','YY.YYY.YY','YYYYYYYYY','YRYYRYYRY','YYYYYYYYY','yyyyyyyyy'];
+const gearOf=p=>GEAR.filter(g=>p.hit&&p.hit[g[0]]);
+function charBox(p,cls){ // the board character with crown + gear layered on
+ const g=gearOf(p),has=k=>g.some(x=>x[1]===k);
+ const tip=[p.crown?'👑 Weekly crown holder':'',...g.map(x=>x[2])].filter(Boolean).join(' · ');
+ return '<span class="cbox'+(p.art?' png':'')+(has('gold')?' gilded':'')+'" style="--pc:'+p.color+'"'+(tip?' title="'+esc(tip)+'"':'')+'>'
+  +(has('van')?sprite(GEAR[3][4],'van','Delivery van'):'')+avatar(p,cls)
+  +(has('boxes')?sprite(GEAR[0][4],'boxes','Box stack'):'')+(has('truck')?sprite(GEAR[1][4],'truck','Hand truck'):'')
+  +(has('gun')?sprite(GEAR[2][4],'gun','Gold tape'):'')+(has('trophy')?sprite(GEAR[5][4],'trophy','Trophy'):'')
+  +(p.crown?sprite(CROWN,'crown','Weekly crown'):'')+'</span>'}
 
 /* fun badges: bragging only, never scored */
 const BADGES=[
@@ -385,6 +422,28 @@ function renderChatBadge(){const t=$('#chat-btn');if(!t)return;const seen=chatSe
  const fresh=CHAT.filter(m=>m.at>seen&&!(ME&&m.pid===ME.player&&!m.system)),n=fresh.length,at=fresh.some(tagsMe);
  let b=t.querySelector('.cbadge');if(!n){if(b)b.remove();return}
  if(!b){b=document.createElement('span');b.className='cbadge';t.appendChild(b)}b.classList.toggle('at',at);b.textContent=at?'@':n>9?'9+':n;b.setAttribute('aria-label',n+' new messages'+(at?', you were tagged':''))}
+/* reactions */
+const RX=['🔥','💀','😂','🧢','👀'];
+function rxHTML(m){const r=m.reactions||{},ks=RX.filter(k=>(r[k]||[]).length);if(!ks.length)return '';
+ return '<div class="rx">'+ks.map(k=>{const who=r[k],mine=ME&&who.includes(ME.player);const names=who.map(id=>(PL.find(p=>p.id===id)||{name:id}).name).join(', ');
+  return '<button type="button" class="rxc'+(mine?' mine':'')+'" data-rx="'+k+'" data-rid="'+esc(m.id)+'" title="'+esc(names)+'" aria-label="'+k+' '+who.length+(mine?', yours':'')+'. Tap to toggle">'+k+'<span>'+who.length+'</span></button>'}).join('')+'</div>'}
+async function toggleRx(id,emoji){const m=CHAT.find(x=>x.id===id);if(!ME||!m)return;
+ const r={...(m.reactions||{})},who=new Set(r[emoji]||[]);who.has(ME.player)?who.delete(ME.player):who.add(ME.player);if(who.size)r[emoji]=[...who];else delete r[emoji];
+ m.reactions=r;renderChat(false);
+ try{const j=await api('react',{id,emoji});m.reactions=j.reactions;renderChat(false)}catch(e){toast(e.message);loadChat()}}
+let RXFOR=null;
+function openRxPick(id,x,y){let pk=$('#rxpick');if(!pk){pk=document.createElement('div');pk.id='rxpick';pk.className='rxpick';pk.setAttribute('role','menu');document.body.appendChild(pk);
+  document.addEventListener('pointerdown',e=>{if(!pk.hidden&&!pk.contains(e.target))closeRxPick()},true);
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!pk.hidden){e.stopPropagation();closeRxPick()}},true);
+  $('#chat-list').addEventListener('scroll',closeRxPick,{passive:true})}
+ const m=CHAT.find(z=>z.id===id);if(!ME||!m)return;RXFOR=id;const r=m.reactions||{};
+ pk.innerHTML=RX.map(k=>'<button type="button" role="menuitem" data-k="'+k+'" class="'+((r[k]||[]).includes(ME.player)?'on':'')+'" aria-label="React '+k+'">'+k+'</button>').join('')+'<button type="button" class="rp" role="menuitem">↩ Reply</button>';
+ pk.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;closeRxPick();toggleRx(id,k)});
+ pk.querySelector('.rp').onclick=()=>{closeRxPick();setReply(id)};
+ pk.hidden=false;const w=pk.offsetWidth,h=pk.offsetHeight;pk.style.left=Math.max(8,Math.min(innerWidth-w-8,x-w/2))+'px';pk.style.top=(y-h-14<8?y+14:y-h-14)+'px';
+ const f=pk.querySelector('button');if(f)f.focus({preventScroll:true})}
+function closeRxPick(){const pk=$('#rxpick');if(pk)pk.hidden=true;RXFOR=null}
+
 /* replies + @mentions */
 let REPLY=null;
 const handleOf=p=>String(p.name||'').replace(/\s+/g,'');
@@ -414,8 +473,9 @@ async function loadChat(){
  if(CHAT_BUSY||STATIC)return;CHAT_BUSY=true;
  try{const r=await fetch('/api/chat?since='+CHAT_AT,{headers:TOKEN?{authorization:'Bearer '+TOKEN}:{}});if(!r.ok)throw 0;const j=await r.json();
   if(j.locked){CHAT=[];CHAT_AT=0;renderChat(true);renderChatBadge();return}
-  if(j.messages.length){const ids=new Set(CHAT.map(m=>m.id));j.messages.forEach(m=>{if(!ids.has(m.id))CHAT.push(m)});CHAT.sort((a,b)=>a.at-b.at);CHAT_AT=CHAT[CHAT.length-1].at;
-   if(CHAT_OPEN){renderChat(true);if(!document.hidden)markChatSeen()}else renderChatBadge()}
+  if(j.messages.length){let added=false;const byId=new Map(CHAT.map((m,i)=>[m.id,i]));j.messages.forEach(m=>{if(byId.has(m.id))CHAT[byId.get(m.id)]=m;else{CHAT.push(m);added=true}});
+   CHAT.sort((a,b)=>a.at-b.at);CHAT_AT=Math.max(CHAT_AT,...j.messages.map(m=>m.up||m.at));
+   if(CHAT_OPEN){renderChat(added);if(!document.hidden)markChatSeen()}else renderChatBadge()}
   else if(!$('#chat-list').dataset.ready)renderChat(true);
  if(typeof checkRides==='function')checkRides();
  }catch(e){}finally{CHAT_BUSY=false}}
@@ -437,14 +497,14 @@ function renderChat(scroll){
  else{let prev=null,html='';
   CHAT.forEach(m=>{const p=PL.find(x=>x.id===m.pid)||{id:m.pid,name:m.pid,color:'var(--mute)',pr:{}};
    const day=new Date(m.at).toDateString();if(!prev||new Date(prev.at).toDateString()!==day)html+='<div class="chat-day">'+new Date(m.at).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})+'</div>';
-   if(m.system){html+=(m.card?'<div class="chat-cardsys" data-mid="'+esc(m.id)+'"><button type="button" class="ccard" data-open-card="'+m.id+'" aria-label="Open '+esc(m.text)+'"><img data-cid="'+m.id+'" alt=""></button>':'')+'<div class="chat-sys"'+(m.card?'':' data-mid="'+esc(m.id)+'"')+' title="Double-click to reply"><span style="color:'+p.color+'">●</span> '+chatText(m.text)+' <time>'+chatTime(m.at).split(', ').pop()+'</time></div>'+(m.card?'</div>':'');prev={at:m.at};return}
+   if(m.system){html+=(m.card?'<div class="chat-cardsys" data-mid="'+esc(m.id)+'"><button type="button" class="ccard" data-open-card="'+m.id+'" aria-label="Open '+esc(m.text)+'"><img data-cid="'+m.id+'" alt=""></button>':'')+'<div class="chat-sys"'+(m.card?'':' data-mid="'+esc(m.id)+'"')+' title="Double-click to reply"><span style="color:'+p.color+'">●</span> '+chatText(m.text)+' <time>'+chatTime(m.at).split(', ').pop()+'</time></div>'+rxHTML(m)+(m.card?'</div>':'');prev={at:m.at};return}
    const mine=ME&&m.pid===ME.player,grouped=prev&&prev.pid===m.pid&&!prev.system&&m.at-prev.at<5*60e3&&!m.reply;
    html+='<div class="msg-row'+(mine?' mine':'')+(grouped?' grouped':'')+(tagsMe(m)?' tagme':'')+'" data-mid="'+esc(m.id)+'" title="Double-click to reply" style="--pc:'+p.color+'">'
     +(grouped?'<span class="av-space"></span>':'<a href="#u/'+p.id+'" class="av" aria-label="'+esc(p.name)+'">'+face(p,'mini')+'</a>')
     +'<div class="bubble">'+(grouped?'':'<div class="who"><a href="#u/'+p.id+'" class="plink" style="color:'+p.color+'">'+esc(p.name)+'</a> <time>'+chatTime(m.at)+'</time></div>')
     +(m.reply?quoteHTML(m):'')
     +(m.card?'<button type="button" class="ccard" data-open-card="'+m.id+'" aria-label="Open card"><img data-cid="'+m.id+'" alt="'+esc(m.card.type)+' card"></button>':'')
-    +(m.text?'<div class="txt">'+chatText(m.text)+'</div>':'')+'</div></div>';prev=m});
+    +(m.text?'<div class="txt">'+chatText(m.text)+'</div>':'')+rxHTML(m)+'</div></div>';prev=m});
   el.innerHTML=html;if(typeof fillCardThumbs==='function')fillCardThumbs(el)}
  if(scroll||near)el.scrollTop=el.scrollHeight;
  const f=$('#chat-f'),inp=$('#chat-in');
@@ -465,10 +525,18 @@ function setupChat(){
  const pick=e=>{const r=e.target.closest('[data-mid]');return r&&list.contains(r)&&!e.target.closest('a,.rq')?r.dataset.mid:null};
  list.addEventListener('dblclick',e=>{const id=pick(e);if(!id)return;e.preventDefault();const s=getSelection();if(s)s.removeAllRanges();setReply(id)});
  let tap={id:null,t:0,x:0,y:0}; // phones: double-tap (dblclick isn't reliable on touch)
- list.addEventListener('pointerup',e=>{if(e.pointerType==='mouse')return;const id=pick(e);if(!id){tap.id=null;return}
+ list.addEventListener('pointerup',e=>{if(e.pointerType==='mouse')return;if(lp){clearTimeout(lp.t);if(lp.fired){lp=null;tap.id=null;return}lp=null}const id=pick(e);if(!id){tap.id=null;return}
   const now=Date.now();if(tap.id===id&&now-tap.t<350&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<30){tap.id=null;e.preventDefault();setReply(id);return}
   tap={id,t:now,x:e.clientX,y:e.clientY}});
- list.addEventListener('click',e=>{const q=e.target.closest('[data-jump]');if(q){e.preventDefault();jumpTo(q.dataset.jump)}});
+ list.addEventListener('click',e=>{const c=e.target.closest('[data-rx]');if(c){e.preventDefault();toggleRx(c.dataset.rid,c.dataset.rx);return}
+  const q=e.target.closest('[data-jump]');if(q){e.preventDefault();jumpTo(q.dataset.jump)}});
+ list.addEventListener('contextmenu',e=>{const id=pick(e);if(!id||!ME)return;e.preventDefault();openRxPick(id,e.clientX,e.clientY)});
+ let lp=null; // touch: hold ~0.45s to react
+ list.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')return;const id=pick(e);if(!id||!ME)return;const x=e.clientX,y=e.clientY;
+  clearTimeout(lp&&lp.t);lp={x,y,t:setTimeout(()=>{lp.fired=true;tap.id=null;if(navigator.vibrate)navigator.vibrate(12);openRxPick(id,x,y)},450)}});
+ const lpEnd=()=>{if(lp)clearTimeout(lp.t)};
+ list.addEventListener('pointermove',e=>{if(lp&&Math.hypot(e.clientX-lp.x,e.clientY-lp.y)>10)lpEnd()});
+ list.addEventListener('pointercancel',lpEnd);list.addEventListener('scroll',lpEnd,{passive:true});
  // @ autocomplete
  const ac=document.createElement('div');ac.className='tagbox';ac.setAttribute('role','listbox');ac.hidden=true;f.parentNode.insertBefore(ac,f);let acSel=0,acList=[];
  const acQuery=()=>{const v=inp.value.slice(0,inp.selectionStart||0),m=v.match(/(^|\s)@([A-Za-z0-9_.]*)$/);return m?m[2].toLowerCase():null};
@@ -812,6 +880,8 @@ async function renderProfile(){
  +'<div class="bar"><i style="width:'+pct+'%"></i></div><div class="sub"><span>'+pct.toFixed(1)+'% of '+usd0(S.goal)+'</span><span>'+(p.crossed?'Reached '+usd0(S.goal)+' on '+nice(p.crossed):p.finish?'On pace for ~'+niceY(p.finish):'No pace yet')+'</span></div></div>'
  +'<div class="grid2"><div class="card"><h2>Badges · '+badges.length+'</h2>'+(badges.length?'<div class="minis">'+badges.map(b=>'<button type="button" class="mini-b" data-share="badge" data-pid="'+p.id+'" data-b="'+esc(b.name)+'" title="'+esc(b.desc)+' · tap to share"><i>'+b.ic+'</i>'+esc(b.name)+'<small>'+nice(b.d)+'</small></button>').join('')+'</div>':'<p class="note">None yet.</p>')+'</div>'
  +'<div class="card"><h2>Milestones · '+ms.length+'</h2>'+(ms.length?'<div class="minis">'+ms.map(x=>'<button type="button" class="mini-b'+(x.first?' gold':'')+'" data-share="milestone" data-pid="'+p.id+'" data-m="'+x.m+'" title="Tap to share"><i>'+(x.first?'★':'✓')+'</i>'+short(x.m)+' '+esc(MSN[x.m]||'')+'<small>'+nice(x.d)+(x.first?' · first':'')+'</small></button>').join('')+'</div>':'<p class="note">None yet. First stop: $1.</p>')+'</div></div>'
+ +'<div class="card"><h2>Gear · '+gearOf(p).length+' / '+GEAR.length+(p.crowns?' <span class="crowns">👑 '+p.crowns+'</span>':'')+'</h2><p class="note" style="margin:0 0 10px">Loot that shows up on '+esc(p.name)+'\'s character as milestones fall. Looks only, no points.'+(p.crowns?' Crowns: '+p.crownWeeks.map(w=>nice(w)+'–'+nice(add(w,6))).join(', ')+'.':' Win a Mon–Sun week on profit to wear the 👑.')+'</p><div class="gearlist">'
+  +GEAR.map(g=>{const got=p.hit&&p.hit[g[0]];return '<div class="gi'+(got?' on':'')+'">'+(g[4]?sprite(g[4],'gthumb',g[2]):'<span class="gthumb gf"></span>')+'<div><b>'+esc(g[2])+'</b><span>'+short(g[0])+(got?' · '+nice(p.hit[g[0]]):' · locked')+'</span></div></div>'}).join('')+'</div></div>'
  +'<div class="card"><h2>Stores · '+p.stores.length+'</h2><div class="stores" style="padding:0">'+(p.stores.length?p.stores.map(s=>storePanel(s,false)).join(''):'<div class="empty">No stores yet.</div>')+'</div></div>'
  +'<div class="card"><h2>Recent reports</h2><ul class="feed">'+(mylog.length?mylog.map(r=>{const st=p.stores.find(s=>s.username===r.store);return '<li><div>'+slink(r.store,st?st.name:r.store)+' · '+(r.from===r.to?nice(r.from):nice(r.from)+'–'+nice(r.to))+(r.replaced?' <span class="note">(correction)</span>':'')+'<div class="w">'+new Date(r.at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:TZ})+' ET</div></div><div class="p'+(r.profit<0?' neg':'')+'">'+usd(r.profit)+'</div></li>'}).join(''):'<li><div class="note">No reports yet.</div></li>')+'</ul></div>'
  +(mine&&ME.admin?'<div class="card admin"><h2>League admin</h2><div id="adm">Loading…</div></div>':'');

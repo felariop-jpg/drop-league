@@ -15,6 +15,7 @@
 //   POST admin/reset {player}                 -> new one-time setup link (forgotten password)
 // Chat
 //   GET  chat?since=<ms>                      league chat messages (newest 200)
+//   POST react    (auth) {id, emoji}         toggle your reaction (🔥 💀 😂 🧢 👀) on a chat message
 //   POST chat     (auth) {text, reply?}      post a message (reply = id of the message it answers; @name tags a player)
 // League
 //   GET  data                                 everything the scoreboard needs (no secrets)
@@ -371,6 +372,22 @@ async function chatPost(s, base, entry) {
   chat.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), ...entry });
   await s.setJSON(K.chat, chat.slice(-500));
 }
+const REACTIONS = ["🔥", "💀", "😂", "🧢", "👀"];
+async function react(s, a, b) {
+  // Toggle the player's reaction on a message (player message or unlock).
+  const emoji = String(b.emoji || "");
+  if (!REACTIONS.includes(emoji)) throw new Bad("That reaction isn't available.");
+  const log = await getJ(s, K.chat, []);
+  const m = log.find((x) => x.id === String(b.id || ""));
+  if (!m) throw new Bad("That message is gone.");
+  const rx = m.reactions || {};
+  const who = new Set(rx[emoji] || []);
+  if (who.has(a.pid)) who.delete(a.pid); else who.add(a.pid);
+  if (who.size) rx[emoji] = [...who]; else delete rx[emoji];
+  m.reactions = rx; m.up = Date.now();
+  await s.setJSON(K.chat, log);
+  return json({ ok: true, reactions: rx });
+}
 const CARD_TYPES = ["day", "race", "taunt", "week", "player", "milestone", "badge", "projection", "record"];
 function cleanCard(c) {
   if (c == null) return null;
@@ -465,7 +482,8 @@ export default async (req) => {
       if (!(await auth(req, s, true))) return json({ ok: true, locked: true, messages: [], now: Date.now() });
       const since = Number(url.searchParams.get("since") || 0);
       const all = await getJ(s, K.chat, []);
-      return json({ ok: true, messages: (since ? all.filter((m) => m.at > since) : all).slice(-200), now: Date.now() });
+      // m.up = last time reactions changed, so pollers pick up new reactions on old messages too.
+      return json({ ok: true, messages: (since ? all.filter((m) => (m.up || m.at) > since) : all).slice(-200), now: Date.now() });
     }
     const { base, extraStores } = await loadLeague(url, s);
     await migratePrivate(s, base);
@@ -512,6 +530,7 @@ export default async (req) => {
       case "password": return await changePw(s, await needAuth(req, s), b);
       case "report": return await report(s, base, await reportAuth(req, s, url, b), b);
       case "chat": return await chat(s, base, await needAuth(req, s), b);
+      case "react": return await react(s, await needAuth(req, s), b);
       case "aikey": return await aikey(s, await needAuth(req, s), b);
       case "store": return await addStore(s, base, extraStores, await needAuth(req, s), b);
       default:

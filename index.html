@@ -388,6 +388,42 @@ html.ride-shake body>*:not(.ride){animation:shake .12s linear infinite}
 @keyframes tagin{from{transform:translate(-50%,-30px);opacity:0}}
 @media(max-width:600px){.ride-tag b{font-size:16px}.ride-tag{padding:8px 14px}}
 @media(prefers-reduced-motion:reduce){.ride{display:none}}
+
+/* character box: crown + gear */
+.cbox{position:relative;display:block;width:92px;height:124px}
+.cbox.png{border-radius:10px;background:radial-gradient(circle at 50% 75%,color-mix(in srgb,var(--pc) 45%,transparent),transparent 70%),var(--panel2);border:1px solid var(--line2)}
+.cbox.png .art{position:relative;z-index:1;background:none;border:0;width:100%;height:100%}
+.cbox.gilded{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold),0 0 16px color-mix(in srgb,var(--gold) 45%,transparent)}
+.gear{position:absolute;image-rendering:pixelated;pointer-events:none}
+.gear.van{z-index:0;left:2%;bottom:3%;width:80%;opacity:.95}
+.gear.boxes{z-index:2;right:3%;bottom:2%;width:30%}
+.gear.truck{z-index:2;left:2%;bottom:2%;width:24%}
+.gear.gun{z-index:2;left:5%;top:44%;width:18%;filter:drop-shadow(0 0 3px var(--gold))}
+.gear.trophy{z-index:2;right:4%;top:5%;width:22%;filter:drop-shadow(0 0 4px var(--gold))}
+.gear.crown{z-index:3;left:30%;top:-16px;width:36%;filter:drop-shadow(0 2px 2px rgba(0,0,0,.6)) drop-shadow(0 0 6px color-mix(in srgb,var(--gold) 60%,transparent));animation:bob 2.6s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-2px)}}
+@media(prefers-reduced-motion:reduce){.gear.crown{animation:none}}
+@media(max-width:480px){.cbox{width:64px;height:90px}.gear.crown{top:-11px}}
+.crowns{display:inline-block;font-size:12px;font-weight:800;color:var(--gold);border:1px solid color-mix(in srgb,var(--gold) 50%,transparent);border-radius:999px;padding:1px 8px;margin-right:6px;vertical-align:2px}
+.gearlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.gi{display:flex;gap:10px;align-items:center;padding:8px 10px;border:1px dashed var(--line2);border-radius:12px;opacity:.45;filter:grayscale(1)}
+.gi.on{opacity:1;filter:none;border-style:solid;border-color:color-mix(in srgb,var(--gold) 45%,var(--line2))}
+.gi div{display:flex;flex-direction:column;font-size:13px}.gi span{color:var(--mute);font-size:12px}
+.gthumb{position:static;width:34px;height:34px;flex:none;image-rendering:pixelated}
+.gthumb.gf{display:block;border-radius:6px;border:3px solid var(--gold);box-shadow:0 0 8px var(--gold)}
+.legend .dn{font-style:normal;font-weight:600;color:var(--mute);font-size:12px;margin-left:2px}
+/* chat reactions */
+.rx{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.mine .rx{justify-content:flex-end}
+.chat-sys+.rx,.chat-cardsys .rx{align-self:center;justify-content:center;margin:-2px 0 6px}
+.rxc{display:inline-flex;align-items:center;gap:4px;padding:1px 8px;border-radius:999px;border:1px solid var(--line2);background:var(--panel2);color:inherit;font:700 12px/20px Archivo,sans-serif;cursor:pointer}
+.rxc.mine{border-color:var(--teal);background:color-mix(in srgb,var(--teal) 16%,var(--panel2))}
+.rxpick{position:fixed;z-index:60;display:flex;gap:2px;padding:5px;border-radius:999px;background:var(--panel);border:1px solid var(--line2);box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.rxpick[hidden]{display:none}
+.rxpick button{border:0;background:none;font-size:22px;line-height:1;width:38px;height:38px;border-radius:50%;cursor:pointer;color:inherit}
+.rxpick button:hover,.rxpick button.on{background:rgba(255,255,255,.09)}
+.rxpick .rp{font:800 12px Archivo,sans-serif;width:auto;padding:0 12px;border-radius:999px;border-left:1px solid var(--line2)}
+@media(hover:none){[data-mid]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}
 </style>
 </head>
 <body>
@@ -401,7 +437,7 @@ html.ride-shake body>*:not(.ride){animation:shake .12s linear infinite}
   <div class="card checkin" id="checkin"><span class="lbl">Today's check-in</span><span class="note">loading…</span></div>
   <ol class="board" id="board"></ol>
   <div class="card"><h2>Milestones</h2><p class="note" style="margin:-6px 0 12px">First to each one claims it, by the date the profit happened, so logging late doesn't cost you. $10,000 ends the season.</p><div class="ms" id="ms"></div></div>
-  <div class="card"><h2>Profit over time</h2><div class="fig" id="chart"></div><div class="legend" id="legend"></div></div>
+  <div class="card"><h2>Profit by race day</h2><p class="note" style="margin:-6px 0 8px">Everyone lined up from their own Day 1, so a newer store races your same day, not the calendar.</p><div class="fig" id="chart"></div><div class="legend" id="legend"></div></div>
   <div class="card"><h2>Recent reports</h2><p class="note" style="margin:-6px 0 10px">Every report, with who sent it and when, so you can check each other.</p><ul class="feed" id="feed"></ul></div>
   <div class="card how">
    <details><summary>How the race works</summary>
@@ -537,7 +573,7 @@ html.ride-shake body>*:not(.ride){animation:shake .12s linear infinite}
 <div class="chat-scrim" id="chat-scrim" hidden></div>
 <aside id="chat-panel" class="chatp" hidden aria-label="League chat" role="dialog" aria-modal="false">
  <div class="chat">
-  <div class="chat-head"><div><h2 style="margin:0">League chat</h2><span class="note">Trash talk lives here. Double-click a message to reply, @ to tag.</span></div><button class="x" type="button" id="chat-close" aria-label="Close chat">×</button></div>
+  <div class="chat-head"><div><h2 style="margin:0">League chat</h2><span class="note">Double-click to reply · right-click or hold to react · @ to tag</span></div><button class="x" type="button" id="chat-close" aria-label="Close chat">×</button></div>
   <div id="chat-list" class="chat-list" aria-live="polite"></div>
   <form id="chat-f" class="chat-f" autocomplete="off"><label class="sr" for="chat-in">Message</label><button class="icon-btn plus" type="button" id="chat-plus" aria-label="Send a stats card">+</button><input id="chat-in" maxlength="500" placeholder="Talk your talk… (@ to tag)" enterkeyhint="send"><button class="go" type="submit">Send</button></form>
  </div>
