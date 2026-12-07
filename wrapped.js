@@ -69,21 +69,21 @@ function wslides(w){const L=w.lead,out=[];
  out.push({c:L.color,h:'<div class="wk">'+(w.final?'Champion':'Leading the race')+'</div><div class="whero" style="--pc:'+L.color+'">'+court(L)+'</div>'
   +'<div class="wname" style="color:'+L.color+'">'+esc(L.name)+'</div><div class="wmoney" data-count="'+L.net+'">'+wfmt(0)+'</div>'
   +'<p class="wsub">'+(w.final?'Hit '+usd0(w.S.goal)+' on '+niceY(L.crossed)+'.':(L.net/w.S.goal*100).toFixed(1)+'% of the way to '+usd0(w.S.goal)+'.')+'</p>'});
- out.push({c:CK.teal,h:'<div class="wk">Final standings'+(w.final?'':' (for now)')+'</div><ol class="wstand">'+w.P.map((p,i)=>'<li style="--pc:'+p.color+';animation-delay:'+(0.15+i*0.18)+'s"><b>'+(i+1)+'</b>'+face(p,'mini')
+ out.push({c:CK.teal,k:'stand',h:'<div class="wk">Final standings'+(w.final?'':' (for now)')+'</div><ol class="wstand">'+w.P.map((p,i)=>'<li style="--pc:'+p.color+';animation-delay:'+(0.15+i*0.18)+'s"><b>'+(i+1)+'</b>'+face(p,'mini')
   +'<span class="n">'+esc(p.name)+'</span><span class="v" data-count="'+p.net+'">'+wfmt(0)+'</span><i style="width:'+Math.max(2,Math.min(100,p.net/w.S.goal*100))+'%"></i></li>').join('')+'</ol>'
   +'<p class="wsub">'+w.totalSales.toLocaleString()+' sales and '+usd(w.totalNet)+' profit between you.</p>'});
- if(w.big){const b=w.big;out.push({c:b.p.color,h:'<div class="wk">Biggest single day</div><div class="wmoney" style="color:'+b.p.color+'" data-count="'+b.best.profit+'" data-sign="1">'+wfmt(0)+'</div>'
+ if(w.big){const b=w.big;out.push({c:b.p.color,k:'big',h:'<div class="wk">Biggest single day</div><div class="wmoney" style="color:'+b.p.color+'" data-count="'+b.best.profit+'" data-sign="1">'+wfmt(0)+'</div>'
   +'<div class="wname">'+esc(b.p.name)+'</div><p class="wsub">'+new Date(b.best.date+'T12:00:00Z').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',timeZone:'UTC'})+' · '+plural(b.best.sales,'sale')+'</p>'
   +'<div class="wmini">'+w.ps.filter(x=>x.best&&x!==b).map(x=>'<span style="color:'+x.p.color+'">'+esc(x.p.name)+' '+usd(x.best.profit)+'</span>').join('')+'</div>'})}
- if(w.crown){out.push({c:CK.gold,h:'<div class="wk">Weekly crowns</div><div class="wemoji">👑</div><div class="wname" style="color:'+w.crown.p.color+'">'+esc(w.crown.p.name)+'</div>'
+ if(w.crown){out.push({c:CK.gold,k:'crown',h:'<div class="wk">Weekly crowns</div><div class="wemoji">👑</div><div class="wname" style="color:'+w.crown.p.color+'">'+esc(w.crown.p.name)+'</div>'
   +'<p class="wsub">Won '+plural(w.crown.crowns,'week')+' on profit.</p><div class="wmini">'+w.ps.map(x=>'<span style="color:'+x.p.color+'">'+esc(x.p.name)+' '+x.crowns+'</span>').join('')+'</div>'})}
- if(w.streak){out.push({c:CK.coral,h:'<div class="wk">Longest heater</div><div class="wemoji">🔥</div><div class="wmoney" style="color:'+w.streak.p.color+'">'+w.streak.streak+' days</div>'
+ if(w.streak){out.push({c:CK.coral,k:'streak',h:'<div class="wk">Longest heater</div><div class="wemoji">🔥</div><div class="wmoney" style="color:'+w.streak.p.color+'">'+w.streak.streak+' days</div>'
   +'<div class="wname">'+esc(w.streak.p.name)+'</div><p class="wsub">Profitable days in a row.</p>'})}
  if(w.msg||w.loud){const m=w.msg,mp=m&&PL.find(p=>p.id===m.pid);
-  out.push({c:CK.teal,h:'<div class="wk">Trash talk of the season</div>'
+  out.push({c:CK.teal,k:'chat',h:'<div class="wk">Trash talk of the season</div>'
    +(m?'<blockquote class="wq" style="--pc:'+(mp?mp.color:CK.teal)+'">“'+chatText(m.text)+'”<cite>'+esc(mp?mp.name:m.pid)+' · '+nice(dayOfMs(m.at))+'</cite><span class="wrx">'+Object.entries(m.reactions||{}).filter(([,a])=>a.length).map(([k,a])=>k+' '+a.length).join('  ')+'</span></blockquote>':'')
    +(w.loud?'<p class="wsub">Loudest in chat: <b style="color:'+w.loud.p.color+'">'+esc(w.loud.p.name)+'</b>, '+plural(w.loud.chat,'message')+'.</p>':'')})}
- out.push({c:CK.coral,h:'<div class="wk">'+(w.final?'The tab':'If it ended today')+'</div><div class="wemoji">🍻</div>'
+ out.push({c:CK.coral,k:'tab',h:'<div class="wk">'+(w.final?'The tab':'If it ended today')+'</div><div class="wemoji">🍻</div>'
   +(w.tab.length?'<div class="wrow wsad">'+w.tab.map(p=>'<span class="wface" style="--pc:'+p.color+'">'+emo(p,'sad')+'</span>').join('')+'</div>':'')
   +'<div class="wname">'+(w.tab.length?w.tab.map(p=>'<span style="color:'+p.color+'">'+esc(p.name)+'</span>').join(' & '):'Nobody')+'</div>'
   +'<p class="wsub">'+esc(w.S.stakes||'Loser pays the tab')+'.'+(w.final?' Pay up.':' Still time to fix that.')+'</p>'});
@@ -91,6 +91,11 @@ function wslides(w){const L=w.lead,out=[];
   +'<div class="wrow wgg">'+w.P.map((p,i)=>'<span class="wface" style="--pc:'+p.color+'">'+emo(p,'shuffle')+'</span>').join('')+'</div>'
   +'<div class="emopick" role="group" aria-label="Emotes">'+EMOTES.filter(e=>e[0]!=='stepback').map(e=>'<button type="button" class="pill ghost" data-emote="'+e[0]+'" aria-pressed="'+(e[0]==='shuffle')+'">'+e[1]+' '+e[2]+'</button>').join('')+'</div>'
   +'<div class="wbtns"><button class="go" type="button" data-wshare>Share Wrapped card</button><button class="pill" type="button" data-wreplay>Watch again</button></div>'});
+ // the leader shows up on every slide with its own move and a line
+ const own=x=>x&&x.p===L,M={stand:['hype',w.final?'Top of the board.':'Top of the board. For now.'],
+  big:['spin',own(w.big)?'Light work.':'I\'ll top that.'],crown:['griddy',own(w.crown)?'Heavy is the head.':'Mine next week.'],
+  streak:['moonwalk',own(w.streak)?'Can\'t cool down.':'Watch this.'],chat:['shuffle','Say it again.'],tab:['taunt',w.final?'Thanks for dinner.':'Drinks on you?']};
+ out.forEach(s=>{const m=M[s.k];if(m)s.h+='<div class="wmascot" style="--pc:'+L.color+'">'+emo(L,m[0])+'<span class="wbubble">'+esc(m[1])+'</span></div>'});
  return out}
 const dayOfMs=ms=>new Date(ms).toLocaleDateString('en-CA',{timeZone:TZ});
 
@@ -118,7 +123,7 @@ function wgo(i){if(!WR)return;if(i<0)i=0;if(i>=WR.n){closeWrapped();return}
  el.querySelectorAll('.wbars i').forEach((b,k)=>{b.className=k<i?'done':k===i?'now':''});
  el.style.setProperty('--wc',WR.sl[i].c);
  const cur=el.querySelectorAll('.wsl')[i];
- cur.querySelectorAll('.emo,.ballx,.bally,.splash').forEach(a=>{a.style.animation='none';void a.offsetWidth;a.style.animation=''});
+ cur.querySelectorAll('.emo,.ballx,.bally,.splash,.wbubble').forEach(a=>{a.style.animation='none';void a.offsetWidth;a.style.animation=''});
  cur.querySelectorAll('[data-count]').forEach(n=>{const to=+n.dataset.count,sign=!!n.dataset.sign,t0=performance.now(),dur=1100;
   const step=t=>{const k=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-k,3),v=to*e;n.textContent=(sign&&v>0?'+':'')+usd(v);if(k<1&&WR&&WR.i===i)requestAnimationFrame(step)};requestAnimationFrame(step)});
  const bar=el.querySelectorAll('.wbars i')[i].querySelector('b');let el0=0;bar.style.width='0%';
