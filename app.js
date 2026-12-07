@@ -382,9 +382,33 @@ let CHAT=[],CHAT_AT=0,CHAT_T=null,CHAT_BUSY=false,CHAT_OPEN=false;
 const chatSeen=()=>{try{return +localStorage.getItem('dl-chat-seen')||0}catch(e){return 0}};
 function markChatSeen(){const last=CHAT.length?CHAT[CHAT.length-1].at:0;try{localStorage.setItem('dl-chat-seen',String(last))}catch(e){}renderChatBadge()}
 function renderChatBadge(){const t=$('#chat-btn');if(!t)return;const seen=chatSeen();
- const n=CHAT.filter(m=>m.at>seen&&!(ME&&m.pid===ME.player&&!m.system)).length;
+ const fresh=CHAT.filter(m=>m.at>seen&&!(ME&&m.pid===ME.player&&!m.system)),n=fresh.length,at=fresh.some(tagsMe);
  let b=t.querySelector('.cbadge');if(!n){if(b)b.remove();return}
- if(!b){b=document.createElement('span');b.className='cbadge';t.appendChild(b)}b.textContent=n>9?'9+':n;b.setAttribute('aria-label',n+' new messages')}
+ if(!b){b=document.createElement('span');b.className='cbadge';t.appendChild(b)}b.classList.toggle('at',at);b.textContent=at?'@':n>9?'9+':n;b.setAttribute('aria-label',n+' new messages'+(at?', you were tagged':''))}
+/* replies + @mentions */
+let REPLY=null;
+const handleOf=p=>String(p.name||'').replace(/\s+/g,'');
+function playerByTag(t){t=String(t).toLowerCase().replace(/\.+$/,'');return PL.find(p=>[p.id,handleOf(p),String(p.realName||'').replace(/\s+/g,''),p.pr&&p.pr.username].filter(Boolean).some(h=>String(h).toLowerCase()===t))}
+function tagsMe(m){if(!ME||m.pid===ME.player&&!m.system)return false;if((m.mentions||[]).includes(ME.player))return true;
+ return [...String(m.text||'').matchAll(/@([A-Za-z0-9_.]+)/g)].some(x=>{const p=playerByTag(x[1]);return p&&p.id===ME.player})}
+function mentionify(html){let inA=false;return html.split(/(<[^>]+>)/).map(part=>{if(part[0]==='<'){if(/^<a[\s>]/i.test(part))inA=true;else if(/^<\/a>/i.test(part))inA=false;return part}
+ return inA?part:part.replace(/@([A-Za-z0-9_.]+)/g,(all,t)=>{const p=playerByTag(t);if(!p)return all;const tail=(t.match(/\.+$/)||[''])[0];return '<a href="#u/'+p.id+'" class="mention'+(ME&&p.id===ME.player?' tagged-me':'')+'" style="--pc:'+p.color+'">@'+esc(handleOf(p))+'</a>'+tail})}).join('')}
+const chatText=t=>mentionify(linkify(t));
+function snipOf(m){const t=String(m.text||'').replace(/https?:\/\/\S+/g,'').replace(/\s+/g,' ').trim();
+ if(t)return t.length>90?t.slice(0,88)+'…':t;return m.card?(m.card.type==='badge'?'🏅 Badge card':m.card.type==='milestone'?'🏁 Milestone card':'📊 '+m.card.type[0].toUpperCase()+m.card.type.slice(1)+' card'):'Message'}
+function whoOf(m){const p=PL.find(x=>x.id===m.pid)||{name:m.pid,color:'var(--mute)'};return {p,label:m.system?(m.auto?'Unlock · ':'Report · ')+p.name:p.name}}
+function quoteHTML(m){const o=CHAT.find(x=>x.id===m.reply);
+ if(!o)return '<div class="rq gone">↩ Original message isn\'t in the chat anymore</div>';
+ const w=whoOf(o);return '<button type="button" class="rq" data-jump="'+esc(o.id)+'" style="--qc:'+w.p.color+'" aria-label="Replying to '+esc(w.label)+'. Jump to it"><b>'+esc(w.label)+'</b><span>'+esc(snipOf(o))+'</span></button>'}
+function setReply(id){const m=CHAT.find(x=>x.id===id);if(!ME||!m)return;REPLY=id;renderReplyBar();const i=$('#chat-in');if(i&&!i.disabled)i.focus()}
+function clearReply(){REPLY=null;renderReplyBar()}
+function renderReplyBar(){const f=$('#chat-f');if(!f)return;let bar=$('#chat-reply');const m=REPLY&&CHAT.find(x=>x.id===REPLY);
+ if(!m){if(bar)bar.remove();REPLY=null;return}
+ if(!bar){bar=document.createElement('div');bar.id='chat-reply';bar.className='chat-reply';f.parentNode.insertBefore(bar,f)}
+ const w=whoOf(m);bar.style.setProperty('--qc',w.p.color);
+ bar.innerHTML='<div><b>Replying to '+esc(w.label)+'</b><span>'+esc(snipOf(m))+'</span></div><button type="button" class="x" aria-label="Cancel reply">×</button>';
+ bar.querySelector('.x').onclick=()=>{clearReply();$('#chat-in').focus()}}
+function jumpTo(id){const el=$('#chat-list').querySelector('[data-mid="'+CSS.escape(id)+'"]');if(!el)return;el.scrollIntoView({block:'center',behavior:'smooth'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}
 async function loadChat(){
  if(!ME){CHAT=[];CHAT_AT=0;renderChat(true);renderChatBadge();return}
  if(CHAT_BUSY||STATIC)return;CHAT_BUSY=true;
@@ -413,17 +437,19 @@ function renderChat(scroll){
  else{let prev=null,html='';
   CHAT.forEach(m=>{const p=PL.find(x=>x.id===m.pid)||{id:m.pid,name:m.pid,color:'var(--mute)',pr:{}};
    const day=new Date(m.at).toDateString();if(!prev||new Date(prev.at).toDateString()!==day)html+='<div class="chat-day">'+new Date(m.at).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})+'</div>';
-   if(m.system){html+=(m.card?'<div class="chat-cardsys"><button type="button" class="ccard" data-open-card="'+m.id+'" aria-label="Open '+esc(m.text)+'"><img data-cid="'+m.id+'" alt=""></button>':'')+'<div class="chat-sys"><span style="color:'+p.color+'">●</span> '+linkify(m.text)+' <time>'+chatTime(m.at).split(', ').pop()+'</time></div>'+(m.card?'</div>':'');prev={at:m.at};return}
-   const mine=ME&&m.pid===ME.player,grouped=prev&&prev.pid===m.pid&&!prev.system&&m.at-prev.at<5*60e3;
-   html+='<div class="msg-row'+(mine?' mine':'')+(grouped?' grouped':'')+'" style="--pc:'+p.color+'">'
+   if(m.system){html+=(m.card?'<div class="chat-cardsys" data-mid="'+esc(m.id)+'"><button type="button" class="ccard" data-open-card="'+m.id+'" aria-label="Open '+esc(m.text)+'"><img data-cid="'+m.id+'" alt=""></button>':'')+'<div class="chat-sys"'+(m.card?'':' data-mid="'+esc(m.id)+'"')+' title="Double-click to reply"><span style="color:'+p.color+'">●</span> '+chatText(m.text)+' <time>'+chatTime(m.at).split(', ').pop()+'</time></div>'+(m.card?'</div>':'');prev={at:m.at};return}
+   const mine=ME&&m.pid===ME.player,grouped=prev&&prev.pid===m.pid&&!prev.system&&m.at-prev.at<5*60e3&&!m.reply;
+   html+='<div class="msg-row'+(mine?' mine':'')+(grouped?' grouped':'')+(tagsMe(m)?' tagme':'')+'" data-mid="'+esc(m.id)+'" title="Double-click to reply" style="--pc:'+p.color+'">'
     +(grouped?'<span class="av-space"></span>':'<a href="#u/'+p.id+'" class="av" aria-label="'+esc(p.name)+'">'+face(p,'mini')+'</a>')
     +'<div class="bubble">'+(grouped?'':'<div class="who"><a href="#u/'+p.id+'" class="plink" style="color:'+p.color+'">'+esc(p.name)+'</a> <time>'+chatTime(m.at)+'</time></div>')
+    +(m.reply?quoteHTML(m):'')
     +(m.card?'<button type="button" class="ccard" data-open-card="'+m.id+'" aria-label="Open card"><img data-cid="'+m.id+'" alt="'+esc(m.card.type)+' card"></button>':'')
-    +(m.text?'<div class="txt">'+linkify(m.text)+'</div>':'')+'</div></div>';prev=m});
+    +(m.text?'<div class="txt">'+chatText(m.text)+'</div>':'')+'</div></div>';prev=m});
   el.innerHTML=html;if(typeof fillCardThumbs==='function')fillCardThumbs(el)}
  if(scroll||near)el.scrollTop=el.scrollHeight;
  const f=$('#chat-f'),inp=$('#chat-in');
- if(!ME){f.classList.add('locked');inp.disabled=true;inp.placeholder='Log in to chat';}else{f.classList.remove('locked');inp.disabled=false;inp.placeholder='Talk your talk…'}
+ if(!ME){f.classList.add('locked');inp.disabled=true;inp.placeholder='Log in to chat';}else{f.classList.remove('locked');inp.disabled=false;inp.placeholder='Talk your talk… (@ to tag)'}
+ renderReplyBar();
 }
 function openChat(){const p=$('#chat-panel');if(!p)return;CHAT_OPEN=true;p.hidden=false;$('#chat-scrim').hidden=innerWidth<=600;
  const b=$('#chat-btn');if(b)b.setAttribute('aria-expanded','true');renderChat(true);markChatSeen();loadChat();chatLoop();
@@ -435,8 +461,29 @@ function setupChat(){
  $('#chat-close').onclick=closeChat;$('#chat-scrim').onclick=closeChat;
  const f=$('#chat-f'),inp=$('#chat-in');if(!f||f.dataset.on)return;f.dataset.on=1;
  const plus=$('#chat-plus');if(plus)plus.onclick=e=>{e.stopPropagation();if(!ME)return openModal('login');cardMenu()};
+ const list=$('#chat-list');
+ const pick=e=>{const r=e.target.closest('[data-mid]');return r&&list.contains(r)&&!e.target.closest('a,.rq')?r.dataset.mid:null};
+ list.addEventListener('dblclick',e=>{const id=pick(e);if(!id)return;e.preventDefault();const s=getSelection();if(s)s.removeAllRanges();setReply(id)});
+ let tap={id:null,t:0,x:0,y:0}; // phones: double-tap (dblclick isn't reliable on touch)
+ list.addEventListener('pointerup',e=>{if(e.pointerType==='mouse')return;const id=pick(e);if(!id){tap.id=null;return}
+  const now=Date.now();if(tap.id===id&&now-tap.t<350&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<30){tap.id=null;e.preventDefault();setReply(id);return}
+  tap={id,t:now,x:e.clientX,y:e.clientY}});
+ list.addEventListener('click',e=>{const q=e.target.closest('[data-jump]');if(q){e.preventDefault();jumpTo(q.dataset.jump)}});
+ // @ autocomplete
+ const ac=document.createElement('div');ac.className='tagbox';ac.setAttribute('role','listbox');ac.hidden=true;f.parentNode.insertBefore(ac,f);let acSel=0,acList=[];
+ const acQuery=()=>{const v=inp.value.slice(0,inp.selectionStart||0),m=v.match(/(^|\s)@([A-Za-z0-9_.]*)$/);return m?m[2].toLowerCase():null};
+ function acRender(){const q=acQuery();if(q===null||!ME){ac.hidden=true;acList=[];return}
+  acList=PL.filter(p=>p.id!==ME.player&&[handleOf(p),p.realName,p.pr&&p.pr.username].filter(Boolean).some(h=>String(h).toLowerCase().replace(/\s+/g,'').startsWith(q))).concat(PL.filter(p=>p.id===ME.player&&handleOf(p).toLowerCase().startsWith(q)&&q)).slice(0,6);
+  if(!acList.length){ac.hidden=true;return}acSel=Math.min(acSel,acList.length-1);
+  ac.innerHTML=acList.map((p,i)=>'<button type="button" role="option" aria-selected="'+(i===acSel)+'" data-i="'+i+'" class="'+(i===acSel?'on':'')+'">'+face(p,'mini')+'<b style="color:'+p.color+'">@'+esc(handleOf(p))+'</b>'+(p.pr&&p.pr.username?'<span>'+esc(p.pr.username)+'</span>':'')+'</button>').join('');ac.hidden=false;
+  ac.querySelectorAll('button').forEach(b=>b.onmousedown=ev=>{ev.preventDefault();acInsert(acList[+b.dataset.i])})}
+ function acInsert(p){const pos=inp.selectionStart||0,before=inp.value.slice(0,pos).replace(/@([A-Za-z0-9_.]*)$/,'@'+handleOf(p)+' ');inp.value=before+inp.value.slice(pos).replace(/^\S*\s?/,'');inp.setSelectionRange(before.length,before.length);ac.hidden=true;acSel=0;inp.focus()}
+ inp.addEventListener('input',()=>{acSel=0;acRender()});inp.addEventListener('click',acRender);inp.addEventListener('blur',()=>setTimeout(()=>ac.hidden=true,120));
+ inp.addEventListener('keydown',e=>{if(!ac.hidden&&acList.length){if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();acSel=(acSel+(e.key==='ArrowDown'?1:acList.length-1))%acList.length;acRender();return}
+   if(e.key==='Enter'||e.key==='Tab'){e.preventDefault();acInsert(acList[acSel]);return}if(e.key==='Escape'){e.preventDefault();e.stopPropagation();ac.hidden=true;return}}
+  if(e.key==='Escape'&&REPLY){e.preventDefault();e.stopPropagation();clearReply()}});
  f.onsubmit=async e=>{e.preventDefault();if(!ME){openModal('login');return}const t=inp.value.trim();if(!t)return;
-  inp.disabled=true;try{await api('chat',{text:t});inp.value='';await loadChat();renderChat(true);markChatSeen()}catch(err){toast(err.message)}finally{inp.disabled=false;inp.focus()}};
+  inp.disabled=true;try{await api('chat',REPLY?{text:t,reply:REPLY}:{text:t});inp.value='';clearReply();ac.hidden=true;await loadChat();renderChat(true);markChatSeen()}catch(err){toast(err.message)}finally{inp.disabled=false;inp.focus()}};
  f.addEventListener('click',()=>{if(!ME)openModal('login')});
  loadChat();chatLoop();
 }

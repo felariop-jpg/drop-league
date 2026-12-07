@@ -15,7 +15,7 @@
 //   POST admin/reset {player}                 -> new one-time setup link (forgotten password)
 // Chat
 //   GET  chat?since=<ms>                      league chat messages (newest 200)
-//   POST chat     (auth) {text}              post a message
+//   POST chat     (auth) {text, reply?}      post a message (reply = id of the message it answers; @name tags a player)
 // League
 //   GET  data                                 everything the scoreboard needs (no secrets)
 //   GET  keycheck?key=dl_…                    confirms an AI key works (saves nothing)
@@ -395,7 +395,15 @@ async function chat(s, base, a, b) {
   const chatLog = await getJ(s, K.chat, []);
   const mine = chatLog.filter((m) => m.pid === a.pid);
   if (mine.length && Date.now() - mine[mine.length - 1].at < 600) throw new Bad("Slow down a sec.", 429);
-  await chatPost(s, base, { pid: a.pid, text, card });
+  // Replies point at an earlier message (player message or unlock) by id.
+  const reply = b.reply ? String(b.reply).slice(0, 40) : null;
+  if (reply && !chatLog.some((m) => m.id === reply)) throw new Bad("That message is gone, so you can't reply to it.");
+  // @mentions: players tagged in the text (matched by name or login), so their badge can flag it.
+  const handles = Object.entries(base.players).map(([pid, p]) => [pid, [pid, String(p.name || "").replace(/\s+/g, "")].map((h) => h.toLowerCase())]);
+  const tagged = [...new Set([...(text || "").matchAll(/@([A-Za-z0-9_.]+)/g)].map((m) => m[1].toLowerCase().replace(/\.+$/, "")))];
+  const users = await Promise.all(tagged.map((t) => getJ(s, "users/" + t)));
+  const mentions = [...new Set(tagged.flatMap((t, i) => [...handles.filter(([, hs]) => hs.includes(t)).map(([pid]) => pid), ...(users[i]?.pid ? [users[i].pid] : [])]))];
+  await chatPost(s, base, { pid: a.pid, text, card, ...(reply ? { reply } : {}), ...(mentions.length ? { mentions } : {}) });
   return json({ ok: true });
 }
 
