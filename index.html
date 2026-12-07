@@ -474,11 +474,11 @@ body.wr-open{overflow:hidden}
 .wsad .wface{position:relative}.wsad .wface::after{content:"💧";position:absolute;right:-6px;top:6px;font-size:18px;animation:eDrop 1.6s ease-in infinite}
 @keyframes eDrop{0%{transform:translateY(0);opacity:1}100%{transform:translateY(40px);opacity:0}}
 /* step-back three: 3.2s loop, shooter + ball + net share the clock */
-.fig{position:relative;display:inline-block}.fig img{display:block;height:var(--fh,104px);width:auto;image-rendering:pixelated;filter:drop-shadow(0 6px 10px rgba(0,0,0,.5))}
-.fig .gear.crown{left:30%;top:-12%;width:36%}
-.wface .fig{--fh:110px}.wsad .fig{--fh:96px}
+.wfig{position:relative;display:inline-block}.wfig img{display:block;height:var(--fh,104px);width:auto;image-rendering:pixelated;filter:drop-shadow(0 6px 10px rgba(0,0,0,.5))}
+.wfig .gear.crown{left:30%;top:-12%;width:36%}
+.wface .wfig{--fh:110px}.wsad .wfig{--fh:96px}
 .court{position:relative;width:330px;height:236px;margin:30px auto 6px}
-.court .fig{--fh:206px}
+.court .wfig{--fh:206px}
 .court .e-stepback{position:absolute;left:34px;bottom:0;animation:eStep 3.2s ease-in-out infinite}
 @keyframes eStep{0%,8%,16%,24%{transform:translateX(0)}4%,12%,20%{transform:translateX(0) translateY(3px)}
  34%{transform:translateX(-30px) rotate(-3deg)}42%{transform:translateX(-30px) scale(1.04,.94)}52%{transform:translateX(-30px) translateY(-40px) rotate(-4deg)}
@@ -493,7 +493,7 @@ body.wr-open{overflow:hidden}
  74%{transform:translateY(-104px);opacity:1}84%{transform:translateY(-70px);opacity:1}90%,100%{transform:translateY(-70px);opacity:0}}
 .splash{position:absolute;right:6px;top:-12px;font:400 18px "Rubik Mono One";color:var(--gold);opacity:0;animation:eSplash 3.2s ease-out infinite;z-index:4}
 @keyframes eSplash{0%,74%{opacity:0;transform:scale(.4) rotate(-8deg)}80%{opacity:1;transform:scale(1.15) rotate(-8deg)}92%{opacity:1;transform:scale(1) rotate(-8deg)}100%{opacity:0}}
-.wgg{margin-top:8px;gap:18px}.wgg .fig{--fh:116px}
+.wgg{margin-top:8px;gap:18px}.wgg .wfig{--fh:116px}
 .emopick{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:6px;position:relative;z-index:2}
 .emopick button{font-size:13px;padding:6px 12px;min-height:0}
 .emopick button[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}

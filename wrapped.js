@@ -52,7 +52,7 @@ const EMOTES=[['stepback','🏀','Step-back three'],['shuffle','🕺','Shuffle']
 const BALL=['..OOO..','.OOKOO.','OKOKOKO','OOOKOOO','OKOKOKO','.OOKOO.','..OOO..'];
 const HOOP=['........GGG.','........WWW.','........WRW.','........WWW.','RRRRRRRRRWW.','.W.W.W.W.G..','..W.W.W..G..','.W.W.W...G..','..W.W....G..','.........G..','.........G..','.........G..'];
 // frameless figure (no card), crown on top if they hold it; photo/initials players keep their avatar
-const fig=p=>p.art?'<span class="fig"><img src="'+esc(p.art)+'" alt="'+esc(p.name)+'">'+(p.crown?sprite(CROWN,'crown','Weekly crown'):'')+'</span>':avatar(p,'art');
+const fig=p=>p.art?'<span class="wfig"><img src="'+esc(p.art)+'" alt="'+esc(p.name)+'">'+(p.crown?sprite(CROWN,'crown','Weekly crown'):'')+'</span>':avatar(p,'art');
 const emo=(p,kind)=>'<span class="emo e-'+kind+'">'+fig(p)+'</span>';
 function court(p){ // step-back jumper: dribble, step back, rise, splash
  return '<div class="court" style="--pc:'+p.color+'">'+emo(p,'stepback')
