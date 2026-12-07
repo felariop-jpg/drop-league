@@ -134,7 +134,7 @@ function renderRace(P,tied){
  if(!ys.length)yl='No numbers in for '+nice(y)+' yet.';
  else{ys.sort((a,b)=>b.v-a.v);
   yl=nice(y)+': '+ys.map(o=>esc(o.p.name)+' '+(o.v<0?'':'+')+usd(o.v)).join(' · ')+
-   (ys.length===P.length&&P.length>1?(ys[0].v-ys[1].v>0.004?' → '+esc(ys[0].p.name)+' took the day':' → even day'):' · waiting on '+esc(P.filter(p=>p.byDay[y]===undefined).map(p=>p.name).join(', ')))}
+   (ys.length>=P.filter(p=>p.d1<=y).length&&ys.length>1?(ys[0].v-ys[1].v>0.004?' → '+esc(ys[0].p.name)+' took the day':' → even day'):' · waiting on '+esc(P.filter(p=>p.byDay[y]===undefined&&p.d1<=y).map(p=>p.name).join(', ')))}
  $('#race').innerHTML=h+'<div class="y">'+yl+'</div><div class="note">Day '+Math.max(1,diff(S.start,W.today)+1)+' of the race. No end date: it\'s over when someone reaches '+usd0(S.goal)+'.</div><button class="shr" type="button" data-share="race" aria-label="Share the race as an image">'+SHARE_IC+'<span>Share</span></button>'}
 function renderBoard(P,tied){
  const S=D.settings;
@@ -154,7 +154,7 @@ function renderBoard(P,tied){
   +'<div><span><span data-g="costs">Total costs</span></span><b>'+usd0(p.costs)+'</b></div>'
   +'<div><span>Sales</span><b>'+p.sales.toLocaleString()+'</b></div>'
   +'<div><span>Avg profit / sale</span><b>'+(p.sales?usd(p.avg):'–')+'</b></div>'
-  +'<div><span>'+winLabel()+'</span><b>'+usd0(p.last7)+'</b></div>'
+  +'<div><span>'+(W.days<7||p.d1>W.from?'Since '+nice(p.d1>D.settings.start?p.d1:D.settings.start):'Last 7 days')+'</span><b>'+usd0(p.last7)+'</b></div>'
   +'<div><span><span data-g="listings">Live listings</span></span><b>'+p.listings.toLocaleString()+'</b></div></div>'
   +'<button class="tog" aria-expanded="false" aria-controls="st-'+p.id+'">'+(one?'Daily numbers':plural(p.stores.length,'store')+' and daily numbers')+'</button>'
   +'<div class="stores" id="st-'+p.id+'" hidden>'+(p.stores.length?p.stores.map(s=>storePanel(s,one)).join(''):'<div class="empty">No stores yet.</div>')+'</div></li>'}).join('');
@@ -193,22 +193,21 @@ function renderFeed(){
   :'<li><div class="note">No reports yet.</div></li>'}
 
 function chart(P){
- const el=$('#chart'),any=P.some(p=>p.stores.some(s=>s.rows.length));
- $('#legend').innerHTML=P.map(p=>'<span><i style="background:'+p.color+'"></i>'+esc(p.name)+' <em class="dn">Day '+p.dayNow+'</em></span>').join('');
+ const el=$('#chart'),S=D.settings,any=P.some(p=>p.stores.some(s=>s.rows.length));
+ $('#legend').innerHTML=P.map(p=>'<span><i style="background:'+p.color+'"></i>'+esc(p.name)+'</span>').join('');
  if(!any){el.innerHTML='<div class="empty">No profit reported yet. The first report draws the first line.</div>';return}
  CW=el.clientWidth;const w=Math.max(300,CW),h=w<500?220:280,m={l:56,r:16,t:12,b:28},iw=w-m.l-m.r,ih=h-m.t-m.b;
- const last=Math.max(2,...P.map(p=>p.dseries[p.dseries.length-1][0])),n=last-1;
- let hi=0,lo=0;P.forEach(p=>p.dseries.forEach(([,v])=>{hi=Math.max(hi,v);lo=Math.min(lo,v)}));
+ const n=Math.max(1,diff(S.start,W.end));
+ let hi=0,lo=0;P.forEach(p=>p.series.forEach(([,v])=>{hi=Math.max(hi,v);lo=Math.min(lo,v)}));
  const step=[10,25,50,100,250,500,1000,2500].find(s=>(hi-lo)/s<=5)||2000;hi=Math.ceil(Math.max(hi,step)/step)*step;lo=Math.floor(lo/step)*step;
- const X=i=>m.l+(i-1)/n*iw,Y=v=>m.t+ih-(v-lo)/(hi-lo)*ih;
+ const X=d=>m.l+diff(S.start,d)/n*iw,Y=v=>m.t+ih-(v-lo)/(hi-lo)*ih;
  let g='';for(let v=lo;v<=hi;v+=step)g+='<line x1="'+m.l+'" x2="'+(w-m.r)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="#fff" stroke-opacity="'+(v===0?.3:.07)+'"/><text x="'+(m.l-8)+'" y="'+(Y(v)+4)+'" text-anchor="end" font-size="12" fill="var(--mute)">'+usd0(v).replace('.00','')+'</text>';
- const ticks=[1,last];if(n>5)ticks.splice(1,0,Math.round((1+last)/2));
- ticks.forEach((d,i)=>g+='<text x="'+X(d)+'" y="'+(h-6)+'" font-size="12" fill="var(--mute)" text-anchor="'+(i===0?'start':i===ticks.length-1?'end':'middle')+'">Day '+d+'</text>');
- const lines=P.map(p=>{const S=p.dseries,pts=S.map(([i,v])=>X(i).toFixed(1)+','+Y(v).toFixed(1)).join(' ');const [li,lv,ld]=S[S.length-1];
-  const area=pts+' '+X(li).toFixed(1)+','+Y(Math.max(lo,0))+' '+X(1).toFixed(1)+','+Y(Math.max(lo,0));
-  return (S.length>1?'<polygon points="'+area+'" fill="'+p.color+'" fill-opacity=".08"/><polyline fill="none" stroke="'+p.color+'" stroke-width="3" stroke-linejoin="round" points="'+pts+'"/>':'')
-   +'<circle cx="'+X(li)+'" cy="'+Y(lv)+'" r="4" fill="'+p.color+'"><title>'+esc(p.name)+': '+usd(lv)+' by Day '+li+' ('+nice(ld)+')</title></circle>'}).join('');
- el.innerHTML='<svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="Cumulative net profit by each player\'s day in the race">'+g+lines+'</svg>';
+ const ticks=[S.start,W.end];if(n>6)ticks.splice(1,0,add(S.start,Math.round(n/2)));
+ ticks.forEach((d,i)=>g+='<text x="'+X(d)+'" y="'+(h-6)+'" font-size="12" fill="var(--mute)" text-anchor="'+(i===0?'start':i===ticks.length-1?'end':'middle')+'">'+nice(d)+'</text>');
+ const lines=P.map(p=>{const pts=p.series.map(([d,v])=>X(d).toFixed(1)+','+Y(v).toFixed(1)).join(' ');const [ld,lv]=p.series[p.series.length-1];
+  const area=pts+' '+X(ld).toFixed(1)+','+Y(Math.max(lo,0))+' '+X(S.start).toFixed(1)+','+Y(Math.max(lo,0));
+  return '<polygon points="'+area+'" fill="'+p.color+'" fill-opacity=".08"/><polyline fill="none" stroke="'+p.color+'" stroke-width="3" stroke-linejoin="round" points="'+pts+'"/><circle cx="'+X(ld)+'" cy="'+Y(lv)+'" r="4" fill="'+p.color+'"><title>'+esc(p.name)+': '+usd(lv)+' by '+nice(ld)+'</title></circle>'}).join('');
+ el.innerHTML='<svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="Cumulative net profit by player">'+g+lines+'</svg>';
 }
 
 /* weekly crown: most profit Mon–Sun (finished weeks) wears the crown all next week */
