@@ -441,7 +441,7 @@ body.wr-open{overflow:hidden}
 .wsub{color:#c9cfdd;font-size:17px;max-width:30em;margin:4px 0 0}
 .wemoji{font-size:clamp(70px,22vw,110px);line-height:1;animation:wpop .7s cubic-bezier(.3,1.6,.5,1) both}
 @keyframes wpop{from{transform:scale(.3);opacity:0}}
-.wrow{display:flex;gap:10px;margin-top:18px}.wface .art{width:72px;height:98px}
+.wrow{display:flex;gap:26px;margin-top:22px;align-items:flex-end}.wface .art{width:72px;height:98px}
 .whero .cbox{width:150px;height:202px;margin:34px auto 10px}.whero .gear.crown{top:-24px}
 .wstand{list-style:none;padding:0;margin:12px 0 0;width:100%;display:flex;flex-direction:column;gap:10px}
 .wstand li{position:relative;display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid var(--line2);overflow:hidden;animation:wslide .5s both}
@@ -456,6 +456,49 @@ body.wr-open{overflow:hidden}
 .wr .wsl.on .wbtns,.wr .wsl.on .wq a{pointer-events:auto}
 .wr.paused .wbars i.now b{opacity:.6}
 @media(prefers-reduced-motion:reduce){.wsl,.wstand li,.wemoji{transition:none;animation:none}}
+
+/* Wrapped emotes */
+.emo{display:inline-block;transform-origin:50% 100%;will-change:transform}
+.e-shuffle{animation:eShuffle .6s ease-in-out infinite}
+@keyframes eShuffle{0%,100%{transform:translateX(-7px) skewX(4deg)}25%{transform:translateX(0) translateY(-5px)}50%{transform:translateX(7px) skewX(-4deg)}75%{transform:translateX(0) translateY(-5px)}}
+.e-griddy{animation:eGriddy .42s steps(2) infinite}
+@keyframes eGriddy{0%{transform:translateY(0) rotate(-5deg) scaleY(.96)}50%{transform:translateY(-7px) rotate(5deg) scaleY(1.03)}100%{transform:translateY(0) rotate(-5deg) scaleY(.96)}}
+.e-moonwalk{animation:eMoon 1.2s linear infinite alternate}
+@keyframes eMoon{0%{transform:translateX(22px)}25%{transform:translateX(11px) translateY(-3px) rotate(-2deg)}50%{transform:translateX(0)}75%{transform:translateX(-11px) translateY(-3px) rotate(-2deg)}100%{transform:translateX(-22px)}}
+.e-spin{animation:eSpin 1.3s cubic-bezier(.4,0,.3,1) infinite}
+@keyframes eSpin{0%{transform:translateY(0) scaleX(1)}25%{transform:translateY(-26px) scaleX(-1)}50%{transform:translateY(-34px) scaleX(1)}75%{transform:translateY(-10px) scaleX(-1)}90%{transform:translateY(0) scale(1.06,.92)}100%{transform:none}}
+.e-hype{animation:eHype .8s cubic-bezier(.3,.7,.4,1) infinite}
+@keyframes eHype{0%,100%{transform:scale(1.04,.94)}40%{transform:translateY(-30px) scale(.96,1.05)}60%{transform:translateY(-30px) rotate(3deg)}}
+.e-sad{animation:eSad 2.6s ease-in-out infinite;filter:saturate(.35) brightness(.85)}
+@keyframes eSad{0%,100%{transform:translateY(4px) rotate(-3deg)}50%{transform:translateY(8px) rotate(3deg) scaleY(.96)}}
+.wsad .wface{position:relative}.wsad .wface::after{content:"💧";position:absolute;right:-6px;top:6px;font-size:18px;animation:eDrop 1.6s ease-in infinite}
+@keyframes eDrop{0%{transform:translateY(0);opacity:1}100%{transform:translateY(40px);opacity:0}}
+/* step-back three: 3.2s loop, shooter + ball + net share the clock */
+.fig{position:relative;display:inline-block}.fig img{display:block;height:var(--fh,104px);width:auto;image-rendering:pixelated;filter:drop-shadow(0 6px 10px rgba(0,0,0,.5))}
+.fig .gear.crown{left:30%;top:-12%;width:36%}
+.wface .fig{--fh:110px}.wsad .fig{--fh:96px}
+.court{position:relative;width:330px;height:236px;margin:30px auto 6px}
+.court .fig{--fh:206px}
+.court .e-stepback{position:absolute;left:34px;bottom:0;animation:eStep 3.2s ease-in-out infinite}
+@keyframes eStep{0%,8%,16%,24%{transform:translateX(0)}4%,12%,20%{transform:translateX(0) translateY(3px)}
+ 34%{transform:translateX(-30px) rotate(-3deg)}42%{transform:translateX(-30px) scale(1.04,.94)}52%{transform:translateX(-30px) translateY(-40px) rotate(-4deg)}
+ 62%{transform:translateX(-28px) translateY(-26px)}74%{transform:translateX(-26px) translateY(0) scale(1.03,.96)}84%,100%{transform:translateX(-26px)}}
+.hoop{position:absolute!important;right:0;top:20px;width:78px;height:auto;image-rendering:pixelated;z-index:2}
+.ballx{position:absolute;left:132px;top:136px;z-index:3;animation:eBallX 3.2s linear infinite}
+.bally{display:block;animation:eBallY 3.2s linear infinite}
+.ball{position:static!important;display:block;width:22px;height:auto;image-rendering:pixelated}
+@keyframes eBallX{0%,34%{transform:translateX(0)}34.1%,52%{transform:translateX(-30px)}74%,100%{transform:translateX(130px)}}
+@keyframes eBallY{0%,8%,16%,24%{transform:translateY(0);animation-timing-function:ease-in}4%,12%,20%,28%{transform:translateY(76px);animation-timing-function:ease-out}
+ 34%{transform:translateY(0)}42%{transform:translateY(10px)}52%{transform:translateY(-70px);animation-timing-function:ease-out}63%{transform:translateY(-170px);animation-timing-function:ease-in}
+ 74%{transform:translateY(-104px);opacity:1}84%{transform:translateY(-70px);opacity:1}90%,100%{transform:translateY(-70px);opacity:0}}
+.splash{position:absolute;right:6px;top:-12px;font:400 18px "Rubik Mono One";color:var(--gold);opacity:0;animation:eSplash 3.2s ease-out infinite;z-index:4}
+@keyframes eSplash{0%,74%{opacity:0;transform:scale(.4) rotate(-8deg)}80%{opacity:1;transform:scale(1.15) rotate(-8deg)}92%{opacity:1;transform:scale(1) rotate(-8deg)}100%{opacity:0}}
+.wgg{margin-top:8px;gap:18px}.wgg .fig{--fh:116px}
+.emopick{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:6px;position:relative;z-index:2}
+.emopick button{font-size:13px;padding:6px 12px;min-height:0}
+.emopick button[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+@media(max-width:400px){.court{transform:scale(.9);margin:14px auto -10px}}
+@media(prefers-reduced-motion:reduce){.emo,.ballx,.bally,.splash,.wsad .wface::after{animation:none!important}}
 </style>
 </head>
 <body>

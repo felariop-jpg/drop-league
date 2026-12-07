@@ -47,13 +47,26 @@ DRAW.wrapped=async function(c,s,o){
  txt(c,s.tab.length?s.tab.join(' & '):'Nobody yet',580,yb+104,{size:42,maxW:400});
  if(s.stakes)txt(c,s.stakes,580,yb+144,{w:600,size:22,color:CK.mute,maxW:400})};
 
+/* ---------- emotes: the pixel characters dance (whole-sprite moves + pixel props) ---------- */
+const EMOTES=[['stepback','🏀','Step-back three'],['shuffle','🕺','Shuffle'],['griddy','🦶','Griddy'],['moonwalk','🌙','Moonwalk'],['spin','🌀','Victory spin'],['hype','🙌','Hype jump']];
+const BALL=['..OOO..','.OOKOO.','OKOKOKO','OOOKOOO','OKOKOKO','.OOKOO.','..OOO..'];
+const HOOP=['........GGG.','........WWW.','........WRW.','........WWW.','RRRRRRRRRWW.','.W.W.W.W.G..','..W.W.W..G..','.W.W.W...G..','..W.W....G..','.........G..','.........G..','.........G..'];
+// frameless figure (no card), crown on top if they hold it; photo/initials players keep their avatar
+const fig=p=>p.art?'<span class="fig"><img src="'+esc(p.art)+'" alt="'+esc(p.name)+'">'+(p.crown?sprite(CROWN,'crown','Weekly crown'):'')+'</span>':avatar(p,'art');
+const emo=(p,kind)=>'<span class="emo e-'+kind+'">'+fig(p)+'</span>';
+function court(p){ // step-back jumper: dribble, step back, rise, splash
+ return '<div class="court" style="--pc:'+p.color+'">'+emo(p,'stepback')
+  +'<span class="ballx"><span class="bally">'+sprite(BALL,'ball','Basketball')+'</span></span>'+sprite(HOOP,'hoop','Hoop')+'<b class="splash">SPLASH</b></div>'}
+function setEmote(root,kind){root.querySelectorAll('.emo').forEach((e,i)=>{e.className='emo e-'+kind;e.style.animationDelay=(i*0.12)+'s'});
+ root.querySelectorAll('.emopick button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.emote===kind))}
+
 /* ---------- story slides ---------- */
 const wfmt=v=>usd(v);
 function wslides(w){const L=w.lead,out=[];
  out.push({c:CK.gold,h:'<div class="wk">Drop League · Season '+w.S.season+'</div><div class="wbig">WRAPPED</div>'
   +'<p class="wsub">'+(w.final?'The race is over. Here\'s how it went down.':'The season so far, '+w.days+' days in. Nobody\'s hit '+short(w.S.goal)+' yet.')+'</p>'
-  +'<div class="wrow">'+w.P.map(p=>'<span class="wface" style="--pc:'+p.color+'">'+avatar(p,'art')+'</span>').join('')+'</div>'});
- out.push({c:L.color,h:'<div class="wk">'+(w.final?'Champion':'Leading the race')+'</div><div class="whero" style="--pc:'+L.color+'">'+charBox(L,'art')+'</div>'
+  +'<div class="wrow">'+w.P.map((p,i)=>'<span class="wface" style="--pc:'+p.color+'">'+emo(p,['shuffle','griddy','hype','moonwalk'][i%4])+'</span>').join('')+'</div>'});
+ out.push({c:L.color,h:'<div class="wk">'+(w.final?'Champion':'Leading the race')+'</div><div class="whero" style="--pc:'+L.color+'">'+court(L)+'</div>'
   +'<div class="wname" style="color:'+L.color+'">'+esc(L.name)+'</div><div class="wmoney" data-count="'+L.net+'">'+wfmt(0)+'</div>'
   +'<p class="wsub">'+(w.final?'Hit '+usd0(w.S.goal)+' on '+niceY(L.crossed)+'.':(L.net/w.S.goal*100).toFixed(1)+'% of the way to '+usd0(w.S.goal)+'.')+'</p>'});
  out.push({c:CK.teal,h:'<div class="wk">Final standings'+(w.final?'':' (for now)')+'</div><ol class="wstand">'+w.P.map((p,i)=>'<li style="--pc:'+p.color+';animation-delay:'+(0.15+i*0.18)+'s"><b>'+(i+1)+'</b>'+face(p,'mini')
@@ -71,9 +84,12 @@ function wslides(w){const L=w.lead,out=[];
    +(m?'<blockquote class="wq" style="--pc:'+(mp?mp.color:CK.teal)+'">“'+chatText(m.text)+'”<cite>'+esc(mp?mp.name:m.pid)+' · '+nice(dayOfMs(m.at))+'</cite><span class="wrx">'+Object.entries(m.reactions||{}).filter(([,a])=>a.length).map(([k,a])=>k+' '+a.length).join('  ')+'</span></blockquote>':'')
    +(w.loud?'<p class="wsub">Loudest in chat: <b style="color:'+w.loud.p.color+'">'+esc(w.loud.p.name)+'</b>, '+plural(w.loud.chat,'message')+'.</p>':'')})}
  out.push({c:CK.coral,h:'<div class="wk">'+(w.final?'The tab':'If it ended today')+'</div><div class="wemoji">🍻</div>'
+  +(w.tab.length?'<div class="wrow wsad">'+w.tab.map(p=>'<span class="wface" style="--pc:'+p.color+'">'+emo(p,'sad')+'</span>').join('')+'</div>':'')
   +'<div class="wname">'+(w.tab.length?w.tab.map(p=>'<span style="color:'+p.color+'">'+esc(p.name)+'</span>').join(' & '):'Nobody')+'</div>'
   +'<p class="wsub">'+esc(w.S.stakes||'Loser pays the tab')+'.'+(w.final?' Pay up.':' Still time to fix that.')+'</p>'});
  out.push({c:CK.gold,end:true,h:'<div class="wk">That\'s the season'+(w.final?'':' so far')+'</div><div class="wbig sm">GG</div>'
+  +'<div class="wrow wgg">'+w.P.map((p,i)=>'<span class="wface" style="--pc:'+p.color+'">'+emo(p,'shuffle')+'</span>').join('')+'</div>'
+  +'<div class="emopick" role="group" aria-label="Emotes">'+EMOTES.filter(e=>e[0]!=='stepback').map(e=>'<button type="button" class="pill ghost" data-emote="'+e[0]+'" aria-pressed="'+(e[0]==='shuffle')+'">'+e[1]+' '+e[2]+'</button>').join('')+'</div>'
   +'<div class="wbtns"><button class="go" type="button" data-wshare>Share Wrapped card</button><button class="pill" type="button" data-wreplay>Watch again</button></div>'});
  return out}
 const dayOfMs=ms=>new Date(ms).toLocaleDateString('en-CA',{timeZone:TZ});
@@ -91,7 +107,7 @@ async function openWrapped(){
  WR={el,i:-1,n:sl.length,t:null,paused:false,sl};
  el.querySelector('.wx').onclick=()=>closeWrapped();
  el.querySelector('.prev').onclick=()=>wgo(WR.i-1);el.querySelector('.next').onclick=()=>wgo(WR.i+1);
- el.addEventListener('click',e=>{if(e.target.closest('[data-wshare]')){openCard(specWrapped(),{send:true})}if(e.target.closest('[data-wreplay]'))wgo(0)});
+ el.addEventListener('click',e=>{const em=e.target.closest('[data-emote]');if(em){setEmote(em.closest('.wsl'),em.dataset.emote);return}if(e.target.closest('[data-wshare]')){openCard(specWrapped(),{send:true})}if(e.target.closest('[data-wreplay]'))wgo(0)});
  el.addEventListener('pointerdown',e=>{if(e.target.closest('.wnav')){WR.paused=true;el.classList.add('paused')}});
  const resume=()=>{if(WR&&WR.paused){WR.paused=false;el.classList.remove('paused')}};el.addEventListener('pointerup',resume);el.addEventListener('pointercancel',resume);
  wgo(0);setTimeout(()=>el.querySelector('.wx').focus({preventScroll:true}),50)}
@@ -102,6 +118,7 @@ function wgo(i){if(!WR)return;if(i<0)i=0;if(i>=WR.n){closeWrapped();return}
  el.querySelectorAll('.wbars i').forEach((b,k)=>{b.className=k<i?'done':k===i?'now':''});
  el.style.setProperty('--wc',WR.sl[i].c);
  const cur=el.querySelectorAll('.wsl')[i];
+ cur.querySelectorAll('.emo,.ballx,.bally,.splash').forEach(a=>{a.style.animation='none';void a.offsetWidth;a.style.animation=''});
  cur.querySelectorAll('[data-count]').forEach(n=>{const to=+n.dataset.count,sign=!!n.dataset.sign,t0=performance.now(),dur=1100;
   const step=t=>{const k=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-k,3),v=to*e;n.textContent=(sign&&v>0?'+':'')+usd(v);if(k<1&&WR&&WR.i===i)requestAnimationFrame(step)};requestAnimationFrame(step)});
  const bar=el.querySelectorAll('.wbars i')[i].querySelector('b');let el0=0;bar.style.width='0%';
