@@ -51,6 +51,17 @@
     }
    ],
    "keyHash": "9b47fde9ed55d6f7ca065de6033b89fdfe664aa3248294708ae63edc825a6d1b"
+  },
+  "laughformynumber": {
+   "name": "Brady",
+   "art": "brady.png",
+   "stores": [
+    {
+     "name": "Brightway Essentials",
+     "username": "brightwayessentials",
+     "start": "2026-12-07"
+    }
+   ]
   }
  }
 }
