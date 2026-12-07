@@ -12,6 +12,7 @@ Logo mark `mark.svg` (box mid-drop on a Night tile), Rubik Mono One + Archivo, N
 ## How it works
 - `index.html` + `app.js`: the site (static, no build step).
 - `data.json`: race settings and players. Each player has a `keyHash` (SHA-256 of their private key; the key itself is never stored) and starting `stores`.
+- `wrapped.js`: Season Wrapped (story slides at `/#wrapped` + share card; auto-posts to chat when someone hits the goal).
 - `netlify/functions/api.mjs`: the backend. Data lives in Netlify Blobs (store `league`): `entries/<username>` (daily rows), `log` (report history), `stores` (stores added from the site).
   - `GET /api/data`, accounts (`claim`, `login`, `signup`, `me`, `profile`, `password`, `aikey`), `POST /api/report`, `POST /api/store`, `GET/POST /api/chat` (league chat; saved reports post automatically; replies + @tags), `POST /api/react` (emoji reactions).
   - Bots: `POST /api/report?store=<username>&key=<key>` with a `text/csv` body (`date,revenue,costs,fees,refunds,sales,listings`).

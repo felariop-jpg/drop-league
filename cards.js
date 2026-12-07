@@ -316,6 +316,8 @@ async function autoPost(){
   for(const r of window.BROWS||[])for(const o of r.got)if(o.d>=AUTO_FROM)todo.push(['bd:'+r.name+':'+o.x.id,specBadge(o.x,r,o.d),o.x.name+' unlocked '+r.name]);
   const ws=weekStartOf(add(W.today,-7));
   if(add(ws,6)>=AUTO_FROM&&add(ws,6)<W.today){const wk=specWeek(ws);if(wk)todo.push(['wk:'+ws,wk,'Weekly wrap: '+nice(ws)+' – '+nice(add(ws,6))])}
+  const champ=PL.find(p=>p.crossed);
+  if(champ&&typeof specWrapped==='function')todo.push(['wr:s'+D.settings.season,specWrapped(),'🏆 Season '+D.settings.season+' Wrapped is out. '+champ.name+' takes it. Watch it: drop-league.netlify.app/#wrapped']);
   let posted=0;
   for(const [key,card,text] of todo){if(done.includes(key))continue;
    try{await api('chat',{key,card,text});done.push(key);posted++}catch(e){break}}

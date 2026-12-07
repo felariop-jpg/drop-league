@@ -114,6 +114,7 @@ function render(){
  PL=P;renderCheckin(P);renderRace(P,tied);renderBoard(P,tied);renderMilestones(P);
  LP=P;chart(P);renderFeed();renderBadges(P);fillForms(P);if(location.hash.startsWith('#u/'))renderProfile();renderLocks();tipify();
  if(ME&&!LOCKED()&&typeof autoPost==='function')setTimeout(autoPost,1500);
+ if(typeof WR_PENDING!=='undefined'&&WR_PENDING){WR_PENDING=false;openWrapped()}
 }
 function renderCheckin(P){
  const y=add(W.today,-1);let missing=0;
@@ -126,7 +127,7 @@ function renderCheckin(P){
 function renderRace(P,tied){
  const S=D.settings,y=add(W.today,-1);let h;
  const champ=P.find(p=>p.crossed);
- $('#winner').innerHTML=champ?'<div class="winner">🏆 '+esc(champ.name)+' hit '+usd0(S.goal)+' on '+niceY(champ.crossed)+'. Season over. '+esc(P.filter(p=>p!==champ).map(p=>p.name).join(' & '))+' has the tab.</div>':'';
+ $('#winner').innerHTML=champ?'<div class="winner">🏆 '+esc(champ.name)+' hit '+usd0(S.goal)+' on '+niceY(champ.crossed)+'. Season over. '+esc(P.filter(p=>p!==champ).map(p=>p.name).join(' & '))+' has the tab. <a class="wlink" href="#wrapped">▶ Watch Season Wrapped</a></div>':'';
  if(tied)h='<div class="big">Dead even at '+usd(P[0].net)+'</div>';
  else{const gap=P[0].net-P[1].net;h='<div class="big" style="--lead:'+P[0].color+'">'+plink(P[0])+' leads by <em>'+usd(gap)+'</em></div>'}
  const ys=P.map(p=>({p,v:p.byDay[y]})).filter(o=>o.v!==undefined);
@@ -726,6 +727,7 @@ function send(title,u,rows,m){
 /* tabs */
 function route(){let h=location.hash;
  if(h==='#chat'){openChat();history.replaceState(null,'',location.pathname+location.search);h=''}
+ if(h==='#wrapped'){if(typeof openWrapped==='function')openWrapped();h=''}
  const v=h==='#submit'?'sub':h==='#badges'?'bd':h.startsWith('#u/')?'pf':'sb';
  for(const k of ['sb','bd','sub','pf']){$('#v-'+k).hidden=k!==v;const t=$('#t-'+k);if(t)t.setAttribute('aria-current',k===v?'page':'false')}
  if(v==='sb'&&LP)chart(LP);if(v==='pf'&&D)renderProfile()}

@@ -388,7 +388,7 @@ async function react(s, a, b) {
   await s.setJSON(K.chat, log);
   return json({ ok: true, reactions: rx });
 }
-const CARD_TYPES = ["day", "race", "taunt", "week", "player", "milestone", "badge", "projection", "record"];
+const CARD_TYPES = ["day", "race", "taunt", "week", "player", "milestone", "badge", "projection", "record", "wrapped"];
 function cleanCard(c) {
   if (c == null) return null;
   if (typeof c !== "object" || Array.isArray(c) || !CARD_TYPES.includes(c.type)) throw new Bad("That card type isn't supported.");

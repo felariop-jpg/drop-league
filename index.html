@@ -424,6 +424,38 @@ html.ride-shake body>*:not(.ride){animation:shake .12s linear infinite}
 .rxpick button:hover,.rxpick button.on{background:rgba(255,255,255,.09)}
 .rxpick .rp{font:800 12px Archivo,sans-serif;width:auto;padding:0 12px;border-radius:999px;border-left:1px solid var(--line2)}
 @media(hover:none){[data-mid]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}
+.wlink{margin-left:8px;font-weight:800;color:var(--gold)}
+/* Season Wrapped */
+body.wr-open{overflow:hidden}
+.wr{position:fixed;inset:0;z-index:90;background:radial-gradient(120% 80% at 20% 0%,color-mix(in srgb,var(--wc) 30%,transparent),transparent 60%),radial-gradient(90% 70% at 100% 100%,color-mix(in srgb,var(--teal) 14%,transparent),transparent 60%),#07090f;color:var(--ink);display:flex;flex-direction:column;align-items:center;transition:background .6s}
+.wbars{display:flex;gap:4px;width:min(560px,92vw);padding:14px 0 0}.wbars i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.18);overflow:hidden}
+.wbars i b{display:block;height:100%;width:0;background:#fff;transition:width .1s linear}.wbars i.done b{width:100%!important}
+.wx{position:absolute;top:22px;right:16px;z-index:3}
+.wstage{position:relative;flex:1;width:min(560px,92vw)}
+.wsl{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;padding:24px 8px 40px;opacity:0;transform:translateY(18px) scale(.98);transition:opacity .5s,transform .5s;pointer-events:none}
+.wsl.on{opacity:1;transform:none;pointer-events:auto}
+.wk{font:800 13px/1 Archivo,sans-serif;letter-spacing:.24em;text-transform:uppercase;color:var(--wc)}
+.wbig{font-family:"Rubik Mono One";font-size:clamp(48px,15vw,92px);line-height:1;background:linear-gradient(180deg,#fff,var(--wc));-webkit-background-clip:text;background-clip:text;color:transparent}.wbig.sm{font-size:clamp(60px,20vw,120px)}
+.wname{font-family:"Rubik Mono One";font-size:clamp(26px,7vw,40px);line-height:1.1}
+.wmoney{font:800 clamp(44px,13vw,76px)/1 Archivo,sans-serif;letter-spacing:-.02em}
+.wsub{color:#c9cfdd;font-size:17px;max-width:30em;margin:4px 0 0}
+.wemoji{font-size:clamp(70px,22vw,110px);line-height:1;animation:wpop .7s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes wpop{from{transform:scale(.3);opacity:0}}
+.wrow{display:flex;gap:10px;margin-top:18px}.wface .art{width:72px;height:98px}
+.whero .cbox{width:150px;height:202px;margin:34px auto 10px}.whero .gear.crown{top:-24px}
+.wstand{list-style:none;padding:0;margin:12px 0 0;width:100%;display:flex;flex-direction:column;gap:10px}
+.wstand li{position:relative;display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid var(--line2);overflow:hidden;animation:wslide .5s both}
+.wstand li i{position:absolute;left:0;bottom:0;height:3px;background:var(--pc)}
+.wstand li b{font-family:"Rubik Mono One";color:var(--mute);width:1.4em}.wstand .n{font-family:"Rubik Mono One";color:var(--pc);flex:1;text-align:left}.wstand .v{font-weight:800;font-size:20px}
+@keyframes wslide{from{opacity:0;transform:translateX(-20px)}}
+.wmini{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 16px;margin-top:10px;font-weight:800;font-size:15px}
+.wq{margin:8px 0;padding:18px 20px;border-left:4px solid var(--pc);border-radius:12px;background:rgba(255,255,255,.05);font-size:clamp(20px,5.5vw,26px);font-weight:700;text-align:left;max-width:100%}
+.wq cite{display:block;margin-top:10px;font-size:14px;font-style:normal;color:var(--mute)}.wrx{display:block;margin-top:6px;font-size:16px}
+.wbtns{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:18px;position:relative;z-index:2}
+.wnav{position:absolute;top:60px;bottom:0;z-index:1;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}.wnav.prev{left:0;width:30%}.wnav.next{right:0;width:70%}
+.wr .wsl.on .wbtns,.wr .wsl.on .wq a{pointer-events:auto}
+.wr.paused .wbars i.now b{opacity:.6}
+@media(prefers-reduced-motion:reduce){.wsl,.wstand li,.wemoji{transition:none;animation:none}}
 </style>
 </head>
 <body>
@@ -567,7 +599,7 @@ html.ride-shake body>*:not(.ride){animation:shake .12s linear infinite}
   <form name="join" method="POST" data-netlify="true" netlify-honeypot="company" hidden><input name="company"><input name="name"><input name="ebay"><input name="day1"><input name="contact"></form>
  </div>
  <p class="note" id="upd" style="margin-top:18px"></p>
- <footer class="foot"><img src="mark.svg" alt="" width="22" height="22"><span><b>Drop League</b> · Season 1 · First to $10K wins</span><a href="brand.html">Brand</a><a href="llms.txt">For AI agents</a></footer>
+ <footer class="foot"><img src="mark.svg" alt="" width="22" height="22"><span><b>Drop League</b> · Season 1 · First to $10K wins</span><a href="#wrapped">Season Wrapped</a><a href="brand.html">Brand</a><a href="llms.txt">For AI agents</a></footer>
 </div></section>
 <div id="tipbox" role="tooltip"></div>
 <div class="chat-scrim" id="chat-scrim" hidden></div>
@@ -582,5 +614,6 @@ html.ride-shake body>*:not(.ride){animation:shake .12s linear infinite}
 <script src="app.js"></script>
 <script src="cards.js"></script>
 <script src="rides.js"></script>
+<script src="wrapped.js"></script>
 </body>
 </html>
