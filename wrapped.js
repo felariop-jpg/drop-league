@@ -29,7 +29,7 @@ DRAW.wrapped=async function(c,s,o){
  const img=await loadImg(s.art);photo(c,img,72,176,200,262,26,{text:initials2(s.name),size:72,color:s.color});
  txt(c,'SEASON '+(s.season||1)+(s.final?' WRAPPED':' SO FAR'),304,222,{size:28,color:CK.gold,ls:4});
  txt(c,s.name.toUpperCase(),304,296,{w:'mono',size:60,color:s.color,maxW:700});
- txt(c,s.final?'Champion · hit $10K '+niceY(s.date)+(s.dn?' · Day '+s.dn:''):'Leading after '+(s.dayN||'?')+' days',304,346,{w:600,size:30,color:CK.mute,maxW:700});
+ txt(c,s.final?'Champion · hit '+short(D.settings.goal)+' '+niceY(s.date)+(s.dn?' · Day '+s.dn:''):'Leading after '+(s.dayN||'?')+' days',304,346,{w:600,size:30,color:CK.mute,maxW:700});
  txt(c,money(s.net,o.hide),304,432,{size:84,maxW:700});
  const rows=s.ps.slice(0,4),y0=478;
  rows.forEach((p,i)=>{const y=y0+i*78;panel(c,72,y,936,64,{r:16,fill:i===0?hexA(p.color,.14):CK.panel,stroke:i===0?hexA(p.color,.5):CK.line});

@@ -1,6 +1,6 @@
 # Drop League
 
-Profit race between Dropanion eBay sellers. First player to **$10,000 total net profit** wins. No end date. Milestones and fun badges along the way. Loser pays the tab.
+Profit race between Dropanion eBay sellers. First player to **$1,000 total net profit** wins. No end date. Milestones and fun badges along the way. Loser pays the tab.
 
 Hosted on Netlify (deploys from this repo on every push). The old GitHub Pages address forwards there.
 

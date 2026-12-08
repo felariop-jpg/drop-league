@@ -49,7 +49,7 @@ async function header(c,spec,mark,story){
 function footer(c,spec){
  c.fillStyle=CK.line;c.fillRect(72,1000,936,2);
  txt(c,'drop-league.netlify.app',72,1046,{w:600,size:24,color:CK.mute});
- txt(c,'Race to $10K'+(spec.dayN?' · Day '+spec.dayN:''),1008,1046,{w:600,size:24,color:CK.mute,align:'right'})}
+ txt(c,'Race to '+short(D.settings.goal)+(spec.dayN?' · Day '+spec.dayN:''),1008,1046,{w:600,size:24,color:CK.mute,align:'right'})}
 
 /* ---------- card layouts (all drawn on a 1080 × 1080 frame) ---------- */
 const DRAW={
@@ -114,9 +114,9 @@ const DRAW={
   txt(c,s.name.toUpperCase(),480,330,{w:'mono',size:62,color:s.color,maxW:490});
   if(s.trash)txt(c,'“'+s.trash+'”',480,380,{w:600,size:28,color:CK.mute,maxW:490});
   txt(c,o.hide?s.pct.toFixed(1)+'%':money(s.net,false),480,494,{size:88,maxW:490});
-  txt(c,o.hide?'of the way to $10K':'net profit',484,538,{w:600,size:26,color:CK.mute});
-  bar(c,480,572,490,20,s.pct,s.color);txt(c,s.pct.toFixed(1)+'% of $10K',480,624,{w:600,size:24,color:CK.mute});
-  const st=[['Sales',String(s.sales)],['Avg / sale',s.sales?money(s.avg,o.hide):'–'],['Last 7 days',money(s.last7,o.hide,true)],['Live listings',(s.listings||0).toLocaleString()],['Badges',String(s.badges)],['Pace',s.finish?'$10K '+new Date(s.finish+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',year:'numeric',timeZone:'UTC'}):'–']];
+  txt(c,o.hide?'of the way to '+short(D.settings.goal):'net profit',484,538,{w:600,size:26,color:CK.mute});
+  bar(c,480,572,490,20,s.pct,s.color);txt(c,s.pct.toFixed(1)+'% of '+short(D.settings.goal),480,624,{w:600,size:24,color:CK.mute});
+  const st=[['Sales',String(s.sales)],['Avg / sale',s.sales?money(s.avg,o.hide):'–'],['Last 7 days',money(s.last7,o.hide,true)],['Live listings',(s.listings||0).toLocaleString()],['Badges',String(s.badges)],['Pace',s.finish?short(D.settings.goal)+' '+new Date(s.finish+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',year:'numeric',timeZone:'UTC'}):'–']];
   st.forEach(([l,v],i)=>{const x=112+(i%3)*292,y=666+Math.floor(i/3)*136;panel(c,x,y,272,116,{r:20,fill:CK.panel2});txt(c,l,x+22,y+42,{w:600,size:22,color:CK.mute});txt(c,v,x+22,y+90,{size:36,maxW:232})})},
  async milestone(c,s,o){
   const g=c.createRadialGradient(540,520,0,540,520,520);g.addColorStop(0,hexA(CK.gold,.22));g.addColorStop(1,hexA(CK.gold,0));c.fillStyle=g;c.fillRect(0,150,1080,850);
@@ -124,7 +124,7 @@ const DRAW={
   txt(c,money(s.m,false).replace('.00',''),540,610,{w:'mono',size:170,color:CK.gold,align:'center',maxW:936});
   txt(c,s.label||'',540,700,{size:60,align:'center',maxW:936});
   txt(c,s.name+(s.first?' · first to claim it':'')+' · '+nice(s.date),540,780,{w:600,size:36,color:s.color,align:'center',maxW:936});
-  txt(c,'Milestone '+(s.idx||'')+' on the way to $10,000',540,900,{w:600,size:26,color:CK.mute,align:'center'})},
+  txt(c,'Milestone '+(s.idx||'')+' on the way to '+usd0(D.settings.goal),540,900,{w:600,size:26,color:CK.mute,align:'center'})},
  async badge(c,s,o){
   c.beginPath();c.arc(540,440,180,0,Math.PI*2);c.fillStyle='rgba(245,196,81,.08)';c.fill();c.lineWidth=5;c.strokeStyle=hexA(CK.gold,.6);c.stroke();
   txt(c,s.ic,540,505,{w:400,size:180,align:'center'});
@@ -132,7 +132,7 @@ const DRAW={
   c.font=F(36,600);wrap(c,s.desc||'',860).slice(0,2).forEach((l,i)=>txt(c,l,540,800+i*46,{w:600,size:36,color:CK.mute,align:'center'}));
   txt(c,s.name+' · '+nice(s.date),540,930,{size:38,color:s.color,align:'center'})},
  async projection(c,s,o){
-  txt(c,'ON PACE FOR $10K BY',72,236,{size:30,color:CK.mute,ls:3});
+  txt(c,'ON PACE FOR '+short(D.settings.goal)+' BY',72,236,{size:30,color:CK.mute,ls:3});
   txt(c,s.finish?new Date(s.finish+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}):'No pace yet',72,330,{w:'mono',size:80,color:s.color,maxW:936});
   txt(c,s.name+' · '+(o.hide?'':money(s.pace,false)+'/day over the last 7 days · ')+(o.hide?s.pct.toFixed(1)+'% there':money(s.net,false)+' so far'),72,388,{w:600,size:28,color:CK.mute,maxW:936});
   const X=110,Y=440,Wd=880,Hd=470,ser=s.series||[];if(!ser.length)return;
@@ -174,10 +174,10 @@ async function drawCard(spec,size='square',scale=1,opts={}){
  if(size==='story'){
   if(mark)photo(c,mark,440,150,200,200,44);
   txt(c,'DROP LEAGUE',540,450,{w:'mono',size:72,align:'center'});
-  txt(c,'Race to $10,000 net profit',540,512,{w:600,size:34,color:CK.mute,align:'center'});
+  txt(c,'Race to '+usd0(D.settings.goal)+' net profit',540,512,{w:600,size:34,color:CK.mute,align:'center'});
   c.save();c.translate(0,560);
   await header(c,s,null,true);await DRAW[s.type](c,s,opts);c.restore();
-  txt(c,'Race to $10K'+(s.dayN?' · Day '+s.dayN:''),540,1760,{w:600,size:30,color:CK.mute,align:'center'});
+  txt(c,'Race to '+short(D.settings.goal)+(s.dayN?' · Day '+s.dayN:''),540,1760,{w:600,size:30,color:CK.mute,align:'center'});
   txt(c,'drop-league.netlify.app',540,1810,{w:600,size:30,color:CK.mute,align:'center'})}
  else{await header(c,s,mark);await DRAW[s.type](c,s,opts);footer(c,s)}
  return cv}
@@ -190,17 +190,17 @@ function dayRows(p){const m={};for(const st of p.stores)for(const r of st.rows){
 function specDay(p,date){const days=dayRows(p);const i=date?days.findIndex(d=>d.date===date):days.length-1;if(i<0)return null;const d=days[i];
  return {type:'day',pid:p.id,name:p.name,from:d.date,to:d.date,days:1,profit:r2(d.profit),sales:d.sales,revenue:r2(d.revenue),
   store:p.stores.length===1?p.stores[0].name:plural(p.stores.length,'store'),trend:days.slice(Math.max(0,i-6),i+1).map(x=>[x.date,r2(x.profit)]),dayN:raceDay()}}
-const snap=p=>({pid:p.id,name:p.name,net:r2(p.net),pct:Math.max(0,p.net/D.settings.goal*100),rank:p.rank,last7:r2(p.last7)});
+const snap=p=>({pid:p.id,name:p.name,net:r2(p.net),pct:Math.max(0,Math.min(100,p.net/D.settings.goal*100)),rank:p.rank,last7:r2(p.last7)});
 function specRace(){const ps=PL.map(snap),tied=PL.length>1&&PL.every(p=>p.rank===1);
  return {type:'race',ps,tied,gap:PL.length>1?r2(PL[0].net-PL[1].net):0,goal:D.settings.goal,stakes:D.settings.stakes||'',dayN:raceDay()}}
 function badgeCount(p){return (window.BROWS||[]).filter(r=>r.got.some(o=>o.x.id===p.id)).length}
-function specPlayer(p){return {type:'player',pid:p.id,name:p.name,rank:p.rank,n:PL.length,net:r2(p.net),pct:Math.max(0,p.net/D.settings.goal*100),sales:p.sales,avg:r2(p.avg),
+function specPlayer(p){return {type:'player',pid:p.id,name:p.name,rank:p.rank,n:PL.length,net:r2(p.net),pct:Math.max(0,Math.min(100,p.net/D.settings.goal*100)),sales:p.sales,avg:r2(p.avg),
  last7:r2(p.last7),listings:p.listings,badges:badgeCount(p),finish:p.finish||null,trash:p.pr.trash||'',dayN:raceDay()}}
 function specMilestone(p,m){const ms=D.settings.milestones||[];const first=PL.every(o=>!o.hit[m]||o.hit[m]>=p.hit[m]);
  return {type:'milestone',pid:p.id,name:p.name,m,label:MSN[m]||'',date:p.hit[m],first,idx:(ms.indexOf(m)+1)+' of '+ms.length,dayN:raceDay()}}
 function specBadge(p,row,date){return {type:'badge',pid:p.id,name:p.name,ic:row.ic,bname:row.name,desc:row.desc,date,dayN:raceDay()}}
 function specProjection(p){const ser=p.series,k=Math.max(1,Math.ceil(ser.length/60));
- return {type:'projection',pid:p.id,name:p.name,net:r2(p.net),pct:Math.max(0,p.net/D.settings.goal*100),pace:r2(p.pace),finish:p.finish||null,goal:D.settings.goal,
+ return {type:'projection',pid:p.id,name:p.name,net:r2(p.net),pct:Math.max(0,Math.min(100,p.net/D.settings.goal*100)),pace:r2(p.pace),finish:p.finish||null,goal:D.settings.goal,
   series:ser.filter((x,i)=>i%k===0||i===ser.length-1).map(([d,v])=>[d,r2(v)]),dayN:raceDay()}}
 function weekStartOf(iso){const d=new Date(iso+'T12:00:00Z'),dow=(d.getUTCDay()+6)%7;return add(iso,-dow)}
 function specWeek(ws){const we=add(ws,6),dates=[];for(let d=ws;d<=we;d=add(d,1))dates.push(d);
@@ -280,7 +280,7 @@ function cardMenu(){
  const ws=weekStartOf(add(W.today,-7)),wk=specWeek(weekStartOf(y))||specWeek(ws);
  const items=[
   ['day','📈','My day',dayS?'Your latest day: '+nice(dayS.to)+' · '+usd(dayS.profit,2):'Nothing reported yet',dayS?()=>openCard(dayS,{send:true}):null],
-  ['race','🏁','The race','Everyone\'s progress to $10K and the gap',()=>openCard(specRace(),{send:true})],
+  ['race','🏁','The race','Everyone\'s progress to the goal and the gap',()=>openCard(specRace(),{send:true})],
   ['taunt','🗯️','Trash talk',lines.length?plural(lines.length,'line')+' that are true today':'Needs a rival with numbers',lines.length?()=>openCard({...specRace(),type:'taunt',pid:me.id,name:me.name,line:lines[0]},{send:true,lines}):null],
   ['player','🃏','Player card','Your stats as a trading card',()=>openCard(specPlayer(me),{send:true})],
   ['projection','🔮','Projection',me.finish?'On pace for '+niceY(me.finish):'Needs a profitable week first',me.finish?()=>openCard(proj,{send:true}):null],

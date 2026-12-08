@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0b0e16">
 <script>(function(){var N="https://drop-league.netlify.app/";if(location.hostname==="felariop-jpg.github.io"&&N.indexOf("__")<0){location.replace(N+location.search+location.hash)}})();</script>
-<title>Drop League · Race to $10K</title>
-<meta name="description" content="Owen vs Tate: first to $10,000 net profit on eBay. Loser pays the tab.">
+<title>Drop League · Race to $1K</title>
+<meta name="description" content="Owen vs Tate vs Brady: first to $1,000 net profit on eBay. Loser pays the tab.">
 <link rel="icon" type="image/svg+xml" href="mark.svg"><link rel="icon" type="image/png" href="favicon.png"><link rel="alternate" type="text/plain" href="/llms.txt" title="Guide for AI agents"><link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta property="og:title" content="Drop League · Race to $10K"><meta property="og:description" content="First to $10,000 net profit on eBay wins. Loser pays the tab.">
+<meta property="og:title" content="Drop League · Race to $1K"><meta property="og:description" content="First to $1,000 net profit on eBay wins. Loser pays the tab.">
 <meta property="og:image" content="https://drop-league.netlify.app/og.png"><meta property="og:url" content="https://drop-league.netlify.app/"><meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Rubik+Mono+One&display=swap" rel="stylesheet">
@@ -513,7 +513,7 @@ body.wr-open{overflow:hidden}
 </head>
 <body>
 <section class="band"><div class="wrap">
- <div class="top"><a class="brandlock" href="#scoreboard" aria-label="Drop League home"><img class="logo-mark" src="mark.svg" alt="" width="56" height="56"><div><h1>Drop League</h1><div class="meta" id="season">Race to $10,000 net profit · loading…</div></div></a><div class="topr"><div id="acct" class="acct"></div><div class="stake" id="stake" hidden></div></div></div>
+ <div class="top"><a class="brandlock" href="#scoreboard" aria-label="Drop League home"><img class="logo-mark" src="mark.svg" alt="" width="56" height="56"><div><h1>Drop League</h1><div class="meta" id="season">Race to $1,000 net profit · loading…</div></div></a><div class="topr"><div id="acct" class="acct"></div><div class="stake" id="stake" hidden></div></div></div>
  <nav class="tabs"><a href="#scoreboard" id="t-sb"><span class="lg">Scoreboard</span><span class="sm">Board</span></a><a href="#submit" id="t-sub">Submit<span class="lg">&nbsp;numbers</span></a></nav>
 
  <div id="v-sb">
@@ -521,22 +521,22 @@ body.wr-open{overflow:hidden}
   <div class="card race" id="race"></div>
   <div class="card checkin" id="checkin"><span class="lbl">Today's check-in</span><span class="note">loading…</span></div>
   <ol class="board" id="board"></ol>
-  <div class="card"><h2>Milestones</h2><p class="note" style="margin:-6px 0 12px">First to each one claims it, by the date the profit happened, so logging late doesn't cost you. $10,000 ends the season.</p><div class="ms" id="ms"></div></div>
+  <div class="card"><h2>Milestones</h2><p class="note" style="margin:-6px 0 12px">First to each one claims it, by the date the profit happened, so logging late doesn't cost you. $1,000 ends the season.</p><div class="ms" id="ms"></div></div>
   <div class="card"><h2>Profit over time</h2><div class="fig" id="chart"></div><div class="legend" id="legend"></div></div>
   <div class="card"><h2>Recent reports</h2><p class="note" style="margin:-6px 0 10px">Every report, with who sent it and when, so you can check each other.</p><ul class="feed" id="feed"></ul></div>
   <div class="card how">
    <details><summary>How the race works</summary>
     <ul class="rules">
-     <li><b>First to $10,000 in total <span data-g="net">net profit</span> wins.</b> No end date: the season runs until someone gets there. Loser pays the tab.</li>
-     <li>Milestones on the way ($100, $250, $500, $1K, $2.5K, $5K) go to whoever reaches them first.</li>
+     <li><b>First to $1,000 in total <span data-g="net">net profit</span> wins.</b> No end date: the season runs until someone gets there. Loser pays the tab.</li>
+     <li>Milestones on the way ($25, $50, $100, $250, $500, $750) go to whoever reaches them first.</li>
      <li>Net profit for each day = <span data-g="revenue">revenue</span> − <span data-g="costs">source costs</span> − <span data-g="fees">eBay and ad fees</span> − <span data-g="refunds">refunds</span>.</li>
      <li>Only per-order money counts. eBay Store subscriptions, Dropanion and other monthly costs are left out, so a store plan never decides the race.</li>
      <li>Every store you add counts toward your total, with no limit. Only days from the race start (or the store's start, if later) count.</li>
      <li><span data-g="listings">Live listings</span> are shown for info and don't score.</li>
-     <li><span data-g="pace">Projected finish</span> = what's left to $10,000 divided by your average daily profit over the last 7 days. It moves as you grow.</li>
+     <li><span data-g="pace">Projected finish</span> = what's left to $1,000 divided by your average daily profit over the last 7 days. It moves as you grow.</li>
      <li>Profits are self-reported. Every report is public in Recent reports, so check each other.</li>
      <li>Report the same day twice and the newer numbers replace the old ones, so corrections are easy.</li>
-     <li><b>Late reports still count on the right day.</b> Milestones, badges and the $10,000 finish go by the date the profit happened, not when it was logged. If you catch up a week late and your days show you hit $100 first, the milestone is yours.</li>
+     <li><b>Late reports still count on the right day.</b> Milestones, badges and the $1,000 finish go by the date the profit happened, not when it was logged. If you catch up a week late and your days show you hit $100 first, the milestone is yours.</li>
     </ul>
    </details>
   </div>
@@ -652,7 +652,7 @@ body.wr-open{overflow:hidden}
   <form name="join" method="POST" data-netlify="true" netlify-honeypot="company" hidden><input name="company"><input name="name"><input name="ebay"><input name="day1"><input name="contact"></form>
  </div>
  <p class="note" id="upd" style="margin-top:18px"></p>
- <footer class="foot"><img src="mark.svg" alt="" width="22" height="22"><span><b>Drop League</b> · Season 1 · First to $10K wins</span><a href="#wrapped">Season Wrapped</a><a href="brand.html">Brand</a><a href="llms.txt">For AI agents</a></footer>
+ <footer class="foot"><img src="mark.svg" alt="" width="22" height="22"><span><b>Drop League</b> · Season 1 · First to $1K wins</span><a href="#wrapped">Season Wrapped</a><a href="brand.html">Brand</a><a href="llms.txt">For AI agents</a></footer>
 </div></section>
 <div id="tipbox" role="tooltip"></div>
 <div class="chat-scrim" id="chat-scrim" hidden></div>

@@ -1,21 +1,21 @@
 {
  "settings": {
   "season": 1,
-  "goal": 10000,
+  "goal": 1000,
   "start": "2026-12-02",
   "tz": "America/New_York",
   "stakes": "Loser pays the tab on a night out",
   "milestones": [
    1,
+   25,
+   50,
    100,
+   150,
    250,
+   400,
    500,
    750,
-   1000,
-   2500,
-   5000,
-   7500,
-   10000
+   1000
   ],
   "admin": "owen"
  },

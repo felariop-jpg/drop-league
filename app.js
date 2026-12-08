@@ -23,10 +23,10 @@ const G={
  fees:['eBay + ad fees','eBay\'s selling fees plus Promoted Listings (ad) fees. Seller Hub → Payments → Transactions shows both for each order.'],
  refunds:['Refunds','Money you sent back to buyers that day (returns, cancellations, cases).'],
  listings:['Live listings','How many items are for sale in your store right now. Your eBay page shows it as "Search all N items". Info only, not scored.'],
- pace:['Projected finish','At your last 7 days\' average daily profit, the day you\'d reach $10,000. It moves as you grow.'],
+ pace:['Projected finish','At your last 7 days\' average daily profit, the day you\'d reach $1,000. It moves as you grow.'],
  privlink:['Private link','Your personal link to this site with a secret key in it. Open it once on each device and the site knows it\'s you. Don\'t share it: anyone with it can report as you.'],
  checkin:['Check-in','A store is checked in once yesterday\'s numbers (or today\'s) are in. A $0 day counts.'],
- milestone:['Milestone','Profit checkpoints on the way to $10,000. The first player to reach each one claims it for good.']
+ milestone:['Milestone','Profit checkpoints on the way to $1,000. The first player to reach each one claims it for good.']
 };
 const tip=$('#tipbox');
 function showTip(el){const g=G[el.dataset.g];if(!g)return;tip.innerHTML='<b>'+g[0]+'</b>'+g[1];tip.style.display='block';
@@ -127,7 +127,7 @@ function renderCheckin(P){
 function renderRace(P,tied){
  const S=D.settings,y=add(W.today,-1);let h;
  const champ=P.find(p=>p.crossed);
- $('#winner').innerHTML=champ?'<div class="winner">🏆 '+esc(champ.name)+' hit '+usd0(S.goal)+' on '+niceY(champ.crossed)+'. Season over. '+esc(P.filter(p=>p!==champ).map(p=>p.name).join(' & '))+' has the tab. <a class="wlink" href="#wrapped">▶ Watch Season Wrapped</a></div>':'';
+ $('#winner').innerHTML=champ?'<div class="winner">🏆 '+esc(champ.name)+' hit '+usd0(S.goal)+' on '+niceY(champ.crossed)+'. Season over. '+esc(P.filter(p=>p!==champ).map(p=>p.name).join(' & '))+(P.length>2?' have':' has')+' the tab. <a class="wlink" href="#wrapped">▶ Watch Season Wrapped</a></div>':'';
  if(tied)h='<div class="big">Dead even at '+usd(P[0].net)+'</div>';
  else{const gap=P[0].net-P[1].net;h='<div class="big" style="--lead:'+P[0].color+'">'+plink(P[0])+' leads by <em>'+usd(gap)+'</em></div>'}
  const ys=P.map(p=>({p,v:p.byDay[y]})).filter(o=>o.v!==undefined);
@@ -173,7 +173,7 @@ function storePanel(s,one){
   +'</tbody></table></div>'+(s.rows.length>7?'<p class="note" style="margin:6px 0 0">Last 7 reported days. Full history: <a href="entries/'+encodeURIComponent(s.username)+'.csv">'+esc(s.username)+'.csv</a></p>':'')
   :'<p class="note" style="margin:8px 0 0">No days reported yet.</p>';
  return '<div class="st">'+head+k+tbl+'</div>'}
-const MSN={1:'First blood',100:'Pizza money',250:'Rent\'s due',500:'Half a rack',750:'Ballin\' on a budget',1000:'Four figures',2500:'Quarter pounder',5000:'Halfway house',7500:'Final boss music',10000:'Drop Lord'};
+const MSN={1:'First blood',25:'Gas money',50:'Pizza money',100:'Benjamin',150:'Ballin\' on a budget',250:'Quarter stack',400:'Rent\'s due',500:'Halfway house',750:'Final boss music',1000:'Drop Lord'};
 function renderMilestones(P){
  const S=D.settings,ms=S.milestones||[S.goal];
  $('#ms').innerHTML=ms.map(m=>{
@@ -225,12 +225,12 @@ const PAL={K:'#1b1209',B:'#c8955a',D:'#9c6b3a',R:'#e04a3a',G:'#9aa3b5',g:'#5d657
 const sprite=(rows,cls,title)=>{const h=rows.length,w=rows[0].length;let r='';rows.forEach((row,y)=>[...row].forEach((c,x)=>{if(PAL[c])r+='<rect x="'+x+'" y="'+y+'" width="1.02" height="1.02" fill="'+PAL[c]+'"/>'}));
  return '<svg class="gear '+cls+'" viewBox="0 0 '+w+' '+h+'" shape-rendering="crispEdges" aria-hidden="true"><title>'+title+'</title>'+r+'</svg>'};
 const GEAR=[
- [100,'boxes','Box stack','A little pile of orders at your feet.',['..KKKKK..','..KBRBK..','..KDRDK..','KKKKKKKKK','KBBRKBRBK','KDDRKDRDK','KKKKKKKKK']],
- [500,'truck','Hand truck','Moving volume now.',['.G.......','.G.......','.GKKKKKK.','.GKBBRBK.','.GKDDRDK.','.GKKKKKK.','.GKBBRBK.','.GKDDRDK.','.GKKKKKK.','.GGGGGGGG','KKK......','KgK......','KKK......']],
- [1000,'gun','Gold tape','Four figures. Your tape goes gold.',['..YYYY..','.YyyyyY.','YyY..YyY','Yy....yY','Yy....yY','YyY..YyY','.YyyyyY.','..YYYY..']],
- [2500,'van','Delivery van','Your own fleet, parked behind you.',['...KKKKKKKKKKKKKKK..','..KWWWWWWWWWWWWWWWK.','.KLLWWWWWWWWWWWWWWK.','KLLLWWWWWWWWWWWWWWK.','KWWWWWRRRRRRRRRRRRK.','KWWWWWWWWWWWWWWWWWKK','KOWWWWWWWWWWWWWWWWKK','KKKKKKKKKKKKKKKKKKKK','..KKK.........KKK...','..KgK.........KgK...','...K...........K....']],
- [5000,'gold','Gold frame','Halfway. Your card goes gold.',null],
- [10000,'trophy','The trophy','$10K. Season over.',['YYYYYYYYY','YyYYYYYyY','Y.YYYYY.Y','.YYYYYYY.','..YYYYY..','...YyY...','....Y....','...yYy...','..YYYYY..','..yyyyy..']]];
+ [25,'boxes','Box stack','A little pile of orders at your feet.',['..KKKKK..','..KBRBK..','..KDRDK..','KKKKKKKKK','KBBRKBRBK','KDDRKDRDK','KKKKKKKKK']],
+ [100,'truck','Hand truck','Moving volume now.',['.G.......','.G.......','.GKKKKKK.','.GKBBRBK.','.GKDDRDK.','.GKKKKKK.','.GKBBRBK.','.GKDDRDK.','.GKKKKKK.','.GGGGGGGG','KKK......','KgK......','KKK......']],
+ [250,'gun','Gold tape','Quarter stack. Your tape goes gold.',['..YYYY..','.YyyyyY.','YyY..YyY','Yy....yY','Yy....yY','YyY..YyY','.YyyyyY.','..YYYY..']],
+ [400,'van','Delivery van','Your own fleet, parked behind you.',['...KKKKKKKKKKKKKKK..','..KWWWWWWWWWWWWWWWK.','.KLLWWWWWWWWWWWWWWK.','KLLLWWWWWWWWWWWWWWK.','KWWWWWRRRRRRRRRRRRK.','KWWWWWWWWWWWWWWWWWKK','KOWWWWWWWWWWWWWWWWKK','KKKKKKKKKKKKKKKKKKKK','..KKK.........KKK...','..KgK.........KgK...','...K...........K....']],
+ [500,'gold','Gold frame','Halfway. Your card goes gold.',null],
+ [1000,'trophy','The trophy','$1K. Season over.',['YYYYYYYYY','YyYYYYYyY','Y.YYYYY.Y','.YYYYYYY.','..YYYYY..','...YyY...','....Y....','...yYy...','..YYYYY..','..yyyyy..']]];
 const CROWN=['Y...Y...Y','YY.YYY.YY','YYYYYYYYY','YRYYRYYRY','YYYYYYYYY','yyyyyyyyy'];
 const gearOf=p=>GEAR.filter(g=>p.hit&&p.hit[g[0]]);
 function charBox(p,cls){ // the board character with crown + gear layered on
