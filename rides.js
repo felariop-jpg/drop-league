@@ -1,5 +1,5 @@
 /* Vël'OK rides: when a day gets logged (yours or someone else's), a pack of Luxembourg city bikes rides across the screen.
-   Green = an ok day, light blue = a good day, orange = a great one. Plays once per report, on phone and computer. */
+   Green = an ok day, light blue = a good day, orange = a great one. Plays once per player per logged day (all their stores combined), on phone and computer. */
 const RIDE_TIERS={
  tumble:{bike:null,label:'Tumbleweed',count:1,dur:[3600,3600],gap:0,lanes:1,size:1},
  flat:{bike:'green',label:'Flat tire',count:1,dur:[7600,7600],gap:0,lanes:1,size:1},
@@ -88,8 +88,13 @@ function checkRides(){
  if(!seen){ // first time on this device: don't replay history, just the latest report from the last day
   seen=days.map(m=>m.id);const fresh=days.filter(m=>Date.now()-m.at<36e5*24).pop();
   if(fresh){seen=seen.filter(id=>id!==fresh.id)}}
- const todo=days.filter(m=>!seen.includes(m.id)).slice(-3);
- todo.forEach(m=>{seen.push(m.id);playRide(m.card)});
+ // one ride per player per day: a player with several stores saves one report per store, so merge those
+ // into a single card with their combined profit and sales before picking the tier
+ const groups=new Map();
+ days.filter(m=>!seen.includes(m.id)).forEach(m=>{seen.push(m.id);const c=m.card,k=c.pid+'|'+c.from+'|'+c.to;
+  const g=groups.get(k);if(!g)groups.set(k,{...c,profit:+c.profit||0,sales:+c.sales||0,stores:1});
+  else{g.profit=Math.round((g.profit+(+c.profit||0))*100)/100;g.sales+=+c.sales||0;g.stores++;g.days=Math.max(g.days,c.days)}});
+ [...groups.values()].slice(-3).forEach(playRide);
  try{localStorage.setItem('dl-rides',JSON.stringify(seen.slice(-300)))}catch(e){}
 }
 
