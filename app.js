@@ -170,7 +170,7 @@ function storePanel(s,one){
  const rows=s.rows.slice(-7).reverse();
  const tbl=rows.length?'<div class="tw" style="margin-top:10px"><table class="days"><thead><tr><th>Day</th><th>Revenue</th><th>Costs</th><th>Fees</th><th>Refunds</th><th>Sales</th><th>Profit</th></tr></thead><tbody>'
   +rows.map(r=>'<tr data-day="'+r.date+'" data-store="'+esc(s.username)+'" title="Tap to share this day"><td>'+nice(r.date)+'</td><td>'+usd(r.revenue)+'</td><td>'+usd(r.costs)+'</td><td>'+usd(r.fees)+'</td><td>'+usd(r.refunds)+'</td><td>'+r.sales+'</td><td class="'+(r.profit<0?'neg':'')+'"><b>'+usd(r.profit)+'</b></td></tr>').join('')
-  +'</tbody></table></div>'+(s.rows.length>7?'<p class="note" style="margin:6px 0 0">Last 7 reported days. Full history: <a href="entries/'+encodeURIComponent(s.username)+'.csv">'+esc(s.username)+'.csv</a></p>':'')
+  +'</tbody></table></div>'+(s.rows.length>7?'<p class="note" style="margin:6px 0 0">Last 7 reported days. Full history: <a href="api/entries/'+encodeURIComponent(s.username)+'.csv" target="_blank" rel="noopener">'+esc(s.username)+'.csv</a></p>':'')
   :'<p class="note" style="margin:8px 0 0">No days reported yet.</p>';
  return '<div class="st">'+head+k+tbl+'</div>'}
 const MSN={1:'First blood',25:'Gas money',50:'Pizza money',100:'Benjamin',150:'Ballin\' on a budget',250:'Quarter stack',400:'Rent\'s due',500:'Halfway house',750:'Final boss music',1000:'Drop Lord'};

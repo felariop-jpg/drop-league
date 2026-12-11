@@ -11,3 +11,9 @@
   to = "/404"
   status = 404
   force = true
+
+# Old "Full history" links pointed at /entries/<store>.csv; the CSV now comes from the API.
+[[redirects]]
+  from = "/entries/*"
+  to = "/api/entries/:splat"
+  status = 301

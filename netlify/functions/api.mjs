@@ -204,6 +204,20 @@ async function routeData(s, base, a) {
   return json({ ...base, entries, log: await getJ(s, K.log, []) });
 }
 
+// Full daily history for one store, as CSV. Private like /api/data: logged-out visitors get a note instead.
+async function entriesCSV(s, base, file, a) {
+  const text = (body, status = 200, extra = {}) => new Response(body, { status, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", ...extra } });
+  const username = decodeURIComponent(file).toLowerCase().replace(/\.csv$/, "");
+  if (!a) return text("Drop League is private. Log in at https://drop-league.netlify.app/ in this browser, then open this link again.\n", 401);
+  const own = ownerOf(base, username);
+  if (!own) return text(`"${username}" isn't a store in the league.\n`, 404);
+  const rows = await getJ(s, K.entries + username, []);
+  const r2 = (x) => (Math.round(x * 100) / 100).toFixed(2);
+  const lines = [[...COLS, "profit"].join(","), ...rows.map((r) => [r.date, r2(r.revenue), r2(r.costs), r2(r.fees), r2(r.refunds), r.sales, r.listings, r2(r.revenue - r.costs - r.fees - r.refunds)].join(","))];
+  // Shown as text in the browser tab; "Save as" keeps the .csv name.
+  return text(lines.join("\n") + "\n", 200, { "content-disposition": `inline; filename="${username}.csv"` });
+}
+
 async function claim(s, base, b) {
   const key = String(b.key || "");
   if (key.length < 16) throw new Bad("That setup link isn't valid.");
@@ -490,6 +504,7 @@ export default async (req) => {
     const { base, extraStores } = await loadLeague(url, s);
     await migratePrivate(s, base);
     if (req.method === "GET" && route === "data") return await routeData(s, base, (await auth(req, s, true)) || (await keyAuth(req, s, url, null)));
+    if (req.method === "GET" && route.startsWith("entries/")) return await entriesCSV(s, base, route.slice(8), (await auth(req, s, true)) || (await keyAuth(req, s, url, null)));
     if (req.method === "GET" && route === "me") return await me(s, base, await needAuth(req, s));
     if (req.method === "GET" && route === "keycheck") {
       // Lets an AI confirm its key works before doing any work. Saves nothing.
