@@ -428,7 +428,8 @@ async function report(s, base, a, body) {
   const username = String(body.store || "").toLowerCase();
   const own = ownerOf(base, username);
   if (!own) throw new Bad(`"${username}" isn't a store in the league.`);
-  if (own.pid !== a.pid) throw new Bad(`${own.s.name} belongs to ${own.p.name}. You can only report for your own stores.`, 403);
+  // The league admin can report for any store; everyone else only for their own.
+  if (own.pid !== a.pid && !isAdmin(base, a.pid)) throw new Bad(`${own.s.name} belongs to ${own.p.name}. You can only report for your own stores.`, 403);
   const floor = own.s.start > base.settings.start ? own.s.start : base.settings.start;
   const rows = cleanRows(body.rows, floor);
   const k = K.entries + username;
@@ -448,8 +449,9 @@ async function report(s, base, a, body) {
   const card = { type: "day", pid: own.pid, name: who2, store: own.s.name, from: days[0], to: days[days.length - 1], days: rows.length, profit: p2,
     sales: rows.reduce((t, r) => t + r.sales, 0), revenue: r2(rows.reduce((t, r) => t + r.revenue, 0)),
     trend: all.filter((r) => r.date <= days[days.length - 1]).slice(-7).map((r) => [r.date, r2(r.revenue - r.costs - r.fees - r.refunds)]) };
+  const byAdmin = own.pid !== a.pid ? ` (saved by ${base.players[a.pid].name})` : "";
   await chatPost(s, base, { pid: own.pid, system: true, card,
-    text: `${who2} logged ${rows.length === 1 ? days[0] : rows.length + " days (" + days[0] + " to " + days[days.length - 1] + ")"} for ${own.s.name}: ${p2 < 0 ? "-" : "+"}$${Math.abs(p2).toFixed(2)}${replaced ? " (correction)" : ""}` });
+    text: `${who2} logged ${rows.length === 1 ? days[0] : rows.length + " days (" + days[0] + " to " + days[days.length - 1] + ")"} for ${own.s.name}: ${p2 < 0 ? "-" : "+"}$${Math.abs(p2).toFixed(2)}${replaced ? " (correction)" : ""}${byAdmin}` });
   return json({ ok: true, store: own.s.name, days: rows.length, replaced, profit: p2 });
 }
 

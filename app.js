@@ -319,7 +319,7 @@ function renderBadges(P){
 
 /* forms */
 let formsReady=false;
-const storeOptions=P=>P.filter(p=>ME&&p.id===ME.player).slice().sort((x,y)=>(ME&&y.id===ME.player)-(ME&&x.id===ME.player)).map(p=>'<optgroup label="'+esc(p.name)+'">'+p.stores.map(s=>'<option value="'+esc(s.username)+'">'+esc(s.name)+'</option>').join('')+'</optgroup>').join('');
+const storeOptions=P=>P.filter(p=>ME&&(p.id===ME.player||ME.admin)).slice().sort((x,y)=>(ME&&y.id===ME.player)-(ME&&x.id===ME.player)).map(p=>'<optgroup label="'+esc(p.name)+'">'+p.stores.map(s=>'<option value="'+esc(s.username)+'">'+esc(s.name)+'</option>').join('')+'</optgroup>').join('');
 function fillForms(P){
  if(formsReady)return;formsReady=true;
  $('#d-store').innerHTML=$('#c-store').innerHTML=storeOptions(P);$('#a-store').innerHTML='<option value="all">All my stores</option>'+storeOptions(P);
