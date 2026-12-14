@@ -65,6 +65,7 @@
   },
   "jack": {
    "name": "Jack",
+   "art": "jack.png",
    "stores": [],
    "keyHash": "6f614434ddaaed9787b79ce148ca585b8345c12d093dfc94793c1983880e8ee4"
   }
