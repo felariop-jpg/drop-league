@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Drop League">
+  <defs>
+    <radialGradient id="g" cx="50%" cy="38%" r="65%"><stop offset="0" stop-color="#1d2335"/><stop offset="1" stop-color="#0b0e16"/></radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#g)"/>
+  <g stroke="#3ad1c5" stroke-width="22" stroke-linecap="round">
+    <line x1="150" y1="92" x2="150" y2="150"/><line x1="362" y1="92" x2="362" y2="150"/><line x1="256" y1="56" x2="256" y2="104"/>
+  </g>
+  <ellipse cx="256" cy="446" rx="104" ry="16" fill="#000" opacity=".45"/>
+  <polygon points="256,196 364,250 256,304 148,250" fill="#e2453a"/>
+  <polygon points="148,250 256,304 256,424 148,370" fill="#c5302f"/>
+  <polygon points="256,304 364,250 364,370 256,424" fill="#94202a"/>
+  <polygon points="190,229 214,217 322,271 298,283" fill="#fff"/><polygon points="298,217 322,229 214,283 190,271" fill="#fff"/>
+  <polygon points="298,283 322,271 322,391 298,403" fill="#cfd8ea"/><polygon points="190,271 214,283 214,403 190,391" fill="#f4f6fb"/>
+  <g fill="#f5c451" stroke="#b8862a" stroke-width="8" stroke-linejoin="round"><path d="M256 246C214 236 176 206 190 172c12-28 56 0 66 74z"/><path d="M256 246c42-10 80-40 66-74-12-28-56 0-66 74z"/></g>
+  <circle cx="256" cy="242" r="17" fill="#ffe08a"/>
+  <g fill="#fff"><rect x="96" y="196" width="14" height="14"/><rect x="404" y="214" width="14" height="14"/><rect x="118" y="330" width="12" height="12"/><rect x="396" y="344" width="12" height="12"/><rect x="432" y="120" width="10" height="10"/><rect x="72" y="118" width="10" height="10"/></g>
+</svg>

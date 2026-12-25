@@ -9,6 +9,13 @@ Net profit per day = revenue (incl. shipping charged) − source costs (Amazon i
 ## Brand
 Logo mark `mark.svg` (box mid-drop on a Night tile), Rubik Mono One + Archivo, Night/Panel/Coral/Teal/Gold palette. Full guide at `/brand.html`.
 
+## Christmas look
+Looks only: nothing here touches numbers, scoring, the API or what bots read. Runs by itself through January 5, 2027 (US Eastern), then the site goes back to normal without a deploy.
+- `xmas.css`, `xmas.js`, `xmas/` (hats on the player art, reindeer bikes, logo). The on/off check and the end date are in the small script at the end of `<head>` in `index.html`.
+- Hooks in the normal code, all harmless when it's off: `XMAS.art()` and `XMAS.after()` in `app.js`, `XMAS.on` in `rides.js`, `XMAS.card()` in `cards.js`.
+- Players can switch it off per device from the profile menu or the footer. Opened boxes and snowball hits are kept in that browser only.
+- To remove it for good: delete those files, the `<head>` block, the `xmas.js` script tag and the hooks above.
+
 ## How it works
 - `index.html` + `app.js`: the site (static, no build step).
 - `data.json`: race settings and players. Each player has a `keyHash` (SHA-256 of their private key; the key itself is never stored) and starting `stores`.

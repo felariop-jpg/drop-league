@@ -40,7 +40,8 @@ function background(c,w,h,accent){
  for(let x=0;x<=w;x+=54){c.beginPath();c.moveTo(x,0);c.lineTo(x,h);c.stroke()}
  for(let y=0;y<=h;y+=54){c.beginPath();c.moveTo(0,y);c.lineTo(w,y);c.stroke()}
  const g1=c.createRadialGradient(0,0,0,0,0,w*.9);g1.addColorStop(0,hexA(accent,.28));g1.addColorStop(1,hexA(accent,0));c.fillStyle=g1;c.fillRect(0,0,w,h);
- const g2=c.createRadialGradient(w,h,0,w,h,w*.8);g2.addColorStop(0,hexA(CK.teal,.12));g2.addColorStop(1,hexA(CK.teal,0));c.fillStyle=g2;c.fillRect(0,0,w,h)}
+ const g2=c.createRadialGradient(w,h,0,w,h,w*.8);g2.addColorStop(0,hexA(CK.teal,.12));g2.addColorStop(1,hexA(CK.teal,0));c.fillStyle=g2;c.fillRect(0,0,w,h);
+ if(XMAS.card)XMAS.card(c,w,h)}
 function hexA(hex,a){const n=parseInt(hex.slice(1),16);return 'rgba('+(n>>16&255)+','+(n>>8&255)+','+(n&255)+','+a+')'}
 
 async function header(c,spec,mark,story){

@@ -79,7 +79,7 @@ function storeStats(s){
 function playerStats(id,i){
  const p=D.players[id],stores=(p.stores||[]).map(storeStats),S=D.settings;
  const pr=p.profile||{};
- const t={id,...p,name:pr.displayName||p.name,realName:p.name,pr,stores,net:0,revenue:0,costs:0,sales:0,last7:0,listings:0,color:COLORS[i%COLORS.length],byDay:{},hit:{}};
+ const t={id,...p,art:XMAS.art(p.art),name:pr.displayName||p.name,realName:p.name,pr,stores,net:0,revenue:0,costs:0,sales:0,last7:0,listings:0,color:COLORS[i%COLORS.length],byDay:{},hit:{}};
  for(const s of stores)for(const k of ['net','revenue','costs','sales','last7','listings'])t[k]+=s[k];
  t.avg=t.sales?t.net/t.sales:0;t.pace=t.last7/W.days;
  for(const s of stores)for(const r of s.rows)t.byDay[r.date]=(t.byDay[r.date]||0)+r.profit;
@@ -115,6 +115,7 @@ function render(){
  LP=P;chart(P);renderFeed();renderBadges(P);fillForms(P);if(location.hash.startsWith('#u/'))renderProfile();renderLocks();tipify();
  if(ME&&!LOCKED()&&typeof autoPost==='function')setTimeout(autoPost,1500);
  if(typeof WR_PENDING!=='undefined'&&WR_PENDING){WR_PENDING=false;openWrapped()}
+ if(XMAS.after)XMAS.after();
 }
 function renderCheckin(P){
  const y=add(W.today,-1);let missing=0;
@@ -766,7 +767,7 @@ function renderAcct(){
  const p=meP();
  if(!ME||!p){el.innerHTML='<button class="icon-btn" type="button" id="chat-btn" aria-label="League chat" aria-expanded="'+CHAT_OPEN+'" aria-controls="chat-panel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z"/></svg></button>'+'<button class="pill" type="button" data-open="login">Log in</button><button class="pill ghost" type="button" data-open="signup">Sign up</button>';}
  else el.innerHTML='<button class="icon-btn" type="button" id="chat-btn" aria-label="League chat" aria-expanded="'+CHAT_OPEN+'" aria-controls="chat-panel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z"/></svg></button>'+'<button class="me-btn" type="button" aria-haspopup="menu" aria-expanded="false" id="me-btn">'+face(p,'mini')+'<span class="me-name">'+esc(p.name)+'</span></button>'
-  +'<div class="menu" id="me-menu" role="menu" hidden><a role="menuitem" href="#u/'+p.id+'">My profile</a><a role="menuitem" href="#badges">Badges</a><button role="menuitem" type="button" data-open="edit">Edit profile</button><button role="menuitem" type="button" data-open="password">Change password</button><button role="menuitem" type="button" id="sound-tgl">'+(soundOn()?'🔊 Ride sounds: on':'🔇 Ride sounds: off')+'</button><button role="menuitem" type="button" id="logout">Log out</button></div>';
+  +'<div class="menu" id="me-menu" role="menu" hidden><a role="menuitem" href="#u/'+p.id+'">My profile</a><a role="menuitem" href="#badges">Badges</a><button role="menuitem" type="button" data-open="edit">Edit profile</button><button role="menuitem" type="button" data-open="password">Change password</button><button role="menuitem" type="button" id="sound-tgl">'+(soundOn()?'🔊 Ride sounds: on':'🔇 Ride sounds: off')+'</button>'+(XMAS.season?'<button role="menuitem" type="button" data-xm-toggle>🎄 Christmas look: '+(XMAS.on?'on':'off')+'</button>':'')+'<button role="menuitem" type="button" id="logout">Log out</button></div>';
  el.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{closeMenu();openModal(b.dataset.open)});
  const cb=$('#chat-btn');if(cb)cb.onclick=e=>{e.stopPropagation();toggleChat()};renderChatBadge();
  const mb=$('#me-btn'),mm=$('#me-menu');

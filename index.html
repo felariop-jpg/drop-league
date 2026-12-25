@@ -510,6 +510,13 @@ body.wr-open{overflow:hidden}
 @media(max-height:700px){.wmascot .wfig{--fh:80px}.wmascot{margin-top:34px}}
 @media(prefers-reduced-motion:reduce){.wbubble{animation:none;opacity:1}}
 </style>
+<!-- Christmas look: on by itself through Jan 5 2027 (US Eastern), then gone. xmas.css + xmas.js + xmas/ hold everything; see README. -->
+<script>window.XMAS=(function(){var X={season:false,on:false,art:function(a){return a}};
+ try{X.season=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())<'2027-01-06';X.on=X.season;if(localStorage.getItem('dl-xmas')==='off')X.on=false}catch(e){}
+ if(X.on){document.documentElement.classList.add('xmas');X.art=function(a){return a?a.replace(/^(owen|tate|brady|jack)\.png(\?.*)?$/,'xmas/$1.png'):a}}
+ document.addEventListener('click',function(e){if(!e.target.closest||!e.target.closest('[data-xm-toggle]'))return;try{localStorage.setItem('dl-xmas',X.on?'off':'on')}catch(x){}location.reload()});
+ return X})();</script>
+<link rel="stylesheet" href="xmas.css">
 </head>
 <body>
 <section class="band"><div class="wrap">
@@ -668,5 +675,6 @@ body.wr-open{overflow:hidden}
 <script src="cards.js"></script>
 <script src="rides.js"></script>
 <script src="wrapped.js"></script>
+<script src="xmas.js"></script>
 </body>
 </html>

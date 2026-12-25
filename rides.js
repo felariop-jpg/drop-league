@@ -12,6 +12,7 @@ const RIDE_TIERS={
    light blue = $25+ day, or beating everyone that day
    green = any other day you logged; a losing day gets one green bike with a flat tire; a day with no sales gets a tumbleweed */
 function rideTier(card){
+ if(card.tier)return card.tier; // just for show (Christmas look), not a logged day
  const per=card.days>1?card.profit/card.days:card.profit;
  if(!card.sales&&Math.abs(card.profit)<0.005)return 'tumble'; // no sales at all: a tumbleweed rolls by
  if(per<0)return 'flat';
@@ -41,7 +42,7 @@ function nextRide(){
  const ov=document.createElement('div');ov.className='ride ride-'+tier;ov.setAttribute('aria-hidden','true');
  const who=(card.name||'Someone'),amt=card.profit<0?'−$'+Math.abs(card.profit).toFixed(2):(Math.abs(card.profit)<0.005?'$0.00':'+$'+card.profit.toFixed(2));
  const when=card.days>1?card.days+' days':nice(card.to);
- ov.innerHTML='<div class="ride-tag"><span class="ride-dot"></span><b>'+esc(who)+' '+amt+'</b><span>'+when+' · '+T.label+'</span></div>';
+ ov.innerHTML='<div class="ride-tag"><span class="ride-dot"></span><b>'+(card.title?esc(card.title):esc(who)+' '+amt)+'</b><span>'+(card.sub?esc(card.sub):when+' · '+T.label)+'</span></div>';
  document.body.appendChild(ov);
  rideSound(tier);
  const anims=[];let ended=false;
@@ -50,12 +51,13 @@ function nextRide(){
  if(tier==='tumble'){const sz=mobile?64:96,y=vh-sz-(mobile?26:40),tw=new Image();tw.src='tumbleweed.png';tw.className='ride-bike ride-tw';tw.alt='';tw.style.width=sz+'px';tw.style.top=y+'px';ov.appendChild(tw);
   const fr=[];for(let k=0;k<=16;k++){const f=k/16,x=-sz+(vw+sz*2)*f,hop=Math.abs(Math.sin(f*Math.PI*5))*(mobile?-26:-40);fr.push({transform:'translate('+x+'px,'+hop+'px) rotate('+(f*1080)+'deg)'})}
   anims.push(tw.animate(fr,{duration:3600,easing:'linear',fill:'both'}));setTimeout(finish,3750);return}
+ const xm=XMAS.on,ratio=(xm?322:252)/360; // the Christmas bikes are taller: antlers
  const lanesY=[...Array(T.lanes)].map((_,i)=>vh-bh-(mobile?18:28)-i*Math.round(bh*.42));
  let last=0;
  for(let i=0;i<T.count;i++){
-  const img=new Image();img.src='bike-'+T.bike+'.png';img.className='ride-bike';img.alt='';
+  const img=new Image();img.src=(xm?'xmas/':'')+'bike-'+T.bike+'.png';img.className='ride-bike';img.alt='';
   const lane=i%T.lanes,s=1-lane*.12,w=Math.round(bw*s);
-  img.style.width=w+'px';img.style.top=(lanesY[lane]+(bh-w*252/360))+'px';img.style.zIndex=10-lane;
+  img.style.width=w+'px';img.style.top=(lanesY[lane]+(bh-w*ratio))+'px';img.style.zIndex=10-lane;
   if(lane)img.style.filter='brightness('+(1-lane*.12)+')';
   ov.appendChild(img);
   const dur=T.dur[0]+Math.random()*(T.dur[1]-T.dur[0]),delay=i*T.gap+(tier==='orange'?Math.random()*120:0);
