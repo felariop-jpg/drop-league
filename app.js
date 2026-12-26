@@ -41,24 +41,75 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-g]');t?sho
 addEventListener('scroll',hideTip,{passive:true});
 
 /* CSV */
+// Quote-aware; comma, semicolon or tab; columns in any order. Gives raw text cells: checkRows() does the checking.
+function csvCells(text,sep){
+ const out=[];let row=[],c='',q=false,line=1,at=1;const end=()=>{row.push(c);c=''},stop=()=>{end();out.push({line:at,v:row.map(x=>x.trim())});row=[]};
+ for(let i=0;i<text.length;i++){const ch=text[i];
+  if(q){if(ch==='"'){if(text[i+1]==='"'){c+='"';i++}else q=false}else{if(ch==='\n')line++;c+=ch}}
+  else if(ch==='"'&&!c.trim()){q=true;c=''}else if(ch===sep)end();else if(ch==='\n'){stop();at=++line}else c+=ch}
+ if(q)throw new Error('Line '+at+': a quote (") is opened but never closed.');
+ stop();return out.filter(r=>r.v.some(Boolean))}
 function parseCSV(text){
- const lines=text.replace(/^﻿/,'').split(/\r?\n/).filter(l=>l.trim());
- const hi=lines.findIndex(l=>l.toLowerCase().replace(/\s/g,'').startsWith('date,'));
- if(hi<0)throw new Error('The first line must be the header: '+COLS.join(','));
- const head=lines[hi].split(',').map(h=>h.trim().toLowerCase());
- const miss=COLS.filter(c=>!head.includes(c));if(miss.length)throw new Error('Missing column(s): '+miss.join(', '));
- const out={};
- lines.slice(hi+1).forEach((l,i)=>{const v=l.split(',');const r={};head.forEach((h,j)=>r[h]=(v[j]||'').trim());
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(r.date))throw new Error('Line '+(i+2)+': date must look like 2026-12-05');
-  const o={date:r.date};
-  for(const c of COLS.slice(1)){const x=r[c]===''?0:Number(r[c].replace(/[$,]/g,''));
-   if(!isFinite(x)||x<0)throw new Error('Line '+(i+2)+': '+c+' must be a number ≥ 0');o[c]=x}
-  o.profit=o.revenue-o.costs-o.fees-o.refunds;out[o.date]=o});
- return Object.values(out).sort((a,b)=>a.date<b.date?-1:1);
+ text=text.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');let best=null,err=null;
+ for(const sep of [',',';','\t']){let recs;try{recs=csvCells(text,sep)}catch(e){err=err||e;continue}
+  const hi=recs.findIndex(r=>r.v.some(h=>h.toLowerCase()==='date'));if(hi<0)continue;
+  const head=recs[hi].v.map(h=>h.toLowerCase()),miss=COLS.filter(c=>!head.includes(c));
+  if(!best||miss.length<best.miss.length)best={head,miss,recs:recs.slice(hi+1)}}
+ if(!best)throw err||new Error('The first line must be the header: '+COLS.join(','));
+ if(best.miss.length)throw new Error('Missing column(s): '+best.miss.join(', '));
+ const {head,recs}=best,twice=COLS.find(c=>head.indexOf(c)!==head.lastIndexOf(c));if(twice)throw new Error('The header has the "'+twice+'" column twice.');
+ return recs.map(({line,v})=>{const r={at:'Line '+line};COLS.forEach(c=>r[c]=v[head.indexOf(c)]);
+  if(v.length!==head.length)r.err='has '+plural(v.length,'value')+', but the header has '+head.length+' columns.'+(v.length>head.length?' Write numbers without commas: 1234.56, not 1,234.56.':'');
+  return r});
 }
+/* checking numbers before they're sent (same rules as the server) */
+const LABEL={revenue:'Revenue',costs:'Source costs',fees:'Fees',refunds:'Refunds',sales:'Sales',listings:'Live listings'},MAX_MONEY=1e5;
+const NO_STORE='Add a store first ("Do it myself" → "Add a store").';
+const toCents=x=>Math.round(x*100)/100,netOf=r=>toCents(r.revenue-r.costs-r.fees-r.refunds),signed=x=>(x>0?'+':'')+usd(x);
+const isDay=d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'')&&!isNaN(Date.parse(d+'T12:00:00Z'))&&new Date(d+'T12:00:00Z').toISOString().slice(0,10)===d;
+const lastDone=()=>add(dayET(),-1); // newest day that can be saved: yesterday, US Eastern
+const raceStart=st=>st&&st.start>D.settings.start?st.start:D.settings.start;
+const storeOf=u=>LOCKED()?undefined:allStores().find(s=>s.username===u);
+const savedRow=(u,d)=>(ROWS[u]||[]).find(r=>r.date===d);
+function cellNum(v,c){const t=String(v??'').trim(),L=LABEL[c],q='"'+t.slice(0,24)+'"';
+ if(!t)return c==='listings'?[0]:[0,L+' is blank. Write 0 if there was none.'];
+ if(t.includes(','))return [0,L+' '+q+' has a comma in it. Write it without commas, like 1234.56.'];
+ if(/^\$?\s*[-−(]/.test(t))return [0,L+' '+q+' can\'t be negative.'];
+ if(!/^\$?\s*(\d+\.?\d*|\.\d+)$/.test(t))return [0,L+' '+q+' isn\'t a number.'];
+ const n=Number(t.replace(/[$\s]/g,''));
+ if(c==='sales'||c==='listings')return n%1||n>1e9?[0,L+' '+q+' must be a whole number.']:[n];
+ return n>MAX_MONEY?[0,L+' '+q+' is over $100,000, so it looks like a typo.']:[toCents(n)]}
+// raw text rows -> checked rows: errs (why it can't be saved), old (what's saved for that day), same (identical)
+function checkRows(raws,st){const from=raceStart(st),last=lastDone(),seen=new Set();
+ return raws.map(x=>{const r={date:x.date,at:x.at,cells:x,errs:x.err?[x.err]:[]};if(x.err)return r;
+  if(!isDay(r.date))r.errs.push('The date "'+(r.date||'')+'" should look like 2026-12-05.');
+  else if(r.date>last)r.errs.push(r.date+' isn\'t over yet. Save it once the day is done (US Eastern).');
+  else if(r.date<from)r.errs.push(r.date+' is before this store\'s race start ('+from+').');
+  else if(seen.has(r.date))r.errs.push(r.date+' is in here twice.');
+  seen.add(r.date);
+  for(const c of COLS.slice(1)){const [n,e]=cellNum(x[c],c);r[c]=n;if(e)r.errs.push(e)}
+  if(!r.errs.length&&r.revenue>0&&!r.sales)r.errs.push('Revenue but 0 sales. How many orders was that?');
+  r.profit=netOf(r);
+  const o=st&&!r.errs.length&&savedRow(st.username,r.date);
+  if(o){r.old=o;r.same=['revenue','costs','fees','refunds','sales'].every(c=>toCents(o[c])===r[c])&&(!r.listings||r.listings===o.listings)}
+  return r})}
+const rowData=r=>Object.fromEntries(COLS.map(c=>[c,r[c]]));
+function rowsTable(rows){
+ const nums=r=>['revenue','costs','fees','refunds'].map(c=>'<td>'+usd(r[c])+'</td>').join('')+'<td>'+r.sales+'</td><td class="'+(r.profit<0?'neg':'')+'"><b>'+usd(r.profit)+'</b></td>';
+ const why=(cls,t)=>'<tr class="why '+cls+'"><td colspan="7"><div>'+t+'</div></td></tr>';
+ return '<div class="tw"><table class="days rev"><thead><tr><th>Day</th><th>Revenue</th><th>Costs</th><th>Fees</th><th>Refunds</th><th>Sales</th><th>Profit</th></tr></thead><tbody>'
+  +rows.map(r=>{const day=isDay(r.date)?nice(r.date):esc(String(r.date||'?').slice(0,14));
+   if(r.cells.err)return why('bad','<b>'+day+'</b> '+esc(r.errs[0]));
+   if(r.errs.length)return '<tr class="has"><td>'+day+'</td>'+COLS.slice(1,6).map(c=>'<td>'+esc(String(r.cells[c]??'').slice(0,14))+'</td>').join('')+'<td>–</td></tr>'+why('bad',r.errs.map(esc).join('<br>'));
+   if(!r.old)return '<tr><td>'+day+'</td>'+nums(r)+'</tr>';
+   if(r.same)return '<tr class="has"><td>'+day+'</td>'+nums(r)+'</tr>'+why('same','Already saved with these numbers.');
+   const o={...r.old,profit:netOf(r.old)};
+   return '<tr class="has"><td>'+day+' new</td>'+nums(r)+'</tr><tr class="was has"><td>saved</td>'+nums(o)+'</tr>'
+    +why('repl','<b>'+day+' is already saved.</b> '+signed(r.profit)+' replaces '+signed(o.profit)+(r.listings&&r.listings!==o.listings?' · live listings '+r.listings.toLocaleString()+' replaces '+(o.listings||0).toLocaleString():'')+'.')}).join('')
+  +'</tbody></table></div>'}
 const toCSV=rows=>[COLS.join(','),...rows.map(r=>COLS.map(c=>c==='date'?r.date:+(+r[c]).toFixed(2)).join(','))].join('\n');
 const api=async(path,body)=>{const h={'content-type':'application/json'};if(TOKEN)h.authorization='Bearer '+TOKEN;
- const r=await fetch('/api/'+path,body===undefined?{headers:h}:{method:'POST',headers:h,body:JSON.stringify(body)});
+ const r=await fetch('/api/'+path,body===undefined?{headers:h}:{method:'POST',headers:h,body:JSON.stringify(body)}).catch(()=>{throw new Error('Couldn\'t reach the site. Check your connection and try again.')});
  if(r.status===401&&TOKEN&&!['login','claim','signup'].includes(path)){logout(true)}
  const j=await r.json().catch(()=>({ok:false,error:'The server didn\'t answer. Try again in a minute.'}));if(!r.ok||j.ok===false)throw new Error(j.error||'Something went wrong.');return j};
 
@@ -319,51 +370,80 @@ function renderBadges(P){
 }
 
 /* forms */
-let formsReady=false;
+let formsReady=false,PREFILLED=false;
 const storeOptions=P=>P.filter(p=>ME&&(p.id===ME.player||ME.admin)).slice().sort((x,y)=>(ME&&y.id===ME.player)-(ME&&x.id===ME.player)).map(p=>'<optgroup label="'+esc(p.name)+'">'+p.stores.map(s=>'<option value="'+esc(s.username)+'">'+esc(s.name)+'</option>').join('')+'</optgroup>').join('');
+const DNUMS=['#d-revenue','#d-costs','#d-fees','#d-refunds','#d-sales','#d-listings'];
+// The day limit moves at midnight ET, so it's set again on every render. The chosen day only moves while the form is empty.
+function syncDates(){const d=$('#d-date'),y=lastDone(),s=$('#s-start'),t=dayET();d.max=y;d.min=D.settings.start;s.max=t;if(!s.value)s.value=t;
+ if(!d.value||(d.value===d.dataset.def&&DNUMS.every(i=>!$(i).value)))d.value=y;d.dataset.def=y}
+function fillStores(id,opts,all){const el=$(id);if(el.value)el.dataset.was=el.value; // keep the picked store through a log-out and back in
+ el.innerHTML=(all||'')+(opts||(ME&&!all?'<option value="">Add a store first</option>':''));const was=el.dataset.was;if(was&&[...el.options].some(o=>o.value===was))el.value=was}
 function fillForms(P){
- if(formsReady)return;formsReady=true;
- $('#d-store').innerHTML=$('#c-store').innerHTML=storeOptions(P);$('#a-store').innerHTML='<option value="all">All my stores</option>'+storeOptions(P);
+ syncDates();if(formsReady)return;formsReady=true;
+ const opts=P.some(p=>ME&&(p.id===ME.player||ME.admin)&&p.stores.length)?storeOptions(P):'';
+ fillStores('#d-store',opts);fillStores('#c-store',opts);fillStores('#a-store',opts,'<option value="all">All my stores</option>');
   $('#s-player').innerHTML=Object.entries(D.players).filter(([id])=>ME&&id===ME.player).map(([id,p])=>'<option value="'+id+'">'+esc(p.name)+'</option>').join('');
   $('#s-player').closest('div').hidden=true; // you can only add stores for yourself
- $('#d-date').value=add(W.today,-1);$('#d-date').max=W.today;$('#d-date').min=D.settings.start;$('#s-start').value=W.today;$('#s-start').max=W.today;
- let armed=false;
- const lastListings=u=>{const st=allStores().find(x=>x.username===u);return st?storeStats(st).listings:0}; // logged out = no stores in the picker
- const pre=()=>{$('#d-listings').placeholder=lastListings($('#d-store').value)||'0';armed=false};
- $('#d-store').onchange=pre;pre();
- const num=id=>{const v=$(id).value.trim().replace(/[$,]/g,'');return v===''?0:Number(v)};
- const live=()=>{armed=false;const x=num('#d-revenue')-num('#d-costs')-num('#d-fees')-num('#d-refunds');$('#d-net').textContent=isFinite(x)?usd(x):'–';$('#d-net').style.color=x<0?'var(--red)':''};
- ['#d-revenue','#d-costs','#d-fees','#d-refunds','#d-sales','#d-date'].forEach(i=>$(i).addEventListener('input',live));
- $('#fday').onsubmit=e=>{e.preventDefault();const m=$('#d-msg');m.className='msg err';
-  const u=$('#d-store').value,d=$('#d-date').value,st=allStores().find(s=>s.username===u);
-  const label={revenue:'Revenue',costs:'Source costs',fees:'Fees',refunds:'Refunds',sales:'Sales',listings:'Live listings'};
-  const r={date:d};for(const c of COLS.slice(1)){r[c]=num('#d-'+c);if(!isFinite(r[c])||r[c]<0)return m.textContent=label[c]+' must be a number, 0 or more.'}
-  if(!$('#d-listings').value.trim())r.listings=+$('#d-listings').placeholder||0;
-  if(!d||d>W.today)return m.textContent='Pick a day that isn\'t in the future.';
-  const from=st.start>D.settings.start?st.start:D.settings.start;if(d<from)return m.textContent='That\'s before this store\'s race start ('+nice(from)+').';
-  if(r.sales%1||r.listings%1)return m.textContent='Sales and live listings are whole numbers.';
+ $('#fday').addEventListener('focusin',syncDates);
+ const go=$('#fday').querySelector('.go');let armed='',at=0;
+ const disarm=()=>{if(!armed)return;armed='';go.textContent='Send report';$('#d-msg').textContent=''};
+ // Blank listings: a day that's saved keeps its count, the newest day gets the latest count, any other day is saved as unknown.
+ const defListings=()=>{const u=$('#d-store').value,d=$('#d-date').value,st=storeOf(u);if(!st||savedRow(u,d))return 0;
+  return (ROWS[u]||[]).some(r=>r.date>d)||(st.listings&&st.listings.date>d)?0:storeStats(st).listings};
+ const pre=()=>{const o=savedRow($('#d-store').value,$('#d-date').value);$('#d-listings').placeholder=defListings()||(o&&o.listings)||'optional'};
+ // Typing 1,234.56 by hand is fine; 12,50 is not.
+ const typed=i=>{const v=$(i).value.trim();return /^\$?\d{1,3}(,\d{3})+(\.\d*)?$/.test(v)?v.replace(/,/g,''):v};
+ const live=()=>{disarm();pre();const n=['revenue','costs','fees','refunds'].map(c=>cellNum(typed('#d-'+c)||'0',c));
+  const x=n.some(v=>v[1])?NaN:toCents(n[0][0]-n[1][0]-n[2][0]-n[3][0]);$('#d-net').textContent=isFinite(x)?usd(x):'–';$('#d-net').style.color=x<0?'var(--red)':''};
+ $('#d-store').onchange=()=>{disarm();pre()};pre();
+ [...DNUMS,'#d-date'].forEach(i=>$(i).oninput=live);
+ $('#fday').onsubmit=async e=>{e.preventDefault();if(go.disabled||Date.now()-at<600)return;const m=$('#d-msg'); // a double click doesn't count as the confirmationm.className='msg err';
+  if(!TOKEN||!ME){m.textContent='Log in first.';openModal('login');return}
+  const u=$('#d-store').value,st=storeOf(u);if(!st)return m.textContent=NO_STORE;
+  const raw={date:$('#d-date').value};for(const c of COLS.slice(1))raw[c]=typed('#d-'+c)||(c==='listings'?String(defListings()):'0');
+  if(!raw.date)return m.textContent='Pick the day these numbers are for.';
+  const [r]=checkRows([raw],st);if(r.errs.length)return m.textContent=r.errs[0];
   if(r.revenue===0&&r.sales>0)return m.textContent='You entered sales but no revenue.';
-  if(r.sales===0&&r.revenue>0)return m.textContent='You entered revenue but 0 sales. How many orders was that?';
-  if(r.revenue+r.costs+r.fees+r.refunds===0&&!armed){armed=true;m.className='msg';
-   return m.textContent='Everything is $0. No sales on '+nice(d)+'? Press Send report again to log a $0 day.'}
-  armed=false;send('Report: '+u+' '+d,u,[r],m)};
- $('#c-file').onchange=()=>{const f=$('#c-file').files[0],m=$('#c-msg');$('#c-go').disabled=true;m.textContent='';if(!f)return;
-  f.text().then(t=>{try{const rows=parseCSV(t);if(!rows.length)throw new Error('No data rows under the header.');
-   const p=rows.reduce((a,r)=>a+r.profit,0);m.className='msg';
-   m.textContent=plural(rows.length,'day')+' ('+nice(rows[0].date)+' to '+nice(rows[rows.length-1].date)+') · net profit '+usd(p);
-   $('#c-go').disabled=false;$('#c-go').onclick=()=>{const u=$('#c-store').value;send('Report: '+u+' '+rows[0].date+(rows.length>1?' to '+rows[rows.length-1].date:''),u,rows,m)}}
-   catch(err){m.className='msg err';m.textContent=err.message}})};
+  const sig=JSON.stringify([u,raw]);
+  if(armed!==sig){
+   if(r.old&&!r.same){armed=sig;at=Date.now();m.className='msg';m.innerHTML=nice(r.date)+' already has different numbers. Press the button again to replace them.'+rowsTable([r]);go.textContent='Replace '+nice(r.date);return}
+   if(!r.old&&r.revenue+r.costs+r.fees+r.refunds===0){armed=sig;at=Date.now();m.className='msg';m.textContent='Everything is $0. No sales on '+nice(r.date)+'? Press Send report again to log a $0 day.';return}}
+  disarm();go.disabled=true;
+  try{await sendRows(u,[r],m,()=>{DNUMS.forEach(i=>$(i).value='');live();document.querySelectorAll('.filled').forEach(e=>e.classList.remove('filled'));clearParam('report')});pre()}finally{go.disabled=false}};
+ let csv=null,csvOk='',csvAt=0;const cgo=$('#c-go'),cm=$('#c-msg');
+ const csvArm=k=>{csvOk=k||'';cgo.textContent='Send CSV'};
+ const csvCheck=()=>{if(!csv)return null;const st=storeOf($('#c-store').value);cgo.disabled=true;cm.className='msg err';
+  if(!st){cm.textContent=ME?NO_STORE:'Log in first.';cgo.disabled=!!ME;return null}
+  const rows=checkRows(csv,st),bad=rows.filter(r=>r.errs.length);
+  if(bad.length){cm.innerHTML='Nothing was sent. Fix '+plural(bad.length,'line')+' and pick the file again:<br>'+bad.slice(0,6).map(r=>esc(r.at+': '+r.errs.join(' '))).join('<br>')+(bad.length>6?'<br>…and '+(bad.length-6)+' more':'');return null}
+  rows.sort((a,b)=>a.date<b.date?-1:1);const rpl=rows.filter(r=>r.old&&!r.same),same=rows.filter(r=>r.same).length;
+  cm.className='msg';cm.innerHTML=plural(rows.length,'day')+' ('+nice(rows[0].date)+' to '+nice(rows[rows.length-1].date)+') · net profit '+usd(toCents(rows.reduce((a,r)=>a+r.profit,0)))
+   +(same?'<br>'+plural(same,'day')+(same===1?' is':' are')+' already saved with these numbers.':'')+(rpl.length?'<br>'+plural(rpl.length,'day')+(rpl.length===1?' replaces':' replace')+' different numbers:<div class="cmp">'+rowsTable(rpl)+'</div>':'');
+  cgo.disabled=false;return {rows,rpl}};
+ $('#c-store').onchange=()=>{csvArm();csvCheck()};csvCheck();
+ $('#c-file').onchange=async()=>{const f=$('#c-file').files[0];csv=null;csvArm();cgo.disabled=true;cm.textContent='';if(!f)return;
+  try{const b=await f.arrayBuffer(),h=new Uint8Array(b,0,Math.min(2,b.byteLength));if($('#c-file').files[0]!==f)return;
+   csv=parseCSV(new TextDecoder(h[0]===255&&h[1]===254?'utf-16le':'utf-8').decode(b));if(!csv.length){csv=null;throw new Error('No data rows under the header.')}
+   csvCheck()}
+  catch(err){cm.className='msg err';cm.textContent=err.message}};
+ cgo.onclick=async()=>{if(cgo.disabled||Date.now()-csvAt<600)return;if(!TOKEN||!ME){openModal('login');return}
+  const u=$('#c-store').value,c=csvCheck();if(!c)return;
+  const key=u+c.rpl.map(r=>JSON.stringify([rowData(r),r.old])).join();
+  if(c.rpl.length&&csvOk!==key){csvArm(key);csvAt=Date.now();cgo.textContent='Replace '+plural(c.rpl.length,'day')+' and save';cm.insertAdjacentHTML('beforeend','Press the button again to replace '+(c.rpl.length===1?'it.':'them.'));return}
+  csvArm();cgo.disabled=true;
+  if(!await sendRows(u,c.rows,cm,()=>{csv=null;$('#c-file').value=''})&&csv)cgo.disabled=false};
  setupAI();prefillFromLink();
- $('#fstore').onsubmit=e=>{e.preventDefault();const m=$('#s-msg');m.className='msg err';
+ $('#fstore').onsubmit=async e=>{e.preventDefault();const m=$('#s-msg'),b=$('#fstore').querySelector('.go');if(b.disabled)return;m.className='msg err';
   const pid=$('#s-player').value,name=$('#s-name').value.trim(),user=$('#s-user').value.trim().toLowerCase().replace(/^@/,''),start=$('#s-start').value;
+  if(!TOKEN||!ME){m.textContent='Log in first.';openModal('login');return}
   if(!name)return m.textContent='Give the store a name.';
   if(!/^[a-z0-9][a-z0-9._-]{1,63}$/.test(user))return m.textContent='eBay username: letters, numbers, dots, dashes or underscores.';
   if(allStores().some(s=>s.username===user))return m.textContent='That store is already in the league.';
-  if(!start||start>W.today)return m.textContent='Pick a start date that isn\'t in the future.';
-  if(!TOKEN)return m.textContent='Log in first.';
-  m.className='msg';m.textContent='Adding…';
-  api('store',{player:pid,name,username:user,start}).then(j=>{m.className='msg';m.textContent='Added '+j.name+'. '+j.player+' now has '+plural(j.count,'store')+' in the race.';
-   $('#s-name').value='';$('#s-user').value='';formsReady=false;reload()}).catch(err=>{m.className='msg err';m.textContent=err.message})};
+  if(!start||start>dayET())return m.textContent='Pick a start date that isn\'t in the future.';
+  m.className='msg';m.textContent='Adding…';b.disabled=true;
+  try{const j=await api('store',{player:pid,name,username:user,start});$('#s-name').value='';$('#s-user').value='';formsReady=false;
+   m.textContent='Added '+j.name+'. '+j.player+' now has '+plural(j.count,'store')+' in the race.';if(!await softReload())m.textContent+=NO_REFRESH}
+  catch(err){m.className='msg err';m.textContent=err.message}finally{b.disabled=false}};
 }
 /* ---------- first-time setup questionnaire (private to each player) ---------- */
 let SETUP_EDIT=false;
@@ -380,16 +460,16 @@ function setupForm(s){
  s=s||{ai:'claude-chrome',profile:'yes',ext:'unsure',email:'',mailConnected:'unsure',handFulfill:'amazon',time:'09:00'};
  return '<form id="setup-f" class="setupf"><div class="sq-head"><h2 style="margin:0">Quick setup</h2><span class="note">7 questions · 1 minute · only you see this</span></div>'
   +'<p class="lead2" style="margin-top:8px">Your answers tailor the AI prompts to how you actually run your store, and show you what still needs connecting.</p>'
-  +SQ.map(([k,q,opts,show])=>'<fieldset class="sq" data-k="'+k+'"'+(show&&!show(s)?' hidden':'')+'><legend>'+q+'</legend>'
-   +(opts==='email'?'<input type="email" name="email" value="'+esc(s.email||'')+'" placeholder="you@gmail.com" autocomplete="email">'
-   :opts==='time'?'<input type="time" name="time" value="'+esc(s.time||'09:00')+'">'
+  +SQ.map(([k,q,opts,show])=>'<fieldset class="sq" data-k="'+k+'"'+(show&&!show(s)?' hidden':'')+'><legend>'+(typeof opts==='string'?'<label for="sq-'+k+'">'+q+'</label>':q)+'</legend>'
+   +(opts==='email'?'<input type="email" id="sq-email" name="email" value="'+esc(s.email||'')+'" placeholder="you@gmail.com" autocomplete="email">'
+   :opts==='time'?'<input type="time" id="sq-time" name="time" value="'+esc(s.time||'09:00')+'">'
    :'<div class="opts">'+opts.map(([v,l])=>'<label class="opt"><input type="radio" name="'+k+'" value="'+v+'"'+(s[k]===v?' checked':'')+'><span>'+l+'</span></label>').join('')+'</div>')
    +'</fieldset>').join('')
   +'<div class="copyrow"><button class="go" type="submit">Save setup</button>'+(ME&&ME.setup?'<button class="pill ghost" type="button" id="setup-cancel">Cancel</button>':'')+'<span class="msg" id="setup-msg" role="status"></span></div></form>'}
 function readSetup(){const f=$('#setup-f'),o={};SQ.forEach(([k,,opts])=>{if(opts==='email'||opts==='time')o[k]=f.elements[k].value.trim();else{const c=f.querySelector('input[name="'+k+'"]:checked');o[k]=c?c.value:null}});return o}
 function checklist(s){
  const items=[],yes=v=>v==='yes';
- const hasKey=!!(AIKEY&&ME&&ME.aiKey&&AIKEY.endsWith(ME.aiKey.hint));
+ const hasKey=!!myKey();
  if(s.ai==='manual'){items.push([true,'Using <b>Do it myself</b>. You can switch to an AI anytime by editing your setup.']);return items}
  if(s.ai==='grok'||s.ai==='chatgpt')items.push([false,'<b>'+(s.ai==='grok'?'Grok':'ChatGPT')+' can\'t get into your signed-in eBay Seller Hub</b>, which is where the sales and fees come from. Use Claude with Claude in Chrome for automatic reports, or use Do it myself.']);
  items.push([yes(s.profile),yes(s.profile)?'Chrome profile signed in to your store\'s eBay':'<b>Make a Chrome profile for your store</b> and sign in to its eBay there (the Dropanion course sets one up per store).']);
@@ -400,13 +480,14 @@ function checklist(s){
 function renderSetup(){
  const el=$('#setup');if(!el)return;
  if(!ME||STATIC){el.innerHTML='';el.hidden=true;const sg=document.querySelector('.seg');if(sg&&sg.hidden){sg.hidden=false;setMode('ai1')}return}
- el.hidden=false;const s=ME.setup;const hideModes=!s||SETUP_EDIT;document.querySelector('.seg').hidden=hideModes;['ai1','ai2','self'].forEach(k=>{if(hideModes)$('#m-'+k).hidden=true});if(!hideModes&&[...document.querySelectorAll('.mode')].every(x=>x.hidden)){let m=s.ai==='manual'?'self':'ai2';try{m=localStorage.getItem('dl-mode')||m}catch(e){}setMode(m)}
- if(!s||SETUP_EDIT){el.className='card setup';el.innerHTML=setupForm(s);
+ el.hidden=false;const s=ME.setup;const hideModes=(!s&&!PREFILLED)||SETUP_EDIT;document.querySelector('.seg').hidden=hideModes;['ai1','ai2','self'].forEach(k=>{if(hideModes)$('#m-'+k).hidden=true});if(!hideModes&&[...document.querySelectorAll('.mode')].every(x=>x.hidden)){let m=s.ai==='manual'?'self':'ai2';try{m=localStorage.getItem('dl-mode')||m}catch(e){}setMode(m)}
+ if(!s||SETUP_EDIT){if(el.dataset.for===ME.player&&$('#setup-f'))return; // a refresh mustn't wipe half-filled answers
+  el.dataset.for=ME.player;el.className='card setup';el.innerHTML=setupForm(s);
   const f=$('#setup-f');
   f.addEventListener('change',()=>{const cur=readSetup();SQ.forEach(([k,,,show])=>{const fs=f.querySelector('[data-k="'+k+'"]');if(show)fs.hidden=!show(cur)})});
-  f.onsubmit=async e=>{e.preventDefault();const m=$('#setup-msg');m.className='msg';m.textContent='Saving…';
+  f.onsubmit=async e=>{e.preventDefault();const m=$('#setup-msg'),b=f.querySelector('.go');if(b.disabled)return;b.disabled=true;m.className='msg';m.textContent='Saving…';
    try{const o=readSetup();await api('profile',{setup:o});ME=await api('me');SETUP_EDIT=false;$('#s2-time').value=o.time||'09:00';$('#s2-agent').value=(o.ai==='grok'||o.ai==='chatgpt')?'cloud':'claude';renderSetup();updPrompts();renderKeyboxes();
-    setMode(o.ai==='manual'?'self':'ai2');toast('Setup saved. Your prompts are tailored now.')}catch(err){m.className='msg err';m.textContent=err.message}};
+    setMode(o.ai==='manual'?'self':'ai2');toast('Setup saved. Your prompts are tailored now.')}catch(err){m.className='msg err';m.textContent=err.message}finally{b.disabled=false}};
   const c=$('#setup-cancel');if(c)c.onclick=()=>{SETUP_EDIT=false;renderSetup()};return}
  const items=checklist(s),left=items.filter(i=>i[0]===false).length;
  el.className='card setup done';
@@ -417,10 +498,15 @@ function renderSetup(){
 
 /* ---------- league chat ---------- */
 let CHAT=[],CHAT_AT=0,CHAT_T=null,CHAT_BUSY=false,CHAT_OPEN=false;
-const chatSeen=()=>{try{return +localStorage.getItem('dl-chat-seen')||0}catch(e){return 0}};
-function markChatSeen(){const last=CHAT.length?CHAT[CHAT.length-1].at:0;try{localStorage.setItem('dl-chat-seen',String(last))}catch(e){}renderChatBadge()}
-function renderChatBadge(){const t=$('#chat-btn');if(!t)return;const seen=chatSeen();
- const fresh=CHAT.filter(m=>m.at>seen&&!(ME&&m.pid===ME.player&&!m.system)),n=fresh.length,at=fresh.some(tagsMe);
+const chatSeen=()=>{try{const n=+localStorage.getItem('dl-chat-seen');return isFinite(n)&&n<=Date.now()+864e5?n:0}catch(e){return 0}};
+function markChatSeen(){const last=CHAT.length?CHAT[CHAT.length-1].at:0;try{localStorage.setItem('dl-chat-seen',String(last))}catch(e){}renderChatBadge();chatPill()}
+const chatFresh=()=>{const seen=chatSeen();return CHAT.filter(m=>m.at>seen&&!(ME&&m.pid===ME.player&&!m.system))};
+const chatNear=()=>{const el=$('#chat-list');return el.scrollHeight-el.scrollTop-el.clientHeight<120};
+// Reading older messages: don't jump, show a button instead. New ones stay unread until you get down to them.
+function chatPill(){const b=$('#chat-new');if(b)b.hidden=!(ME&&CHAT_OPEN&&!chatNear()&&chatFresh().length)}
+function chatRead(){if(CHAT_OPEN&&!document.hidden&&chatNear()&&chatFresh().length)markChatSeen();else chatPill()}
+function renderChatBadge(){const t=$('#chat-btn');if(!t)return;
+ const fresh=chatFresh(),n=fresh.length,at=fresh.some(tagsMe);
  let b=t.querySelector('.cbadge');if(!n){if(b)b.remove();return}
  if(!b){b=document.createElement('span');b.className='cbadge';t.appendChild(b)}b.classList.toggle('at',at);b.textContent=at?'@':n>9?'9+':n;b.setAttribute('aria-label',n+' new messages'+(at?', you were tagged':''))}
 /* reactions */
@@ -474,20 +560,20 @@ async function loadChat(){
  if(CHAT_BUSY||STATIC)return;CHAT_BUSY=true;
  try{const r=await fetch('/api/chat?since='+CHAT_AT,{headers:TOKEN?{authorization:'Bearer '+TOKEN}:{}});if(!r.ok)throw 0;const j=await r.json();
   if(j.locked){CHAT=[];CHAT_AT=0;renderChat(true);renderChatBadge();return}
-  if(j.messages.length){let added=false;const byId=new Map(CHAT.map((m,i)=>[m.id,i]));j.messages.forEach(m=>{if(byId.has(m.id))CHAT[byId.get(m.id)]=m;else{CHAT.push(m);added=true}});
+  if(j.messages.length){const byId=new Map(CHAT.map((m,i)=>[m.id,i]));j.messages.forEach(m=>{if(byId.has(m.id))CHAT[byId.get(m.id)]=m;else CHAT.push(m)});
    CHAT.sort((a,b)=>a.at-b.at);CHAT_AT=Math.max(CHAT_AT,...j.messages.map(m=>m.up||m.at));
-   if(CHAT_OPEN){renderChat(added);if(!document.hidden)markChatSeen()}else renderChatBadge()}
+   if(CHAT_OPEN)renderChat();renderChatBadge();chatRead()}
   else if(!$('#chat-list').dataset.ready)renderChat(true);
  if(typeof checkRides==='function')checkRides();
  }catch(e){}finally{CHAT_BUSY=false}}
 // Each check is one Netlify function call (costs credits), so only check while someone's actually looking:
 // every 8s with chat open, every 60s with it closed, never in a background tab or when logged out.
 function chatLoop(){clearTimeout(CHAT_T);if(document.hidden||!ME||STATIC)return;CHAT_T=setTimeout(async()=>{await loadChat();chatLoop()},CHAT_OPEN?8000:60000)}
-document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(CHAT_T);return}if(ME){loadChat();chatLoop()}if(CHAT_OPEN)markChatSeen()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(CHAT_T);return}if(ME){loadChat();chatLoop()}chatRead()});
 const chatTime=ms=>new Date(ms).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 function renderChat(scroll){
  const el=$('#chat-list');if(!el)return;el.dataset.ready=1;
- const near=el.scrollHeight-el.scrollTop-el.clientHeight<120;
+ const near=chatNear(),top=el.getBoundingClientRect().top,keep=near||scroll?null:[...el.querySelectorAll('[data-mid]')].find(x=>x.getBoundingClientRect().bottom>top),keepY=keep&&keep.getBoundingClientRect().top;
  if(!ME){ // visitors see blurred filler, never real messages
   const fill=['Yeah that day was big','No shot you hit that','Watch the board tomorrow','Ok that one was lucky','Night out is on you','Running it back this week'];
   el.innerHTML='<div class="chat-lock"><div class="chat-blur" aria-hidden="true">'+fill.map((t,i)=>'<div class="msg-row'+(i%2?' mine':'')+'"><span class="av-space"></span><div class="bubble"><div class="txt">'+t+'</div></div></div>').join('')+'</div>'
@@ -508,6 +594,8 @@ function renderChat(scroll){
     +(m.text?'<div class="txt">'+chatText(m.text)+'</div>':'')+rxHTML(m)+'</div></div>';prev=m});
   el.innerHTML=html;if(typeof fillCardThumbs==='function')fillCardThumbs(el)}
  if(scroll||near)el.scrollTop=el.scrollHeight;
+ else if(keep){const k=el.querySelector('[data-mid="'+CSS.escape(keep.dataset.mid)+'"]');if(k)el.scrollTop+=k.getBoundingClientRect().top-keepY}
+ chatPill();
  const f=$('#chat-f'),inp=$('#chat-in');
  if(!ME){f.classList.add('locked');inp.disabled=true;inp.placeholder='Log in to chat';}else{f.classList.remove('locked');inp.disabled=false;inp.placeholder='Talk your talk… (@ to tag)'}
  renderReplyBar();
@@ -520,6 +608,7 @@ const toggleChat=()=>CHAT_OPEN?closeChat():openChat();
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&CHAT_OPEN&&!$('#modal').open)closeChat()});
 function setupChat(){
  $('#chat-close').onclick=closeChat;$('#chat-scrim').onclick=closeChat;
+ $('#chat-new').onclick=()=>{const l=$('#chat-list');l.scrollTop=l.scrollHeight;markChatSeen()};
  const f=$('#chat-f'),inp=$('#chat-in');if(!f||f.dataset.on)return;f.dataset.on=1;
  const plus=$('#chat-plus');if(plus)plus.onclick=e=>{e.stopPropagation();if(!ME)return openModal('login');cardMenu()};
  const list=$('#chat-list');
@@ -529,6 +618,7 @@ function setupChat(){
  list.addEventListener('pointerup',e=>{if(e.pointerType==='mouse')return;if(lp){clearTimeout(lp.t);if(lp.fired){lp=null;tap.id=null;return}lp=null}const id=pick(e);if(!id){tap.id=null;return}
   const now=Date.now();if(tap.id===id&&now-tap.t<350&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<30){tap.id=null;e.preventDefault();setReply(id);return}
   tap={id,t:now,x:e.clientX,y:e.clientY}});
+ list.addEventListener('scroll',chatRead,{passive:true});
  list.addEventListener('click',e=>{const c=e.target.closest('[data-rx]');if(c){e.preventDefault();toggleRx(c.dataset.rid,c.dataset.rx);return}
   const q=e.target.closest('[data-jump]');if(q){e.preventDefault();jumpTo(q.dataset.jump)}});
  list.addEventListener('contextmenu',e=>{const id=pick(e);if(!id||!ME)return;e.preventDefault();openRxPick(id,e.clientX,e.clientY)});
@@ -551,7 +641,7 @@ function setupChat(){
  inp.addEventListener('keydown',e=>{if(!ac.hidden&&acList.length){if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();acSel=(acSel+(e.key==='ArrowDown'?1:acList.length-1))%acList.length;acRender();return}
    if(e.key==='Enter'||e.key==='Tab'){e.preventDefault();acInsert(acList[acSel]);return}if(e.key==='Escape'){e.preventDefault();e.stopPropagation();ac.hidden=true;return}}
   if(e.key==='Escape'&&REPLY){e.preventDefault();e.stopPropagation();clearReply()}});
- f.onsubmit=async e=>{e.preventDefault();if(!ME){openModal('login');return}const t=inp.value.trim();if(!t)return;
+ f.onsubmit=async e=>{e.preventDefault();if(!ME){openModal('login');return}const t=inp.value.trim();if(!t||inp.disabled)return;
   inp.disabled=true;try{await api('chat',REPLY?{text:t,reply:REPLY}:{text:t});inp.value='';clearReply();ac.hidden=true;await loadChat();renderChat(true);markChatSeen()}catch(err){toast(err.message)}finally{inp.disabled=false;inp.focus()}};
  f.addEventListener('click',()=>{if(!ME)openModal('login')});
  loadChat();chatLoop();
@@ -560,9 +650,12 @@ function setupChat(){
 /* ---------- AI modes on the Submit tab ---------- */
 const SITE=location.origin+'/';
 let AIKEY=null;try{AIKEY=localStorage.getItem('dl-aikey')}catch(e){}
+if(!/^dl_[\w-]+$/.test(AIKEY||''))AIKEY=null;
+const myKey=()=>AIKEY&&ME&&ME.aiKey&&AIKEY.endsWith(ME.aiKey.hint)?AIKEY:null; // never another player's key left in this browser
+function dropKey(){AIKEY=null;try{localStorage.removeItem('dl-aikey')}catch(e){}}
 const myStores=()=>{const p=meP();return p?p.stores:[]};
 const fillLink=(u,d,key)=>`${SITE}api/report?key=${key}&store=${u}&date=${d}&revenue=REVENUE&costs=COSTS&fees=FEES&refunds=REFUNDS&sales=SALES&listings=LISTINGS`;
-const KEYTXT=()=>AIKEY||'PASTE_YOUR_AI_KEY';
+const KEYTXT=()=>myKey()||'PASTE_YOUR_AI_KEY';
 function defs(){
  const s=(ME&&ME.setup)||{},email=s.email||'my email';
  const other=s.handFulfill==='other'?' Also check Walmart, Target, Home Depot, Lowe\'s and Best Buy order emails, since I sometimes buy substitutes there.':'';
@@ -580,9 +673,9 @@ function defs(){
    Only save a day once every order on it has a cost. If an order is still waiting to be bought, or has no matching email, do NOT guess and do NOT save that day: list those orders (buyer name, item, eBay order number, unshipped or unmatched) for me instead. The day can be saved later.`}
 const RULES=`Rules: only read eBay Seller Hub and my order emails. The only thing you press is the Save button on my own Drop League site (drop-league.netlify.app). Never change a listing, order, price or setting, and never message a buyer. If a number is unclear, tell me instead of guessing. If a site asks you to log in, verify a code or solve a captcha, stop and tell me.`;
 function missingDays(st){
- const from=st.start>D.settings.start?st.start:D.settings.start,last=add(W.today,-1),have=new Set((ROWS[st.username]||[]).map(r=>r.date)),out=[];
+ const from=st.start>D.settings.start?st.start:D.settings.start,last=lastDone(),have=new Set((ROWS[st.username]||[]).map(r=>r.date)),out=[];
  for(let d=from;d<=last;d=add(d,1))if(!have.has(d))out.push(d);return out}
-const fmtDays=ds=>ds.length?(ds.length>6?ds[0]+' through '+ds[ds.length-1]+' ('+ds.length+' days)':ds.join(', ')):'none, up to date';
+const fmtDays=ds=>ds.length?(ds.length>6&&diff(ds[0],ds[ds.length-1])===ds.length-1?ds[0]+' through '+ds[ds.length-1]+' ('+ds.length+' days)':ds.join(', ')):'none, up to date';
 const daysLink=(u,ds)=>`${SITE}?save=${u}&days=`+(ds.length?ds.map(d=>d+',REV,COSTS,FEES,REFUNDS,SALES,LISTINGS').join(';'):'DATE,REV,COSTS,FEES,REFUNDS,SALES,LISTINGS');
 function preflight(sts,cloud){
  const s=(ME&&ME.setup)||{},email=s.email||'my email',names=sts.map(x=>x.username);
@@ -598,8 +691,8 @@ function promptCatchup(which){
  const sts=(which==='all'?myStores():allStores().filter(s=>s.username===which));
  const list=sts.map(s=>({s,ds:missingDays(s)}));
  const todo=list.filter(x=>x.ds.length);
- if(!sts.length)return 'Add a store first.';
- if(!todo.length)return 'You\'re up to date through yesterday ('+nice(add(W.today,-1))+'). Nothing to catch up. Today\'s numbers can go in tomorrow, once the day is over.';
+ if(!sts.length)return NO_STORE;
+ if(!todo.length)return 'You\'re up to date through yesterday ('+nice(lastDone())+'). Nothing to catch up. Today\'s numbers can go in tomorrow, once the day is over.';
  return `Bring my Drop League numbers up to date.
 
 Days to fill in (US Eastern dates; today isn't over yet, so this stops at yesterday):
@@ -611,16 +704,18 @@ Then double-check what's already saved: in the browser where you're logged in to
 
 1. For each day and store, work out:
 ${defs()}
-2. Live listings: open https://www.ebay.com/usr/<eBay username> and read "Search all N items". Use that number for the most recent day you save; use 0 for older days (0 means "unknown" and won't overwrite the count).
-3. Save each store's days: in the browser where Drop League says "Logged in as …" (from check c), open this link with the numbers filled in (plain numbers, no $ or commas; one group per day, separated by ";"):
+2. Live listings: open https://www.ebay.com/usr/<eBay username> and read "Search all N items". Use that number for the most recent day you save; use 0 for older days (0 means "unknown" and keeps the count already saved for that day, if there is one).
+3. Save each store's days: in the browser where Drop League says "Logged in as …" (from check c), open this link with the numbers filled in:
 ${todo.map(x=>'   '+daysLink(x.s.username,x.ds)).join('\n')}
+   Each day is one group of exactly 7 values: date, revenue, costs, fees, refunds, sales, listings. Groups are separated by ";". Write plain numbers with no $ and no commas inside them (1234.56, not 1,234.56). Never add today: a day can only be saved once it's over (US Eastern).
    Replace REV, COSTS, FEES, REFUNDS, SALES and LISTINGS with that day's numbers, and leave out any day you couldn't finish (it stays missing, so it gets picked up next time). A day with no orders is still saved with zeros.
-   A "Review and save" window opens on Drop League with each day and its net profit. Check they match your numbers, then press the "Save" button. It says "Saved ✓" when done. If it shows an error, tell me what it says.
+   A "Review and save" window opens on Drop League with each day and its net profit. Check they match your numbers. If it says a day is already saved with different numbers, don't press Save: tell me both. Otherwise press the "Save" button. It says "Saved ✓" when done. If it shows an error, tell me what it says.
 4. Finish with one line per store and day: the date and net profit (revenue - costs - fees - refunds), or why it was skipped (with the unmatched or unshipped orders).
 
 ${RULES}`}
 function promptDaily(agent,time){
- const sts=myStores(),t=time||'09:00',[h,mi]=t.split(':').map(Number),ampm=(h%12||12)+':'+String(mi).padStart(2,'0')+(h<12?' AM':' PM');
+ const sts=myStores(),t=/^\d\d:\d\d/.test(time||'')?time:'09:00',[h,mi]=t.split(':').map(Number),ampm=(h%12||12)+':'+String(mi).padStart(2,'0')+(h<12?' AM':' PM');
+ if(ME&&!sts.length)return NO_STORE;
  const list=sts.length?sts.map(s=>`- ${s.name} (eBay username: ${s.username}, counts from ${s.start>D.settings.start?s.start:D.settings.start})`).join('\n'):'- (add your stores on the site first)';
  return `${agent==='claude'?'Create a scheduled task that runs every day at '+ampm+' US Eastern time on my computer, using my Chrome (Claude in Chrome), with these instructions:':'Scheduled task: run every day at '+ampm+' US Eastern time.'}
 
@@ -635,31 +730,38 @@ ${preflight(sts,agent!=='claude')}
 2. For each missing day and store, work out:
 ${defs()}
    A day that's skipped because of an unmatched or unshipped order stays missing, so the next run tries it again.
-3. Live listings: open https://www.ebay.com/usr/<eBay username> and read "Search all N items". Use it for the most recent day you save; use 0 for older catch-up days (0 means "unknown", it won't overwrite the count).
-${agent==='claude'?`4. Save each store's days: in the browser where Drop League says "Logged in as …" (from check c), open (plain numbers, no $ or commas; one group per day, separated by ";"):
+3. Live listings: open https://www.ebay.com/usr/<eBay username> and read "Search all N items". Use it for the most recent day you save; use 0 for older catch-up days (0 means "unknown" and keeps the count already saved for that day, if there is one).
+${agent==='claude'?`4. Save each store's days: in the browser where Drop League says "Logged in as …" (from check c), open:
    ${SITE}?save=<eBay username>&days=<YYYY-MM-DD>,<revenue>,<costs>,<fees>,<refunds>,<sales>,<listings>;<next day>,...
-   A "Review and save" window opens with each day and its net profit. Check them, press "Save", and wait for "Saved ✓". A day with no sales is still saved with zeros, so my check-in turns green. Leave out days you couldn't finish.`:`4. Save each store's days by opening (plain numbers, no $ or commas; one group per day, separated by ";"):
+   Each day is one group of exactly 7 values, in that order; groups are separated by ";". Write plain numbers with no $ and no commas inside them (1234.56, not 1,234.56). Never include today: a day can only be saved once it's over (US Eastern).
+   A "Review and save" window opens with each day and its net profit. Check them, press "Save", and wait for "Saved ✓". If it says a day is already saved with different numbers, don't press Save: tell me both. A day with no sales is still saved with zeros, so my check-in turns green. Leave out days you couldn't finish.`:`4. Save each store's days by opening:
    ${SITE}api/report?key=${KEYTXT()}&store=<eBay username>&days=<YYYY-MM-DD>,<revenue>,<costs>,<fees>,<refunds>,<sales>,<listings>;<next day>,...
+   Each day is one group of exactly 7 values, in that order; groups are separated by ";". Write plain numbers with no $ and no commas inside them (1234.56, not 1,234.56). Never include today: a day can only be saved once it's over (US Eastern).
    It answers {"ok": true, ...} when saved. A day with no sales is still saved with zeros, so my check-in turns green. Leave out days you couldn't finish.`}
 5. Finish with one line per store and day: the date and net profit (revenue - costs - fees - refunds), or why it was skipped (unmatched orders listed) or the error if saving failed.
 
 ${RULES}`}
 function keyboxHTML(){
  if(!ME)return '<span><b>Log in first.</b> Your AI key is tied to your account.</span><button class="pill" type="button" data-open="login">Log in</button>';
- if(AIKEY&&ME.aiKey&&AIKEY.endsWith(ME.aiKey.hint))return '<span>🔑 Your AI key (ending <b>'+esc(ME.aiKey.hint)+'</b>) is in the prompt below. It can only send reports for your stores.</span><button class="lnk" type="button" data-newkey>Make a new key</button>';
- if(ME.aiKey)return '<span>🔑 You made an AI key (ending <b>'+esc(ME.aiKey.hint)+'</b>) on another device. Make a new one here to fill in the prompt. The old one stops working.</span><button class="pill" type="button" data-newkey>Make new key</button>';
- return '<span>🔑 Make your AI key so the AI can save numbers without logging in. It only works for sending your reports.</span><button class="pill" type="button" data-newkey>Make AI key</button>'}
+ const can='It can save numbers only for your own stores, and it can read the whole league\'s numbers. Keep it private.',rev='<button class="lnk" type="button" data-revoke>Revoke</button>';
+ if(myKey())return '<span>🔑 Your AI key (ending <b>'+esc(ME.aiKey.hint)+'</b>) is filled in on the "Grok or another cloud agent" prompt. '+can+'</span><span class="btns"><button class="lnk" type="button" data-newkey>Make a new key</button> '+rev+'</span>';
+ if(ME.aiKey)return '<span>🔑 You have an AI key (ending <b>'+esc(ME.aiKey.hint)+'</b>), but this browser doesn\'t know it. To fill it in on the prompt, make a new one here; the old one stops working. '+can+'</span><span class="btns"><button class="pill" type="button" data-newkey>Make a new key</button> '+rev+'</span>';
+ return '<span>🔑 Make an AI key so a bot can save your numbers without logging in. '+can+'</span><button class="pill" type="button" data-newkey>Make AI key</button>'}
 function renderKeyboxes(){
- document.querySelectorAll('[data-keybox]').forEach(el=>{el.innerHTML=keyboxHTML();el.classList.toggle('ok',!!(AIKEY&&ME&&ME.aiKey&&AIKEY.endsWith(ME.aiKey.hint)))
+ document.querySelectorAll('[data-keybox]').forEach(el=>{el.innerHTML=keyboxHTML();el.classList.toggle('ok',!!myKey());
   el.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openModal(b.dataset.open));
-  el.querySelectorAll('[data-newkey]').forEach(b=>b.onclick=async()=>{
-   if(ME.aiKey&&!b.dataset.sure){b.dataset.sure=1;b.textContent='Old key stops working. Sure?';return}
-   try{const j=await api('aikey',{});AIKEY=j.key;try{localStorage.setItem('dl-aikey',j.key)}catch(e){}ME=await api('me');renderKeyboxes();renderSetup();updPrompts();toast('AI key made. It\'s in the prompts now.')}catch(e){toast(e.message)}})});
+  el.querySelectorAll('[data-newkey],[data-revoke]').forEach(b=>b.onclick=async()=>{const rv='revoke' in b.dataset;if(b.disabled||Date.now()-(b.dataset.sure||0)<600)return;
+   if(ME.aiKey&&!b.dataset.sure){b.dataset.sure=Date.now();b.textContent=rv?'Bots using it stop working. Sure?':'Old key stops working. Sure?';return}
+   const all=el.querySelectorAll('button');all.forEach(x=>x.disabled=true);
+   try{const j=await api('aikey',rv?{revoke:true}:{});if(rv)dropKey();else{AIKEY=j.key;try{localStorage.setItem('dl-aikey',j.key)}catch(e){}}
+    ME.aiKey=rv?null:{hint:j.key.slice(-4)};renderKeyboxes();renderSetup();updPrompts();toast(rv?'AI key revoked. It doesn\'t work anymore.':'AI key made. It\'s in the cloud agent prompt now.')}
+   catch(e){toast(e.message);all.forEach(x=>x.disabled=false)}})});
 }
 let updPrompts=()=>{};
 function renderGaps(){const el=$('#a-gaps');if(!el)return;const sts=myStores();
- if(!ME||!sts.length){el.innerHTML='';return}
- el.innerHTML=sts.map(s=>{const ds=missingDays(s);return '<div class="gap'+(ds.length?'':' ok')+'"><b>'+esc(s.name)+'</b><span>'+(ds.length?plural(ds.length,'day')+' missing · '+(ds.length>1?nice(ds[0])+' – '+nice(ds[ds.length-1]):nice(ds[0])):'Up to date through '+nice(add(W.today,-1)))+'</span></div>'}).join('')}
+ if(!ME){el.innerHTML='';return}
+ if(!sts.length){el.innerHTML='<div class="gap"><b>Add a store first</b><span>The prompts need one. <button class="lnk" type="button" id="gap-add">Add a store</button></span></div>';$('#gap-add').onclick=()=>{setMode('self');$('#s-name').focus()};return}
+ el.innerHTML=sts.map(s=>{const ds=missingDays(s);return '<div class="gap'+(ds.length?'':' ok')+'"><b>'+esc(s.name)+'</b><span>'+(ds.length?plural(ds.length,'day')+' missing · '+(ds.length>1?nice(ds[0])+' – '+nice(ds[ds.length-1]):nice(ds[0])):'Up to date through '+nice(lastDone()))+'</span></div>'}).join('')}
 function setupAI(){
  if(ME&&ME.setup){$('#s2-time').value=ME.setup.time||'09:00';$('#s2-agent').value=(ME.setup.ai==='grok'||ME.setup.ai==='chatgpt')?'cloud':'claude'}
  updPrompts=()=>{$('#a-prompt').value=promptCatchup($('#a-store').value||'all');renderGaps();
@@ -667,10 +769,10 @@ function setupAI(){
   const n=$('#s2-note');n.className='agentnote'+(ag==='cloud'?' warn':'');
   n.innerHTML=ag==='claude'?'<b>Best option.</b> Paste this into the Claude desktop app on your computer. It runs on schedule using Claude in Chrome in your store\'s Chrome profile (for eBay) and your Gmail connector (for Amazon costs). Your computer needs to be awake; a missed day gets caught up on the next run.'
    :'<b>Heads up:</b> cloud agents (like Grok\'s scheduled tasks) run on their own servers, not in your browser, so they can\'t get into your signed-in eBay Seller Hub, which is where sales and fees come from. This prompt saves with your AI key (make one in "For other bots: AI key" below), so saving works from anywhere, but the eBay step usually won\'t. Use the Claude option for hands-off reports. Never share this prompt: it contains your key.';
-  $('#a-msg').textContent='';$('#s2-msg').textContent=''};
- ['#a-store','#s2-agent','#s2-time'].forEach(i=>$(i).addEventListener('input',updPrompts));$('#a-store').onchange=updPrompts;$('#s2-agent').onchange=updPrompts;
- const copy=(ta,msg)=>async()=>{const t=$(ta);try{await navigator.clipboard.writeText(t.value)}catch(e){t.select();document.execCommand('copy')}
-  $(msg).className='msg';$(msg).textContent='Copied. Paste it into Claude.'};
+  $('#a-copy').disabled=$('#s2-copy').disabled=!!ME&&!myStores().length;$('#a-msg').textContent='';$('#s2-msg').textContent=''};
+ ['#a-store','#s2-agent','#s2-time'].forEach(i=>$(i).oninput=$(i).onchange=updPrompts);
+ const copy=(ta,msg)=>async()=>{updPrompts();const t=$(ta);try{await navigator.clipboard.writeText(t.value)}catch(e){t.select();document.execCommand('copy')}
+  $(msg).className='msg';$(msg).textContent='Copied. Paste it into '+(ta==='#s2-prompt'&&$('#s2-agent').value==='cloud'?'your AI.':'Claude.')};
  $('#a-copy').onclick=copy('#a-prompt','#a-msg');$('#s2-copy').onclick=copy('#s2-prompt','#s2-msg');
  document.querySelectorAll('.seg [data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
  let m=ME&&ME.setup?(ME.setup.ai==='manual'?'self':'ai2'):'ai1';try{m=localStorage.getItem('dl-mode')||m}catch(e){}
@@ -680,50 +782,66 @@ function setupAI(){
 function setMode(m){if(!['ai1','ai2','self'].includes(m))m='ai1';
  document.querySelectorAll('.seg [data-mode]').forEach(b=>b.setAttribute('aria-selected',b.dataset.mode===m));
  ['ai1','ai2','self'].forEach(k=>$('#m-'+k).hidden=k!==m);try{localStorage.setItem('dl-mode',m)}catch(e){}}
-function saveFromLink(){
- const q=new URLSearchParams(location.search),u=(q.get('save')||'').toLowerCase(),raw=q.get('days');if(!u||!raw)return;
- const st=allStores().find(s=>s.username===u),dlg=$('#modal');
- const rows=[];let bad='';
- raw.split(';').map(x=>x.trim()).filter(Boolean).forEach((x,i)=>{const v=x.split(',').map(y=>y.trim().replace(/[$]/g,''));const r={date:v[0]};
-  COLS.slice(1).forEach((c,k)=>{const n=v[k+1]===undefined||v[k+1]===''?0:Number(v[k+1]);if(!isFinite(n)||n<0)bad=bad||('Day '+(i+1)+': '+c+' isn\'t a number ("'+v[k+1]+'").');r[c]=n});
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(r.date||''))bad=bad||('Day '+(i+1)+': the date "'+r.date+'" should look like 2026-12-05.');
-  r.profit=r.revenue-r.costs-r.fees-r.refunds;rows.push(r)});
- const clear=()=>{q.delete('save');q.delete('days');history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+location.hash)};
- const total=rows.reduce((t,r)=>t+r.profit,0);
- const body=!st?'<p class="msg err">"'+esc(u)+'" isn\'t a store in the league.</p>':bad?'<p class="msg err">'+esc(bad)+'</p>':
-  '<p class="sub2">'+esc(st.name)+' · '+plural(rows.length,'day')+'. Check the numbers, then save.</p><div class="tw"><table class="days"><thead><tr><th>Day</th><th>Revenue</th><th>Costs</th><th>Fees</th><th>Refunds</th><th>Sales</th><th>Profit</th></tr></thead><tbody>'
-  +rows.map(r=>'<tr><td>'+nice(r.date)+'</td><td>'+usd(r.revenue)+'</td><td>'+usd(r.costs)+'</td><td>'+usd(r.fees)+'</td><td>'+usd(r.refunds)+'</td><td>'+r.sales+'</td><td class="'+(r.profit<0?'neg':'')+'"><b>'+usd(r.profit)+'</b></td></tr>').join('')
-  +'</tbody></table></div><p style="margin:4px 0 0;font-weight:800">Net profit: '+usd(total)+'</p>';
- const can=st&&!bad;
- dlg.innerHTML='<div class="mform"><div class="mhead"><h3>Review and save</h3><button class="x" type="button" aria-label="Close">×</button></div><div class="mbody">'+body+'</div><div class="msg" id="m-msg" role="status"></div>'
-  +'<div class="mfoot">'+(can?(ME?'<button class="go" type="button" id="rs-save">Save '+plural(rows.length,'day')+'</button><span class="note">Saving as '+esc(meP()?meP().name:'you')+'</span>':'<button class="go" type="button" data-open="login">Log in to save</button><span class="note">You need to be logged in on this browser.</span>'):'')+'</div></div>';
- dlg.querySelector('.x').onclick=()=>{clear();closeModal()};
- dlg.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{const after=MODALS.login.run;MODALS.login.run=async()=>{await after();MODALS.login.run=after;saveFromLink()};openModal('login')});
- const sv=$('#rs-save');if(sv)sv.onclick=async()=>{sv.disabled=true;modalMsg('Saving…');
-  try{const j2=await api('report',{store:u,rows:rows.map(r=>Object.fromEntries(COLS.map(c=>[c,r[c]])))});clear();
-   modalMsg('Saved ✓ '+plural(j2.days,'day')+' for '+j2.store+(j2.replaced?' ('+j2.replaced+' corrected)':'')+' · net profit '+usd(j2.profit)+'.');sv.remove();await reload()}
-  catch(err){modalMsg(err.message,true);sv.disabled=false}};
+function clearParam(...ks){const q=new URLSearchParams(location.search);if(!ks.some(k=>q.has(k)))return;ks.forEach(k=>q.delete(k));
+ history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+location.hash)}
+// /?save=<store>&days=… : the link stays in the address bar until it's saved or closed, so a log-in on the way brings the review back.
+let RS_BUSY=false;
+function saveFromLink(note){
+ const q=new URLSearchParams(location.search),u=(q.get('save')||'').trim().toLowerCase(),raw=q.get('days');if(!u||!raw)return false;
+ const st=ME?storeOf(u):undefined,dlg=$('#modal'),own=st&&Object.keys(D.players).find(k=>(D.players[k].stores||[]).includes(st));
+ const rows=checkRows(raw.split(';').map(x=>x.trim()).filter(Boolean).map((x,i)=>{const v=x.split(',').map(y=>y.trim()),r={at:'Day '+(i+1)};COLS.forEach((c,k)=>r[c]=v[k]);
+  if(v.length!==7)r.err='has '+plural(v.length,'value')+' instead of 7 ('+x.slice(0,80)+'). It needs date,revenue,costs,fees,refunds,sales,listings, with no commas inside numbers (1234.56, not 1,234.56).';
+  return r}),st);
+ const bad=rows.filter(r=>r.errs.length).length,rpl=rows.filter(r=>r.old&&!r.same).length,same=rows.filter(r=>r.same).length;
+ const stop=!rows.length?'This link has no days in it.':!ME?'':!st?(myStores().length?'"'+u+'" isn\'t a store in the league.':'"'+u+'" isn\'t a store in the league. '+NO_STORE)
+  :own!==ME.player&&!ME.admin?st.name+' belongs to '+D.players[own].name+'. You\'re logged in as '+(meP()||{}).name+', and you can only save your own stores.':'';
+ const body=(stop?'<p class="msg err">'+esc(stop)+'</p>':'')+(rows.length?'<p class="sub2">'+esc(st?st.name:u)+' · '+plural(rows.length,'day')+'. '
+   +(bad?'<b class="neg">'+(bad===1?'One day has':bad+' days have')+' a problem, so nothing can be saved. Fix the link and open it again.</b>':rpl?'<b class="warn">'+(rpl===1?'One day replaces':rpl+' days replace')+' numbers that are already saved.</b> Check them, then save.':same===rows.length?'Already saved with these exact numbers.':'Check the numbers, then save.')+'</p>'
+  +rowsTable(rows)+(bad?'':'<p style="margin:4px 0 0;font-weight:800">Net profit: '+usd(toCents(rows.reduce((t,r)=>t+r.profit,0)))+'</p>'):'');
+ const label='Save '+plural(rows.length,'day');
+ dlg.innerHTML='<div class="mform"><div class="mhead"><h3>Review and save</h3><button class="x" type="button" aria-label="Close">×</button></div><div class="mbody">'+body+'</div><div class="msg'+(note?' err':'')+'" id="m-msg" role="status">'+esc(note||'')+'</div>'
+  +'<div class="mfoot">'+(stop||bad?(rows.length?'<button class="go" type="button" id="rs-save" disabled>'+label+'</button>':''):ME?'<button class="go" type="button" id="rs-save">'+label+'</button><span class="note">Saving as '+esc(meP()?meP().name:'you')+'</span>'
+   :'<button class="go" type="button" id="rs-login">Log in to save</button><span class="note">You need to be logged in on this browser. This review comes back after you log in.</span>')+'</div></div>';
+ MCLOSE=()=>{if(!RS_BUSY)clearParam('save','days')};
+ dlg.querySelector('.x').onclick=dismissModal;
+ const lg=$('#rs-login');if(lg)lg.onclick=()=>{openModal('login');MCLOSE=()=>saveFromLink()};
+ const sv=$('#rs-save');if(sv)sv.onclick=async()=>{if(sv.disabled)return;sv.disabled=RS_BUSY=true;modalMsg('Saving…');const here=()=>dlg.open&&sv.isConnected;
+  let j;try{j=await api('report',{store:u,rows:rows.map(rowData)})}
+  catch(err){RS_BUSY=false;if(!TOKEN&&here()){saveFromLink('You were logged out, so this isn\'t saved yet. Log in and it comes right back.');return}
+   if(here())modalMsg(err.message,true);else toast('Not saved. '+err.message);sv.disabled=false;return}
+  RS_BUSY=false;clearParam('save','days');const t=savedText(j,rows);if(here())modalMsg(t);else toast(t);sv.remove();
+  if(!await softReload()&&dlg.open&&$('#m-msg'))modalMsg(t+NO_REFRESH)};
  if(!dlg.open)dlg.showModal();
+ return true;
 }
 function prefillFromLink(){
- const q=new URLSearchParams(location.search).get('report');if(!q)return;
- const v=q.split(',').map(x=>x.trim().replace(/[$]/g,'')),m=$('#d-msg');
- const [u,d,...nums]=v;
- if(!allStores().some(s=>s.username===u)){m.className='msg err';m.textContent='The link names a store that isn\'t in the league: '+u;return}
- location.hash='#submit';
- $('#d-store').value=u;$('#d-store').dispatchEvent(new Event('change'));
- if(/^\d{4}-\d{2}-\d{2}$/.test(d||''))$('#d-date').value=d;
- ['revenue','costs','fees','refunds','sales','listings'].forEach((c,i)=>{if(nums[i]!==undefined&&nums[i]!==''){const el=$('#d-'+c);el.value=nums[i];el.classList.add('filled')}});
+ const q=new URLSearchParams(location.search).get('report');if(!q||PREFILLED)return;
+ const v=q.split(',').map(x=>x.trim()),m=$('#d-msg');
+ const u=v[0].toLowerCase(),d=v[1],nums=v.slice(2);
+ if(!ME){m.className='msg err';m.textContent='Log in and the numbers from your link get filled in.';return}
+ PREFILLED=true;m.className='msg err';setMode('self');location.hash='#submit';
+ if(!allStores().some(s=>s.username===u)){m.textContent=myStores().length?'The link names a store that isn\'t in the league: '+u:NO_STORE;return}
+ if(nums.length>6){m.textContent='The link has too many values, so nothing was filled in. Write numbers without commas: 1234.56, not 1,234.56.';return}
+ $('#d-store').value=u;
+ $('#d-date').value=isDay(d)?d:'';
+ COLS.slice(1).forEach((c,i)=>{if(nums[i]!==undefined&&nums[i]!==''){const el=$('#d-'+c);el.value=nums[i];el.classList.add('filled')}});
  $('#d-revenue').dispatchEvent(new Event('input'));
- m.className='msg';m.textContent='Filled in from your link. Check the numbers, then press Send report.';
+ if(isDay(d)){m.className='msg';m.textContent='Filled in from your link. Check the numbers, then press Send report.'}
+ else m.textContent='Filled in from your link, but its date "'+(d||'')+'" isn\'t a real day like 2026-12-05. Pick the day.';
  setTimeout(()=>$('#fday').scrollIntoView({behavior:'smooth',block:'center'}),300);
 }
-function send(title,u,rows,m){
- if(!TOKEN){m.className='msg err';m.textContent='Log in first.';openModal('login');return}
- m.className='msg';m.textContent='Saving…';
- api('report',{store:u,rows:rows.map(r=>Object.fromEntries(COLS.map(c=>[c,r[c]])))}).then(j=>{
-  m.className='msg';m.textContent='Saved ✓ '+plural(j.days,'day')+' for '+j.store+(j.replaced?' ('+j.replaced+' corrected)':'')+' · net profit '+usd(j.profit)+'. The scoreboard is updated.';
-  document.querySelectorAll('.filled').forEach(e=>e.classList.remove('filled'));reload()}).catch(err=>{m.className='msg err';m.textContent=err.message})}
+const NO_REFRESH=' The page couldn\'t refresh, so reload it to see the change.';
+const softReload=()=>reload().then(v=>v!==false,()=>false); // a failed refresh must not look like a failed save
+const savedText=(j,rows)=>j.unchanged||rows.every(r=>r.same)?'Saved ✓ These exact numbers were already saved for '+j.store+', so nothing changed.'
+ :'Saved ✓ '+plural(j.days,'day')+' for '+j.store+(j.replaced?' ('+j.replaced+' corrected)':'')+' · net profit '+usd(j.profit)+'.';
+async function sendRows(u,rows,m,done){
+ m.className='msg';m.textContent='Saving…';let j;
+ try{j=await api('report',{store:u,rows:rows.map(rowData)})}
+ catch(err){m.className='msg err';m.textContent=err.message;
+  if(!TOKEN){m.textContent='You were logged out, so this isn\'t saved yet. Log in and send it again; your numbers are still here.';openModal('login')}
+  return false}
+ done();const t=savedText(j,rows);m.className='msg';m.textContent=t;
+ m.textContent=t+(await softReload()?' The scoreboard is updated.':NO_REFRESH);return true}
 
 /* tabs */
 function route(){let h=location.hash;
@@ -750,13 +868,15 @@ const meP=()=>ME&&PL.find(p=>p.id===ME.player);
 
 async function restoreSession(){
  try{TOKEN=localStorage.getItem('dl-token')}catch(e){TOKEN=null}
+ if(!/^[\w.-]+$/.test(TOKEN||''))TOKEN=null; // damaged storage: act logged out instead of failing every request
  if(!TOKEN||STATIC){ME=null;return}
  try{ME=await api('me');setCookie(TOKEN)}catch(e){ME=null}
 }
 function setCookie(t){document.cookie='dl_s='+(t?encodeURIComponent(t)+'; max-age='+120*864e2:'; max-age=0')+'; path=/api; secure; samesite=lax'}
 function saveSession(j){TOKEN=j.token;setCookie(TOKEN);try{localStorage.setItem('dl-token',j.token);localStorage.removeItem('dl-key')}catch(e){}}
-function logout(expired){TOKEN=null;ME=null;setCookie(null);try{localStorage.removeItem('dl-token')}catch(e){}
- formsReady=false;CHAT=[];CHAT_AT=0;if(D)reload().catch(()=>{});
+function logout(expired){TOKEN=null;ME=null;setCookie(null);try{localStorage.removeItem('dl-token')}catch(e){}dropKey();
+ ADM_NOTE='';SETUP_EDIT=false;REPLY=null;if(!expired){$('#fday').reset();$('#c-file').value='';$('#c-go').disabled=true;for(const i of ['#d-msg','#c-msg','#s-msg'])$(i).textContent=''}
+ formsReady=PREFILLED=false;CHAT=[];CHAT_AT=0;if(D)reload().catch(()=>{});
  if(expired)toast('You were logged out. Log in again.')}
 function toast(t){let el=$('#toast');if(!el){el=document.createElement('div');el.id='toast';el.setAttribute('role','status');document.body.appendChild(el)}
  el.textContent=t;el.classList.add('on');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('on'),3200)}
@@ -777,6 +897,7 @@ function renderAcct(){
 }
 function closeMenu(){const m=$('#me-menu');if(m){m.hidden=true;$('#me-btn').setAttribute('aria-expanded','false')}}
 document.addEventListener('click',e=>{if(!e.target.closest('#acct'))closeMenu()});
+document.addEventListener('keydown',e=>{const m=$('#me-menu');if(e.key!=='Escape'||!m||m.hidden||$('#modal').open)return;e.stopPropagation();closeMenu();$('#me-btn').focus()},true);
 
 function renderMe(){
  const el=$('#me');if(!el)return;
@@ -809,41 +930,43 @@ const MODALS={
   +field('m-user','Username','text','autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="24"')+field('m-pass','Password (8+ characters)','password','autocomplete="new-password"')+field('m-pass2','Password again','password','autocomplete="new-password"'),go:'Create login',
   run:async()=>{if($('#m-pass').value!==$('#m-pass2').value)throw new Error('The passwords don\'t match.');
    const j=await api('claim',{key:SETUP,username:$('#m-user').value,password:$('#m-pass').value});saveSession(j);SETUP=null;
-   const rival=PL.filter(p=>p.id!==j.player).sort((x,y)=>y.net-x.net)[0];await afterLogin('You\'re in, '+j.name+'. Add a photo and bio'+(rival?' so '+rival.name+' knows who they\'re up against.':'.'));openModal('edit')}},
- edit:{title:'Edit profile',body:()=>{const p=meP()||{pr:{}};return '<div class="photo-row">'+face(p,'big-face')+'<div><label class="pill" for="m-photo" tabindex="0">'+(p.pr.photo?'Change photo':'Add a photo')+'</label><input id="m-photo" type="file" accept="image/*" hidden>'
+   const rival=PL.filter(p=>p.id!==j.player).sort((x,y)=>y.net-x.net)[0];await afterLogin('You\'re in, '+j.name+'. Add a photo and bio'+(rival?' so '+rival.name+' knows who they\'re up against.':'.'));if(!$('#modal').open)openModal('edit')}},
+ edit:{title:'Edit profile',body:()=>{const p=meP()||{pr:{}};return '<div class="photo-row">'+face(p,'big-face')+'<div><button class="pill" type="button" id="m-pick">'+(p.pr.photo?'Change photo':'Add a photo')+'</button><input id="m-photo" type="file" accept="image/*" hidden>'
   +(p.pr.photo?' <button class="lnk" type="button" id="m-nophoto">Remove</button>':'')+'<p class="note" style="margin:6px 0 0">Shows on your profile and in the menu.</p></div></div>'
   +field('m-name','Display name','text','maxlength="30" value="'+esc(p.name||'')+'"')
   +'<div><label for="m-bio">Bio</label><textarea id="m-bio" rows="3" maxlength="280" placeholder="Where you\'re at, your niche, your goal…">'+esc(p.pr.bio||'')+'</textarea></div>'
   +field('m-trash','Trash talk (shows on the scoreboard)','text','maxlength="80" placeholder="Enjoy second place." value="'+esc(p.pr.trash||'')+'"')},go:'Save',
-  init:()=>{const f=$('#m-photo');f.onchange=async()=>{const file=f.files[0];if(!file)return;try{PHOTO=await shrink(file);const im=document.querySelector('#modal .big-face');
+  init:()=>{const f=$('#m-photo');$('#m-pick').onclick=()=>f.click();f.onchange=async()=>{const file=f.files[0];if(!file)return;try{PHOTO=await shrink(file);const im=document.querySelector('#modal .big-face');
     const img=document.createElement('img');img.className='big-face';img.src=PHOTO;im.replaceWith(img)}catch(e){modalMsg('Couldn\'t read that image.',true)}};
    const np=$('#m-nophoto');if(np)np.onclick=()=>{PHOTO='remove';np.textContent='Photo will be removed';np.disabled=true}},
   run:async()=>{const b={name:$('#m-name').value,bio:$('#m-bio').value,trash:$('#m-trash').value};
    if(PHOTO==='remove')b.removePhoto=true;else if(PHOTO)b.photo=PHOTO;
-   await api('profile',b);PHOTO=null;closeModal();await reload();toast('Profile saved.')}},
+   await api('profile',b);PHOTO=null;closeModal();toast('Profile saved.'+(await softReload()?'':NO_REFRESH))}},
  password:{title:'Change password',body:()=>field('m-old','Current password','password','autocomplete="current-password"')+field('m-pass','New password (8+ characters)','password','autocomplete="new-password"')+field('m-pass2','New password again','password','autocomplete="new-password"'),go:'Change password',
   run:async()=>{if($('#m-pass').value!==$('#m-pass2').value)throw new Error('The new passwords don\'t match.');
    const j=await api('password',{old:$('#m-old').value,new:$('#m-pass').value});saveSession(j);closeModal();toast('Password changed. Other devices are logged out.')}}
 };
-let SETUP=null,PHOTO=null;
+let SETUP=null,PHOTO=null,MCLOSE=null; // MCLOSE: what closing the open window with X or Esc also does
 function openModal(kind){
  const M=MODALS[kind],dlg=$('#modal');if(!M||!dlg)return;
  if((kind==='edit'||kind==='password')&&!ME)return openModal('login');
- PHOTO=null;
+ PHOTO=null;MCLOSE=null;
  dlg.innerHTML='<form method="dialog" class="mform" novalidate><div class="mhead"><h3>'+M.title+'</h3><button class="x" type="button" aria-label="Close">×</button></div>'
   +'<div class="mbody">'+M.body()+'</div><div class="msg" id="m-msg" role="status"></div>'
   +'<div class="mfoot"><button class="go" type="submit">'+M.go+'</button>'+(M.foot?'<span class="note">'+M.foot+'</span>':'')+'</div></form>';
- dlg.querySelector('.x').onclick=closeModal;
+ dlg.querySelector('.x').onclick=dismissModal;
  dlg.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openModal(b.dataset.open));
- dlg.querySelector('form').onsubmit=async e=>{e.preventDefault();const btn=dlg.querySelector('.go');btn.disabled=true;modalMsg('Working…');
+ dlg.querySelector('form').onsubmit=async e=>{e.preventDefault();const btn=dlg.querySelector('.go');if(btn.disabled)return;btn.disabled=true;modalMsg('Working…');
   try{await M.run()}catch(err){modalMsg(err.message||'Something went wrong.',true)}finally{btn.disabled=false}};
  if(M.init)M.init();
  if(!dlg.open)dlg.showModal();
  const first=dlg.querySelector('input:not([type=hidden]):not([hidden]),textarea');if(first)first.focus();
 }
-function closeModal(){const d=$('#modal');if(d&&d.open)d.close()}
+function closeModal(){MCLOSE=null;const d=$('#modal');if(d&&d.open)d.close()}
+function dismissModal(){const f=MCLOSE;closeModal();if(f)f()}
+$('#modal').addEventListener('cancel',e=>{if(e.target!==e.currentTarget)return;const f=MCLOSE;MCLOSE=null;if(f)setTimeout(f,0)}); // Esc = X
 function modalMsg(t,err){const m=$('#m-msg');if(m){m.className='msg'+(err?' err':'');m.textContent=t}}
-async function afterLogin(msg){ME=await api('me');formsReady=false;closeModal();await reload();toast(msg)}
+async function afterLogin(msg){ME=await api('me');formsReady=false;closeModal();const ok=await softReload();toast(msg+(ok?'':NO_REFRESH));if(ok)saveFromLink()}
 function shrink(file){return new Promise((res,rej)=>{const img=new Image(),url=URL.createObjectURL(file);
  img.onload=()=>{const s=Math.min(1,512/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);
   c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',0.85))};img.onerror=rej;img.src=url})}
@@ -874,7 +997,7 @@ async function renderProfile(){
  const mylog=LOG.filter(r=>r.byId===p.id||(!r.byId&&p.stores.some(s=>s.username===r.store))).slice(0,8);
  el.innerHTML='<a class="back" href="#scoreboard">← Scoreboard</a>'
  +'<div class="card prof" style="--pc:'+p.color+'"><div class="ptop">'+face(p,'big-face')+(p.art?'<img class="pf-art" src="'+esc(p.art)+'" alt="">':'')
- +'<div class="pinfo"><div class="h" style="color:'+p.color+'">'+esc(p.name)+'</div>'+(p.pr.username?'<div class="note">@'+esc(p.pr.username)+(p.pr.joined?' · joined '+niceY(p.pr.joined):'')+'</div>':'<div class="note">No login yet</div>')
+ +'<div class="pinfo"><div class="h" style="color:'+p.color+'">'+esc(p.name)+'</div>'+(p.pr.username?'<div class="note">@'+esc(p.pr.username)+(p.pr.joined?' · joined '+niceY(p.pr.joined):'')+'</div>':LOCKED()?'':'<div class="note">No login yet</div>')
  +(p.pr.bio?'<p class="bio">'+linkify(p.pr.bio)+'</p>':(mine?'<p class="bio note">No bio yet.</p>':''))
  +(p.pr.trash?'<div class="trash">“'+esc(p.pr.trash)+'”</div>':'')
  +'<div class="btns">'+(mine?'<button class="pill" type="button" data-open="edit">Edit profile</button><button class="pill ghost" type="button" data-open="password">Change password</button>':'')+'<button class="pill ghost shr2" type="button" data-share="player" data-pid="'+p.id+'">'+SHARE_IC+' Player card</button>'+(p.finish?'<button class="pill ghost shr2" type="button" data-share="projection" data-pid="'+p.id+'">'+SHARE_IC+' Projection</button>':'')+'</div>'+'</div></div>'
@@ -892,20 +1015,25 @@ async function renderProfile(){
  if(mine&&ME.admin)renderAdmin();
  tipify();
 }
+let ADM_NOTE=''; // stays put when the page refreshes under it
 async function renderAdmin(){
  const el=$('#adm');if(!el)return;
  let pend=[];try{pend=(await api('admin/pending')).pending}catch(e){el.textContent=e.message;return}
+ if(!el.isConnected)return; // the page was redrawn meanwhile
  el.innerHTML='<h3 class="h3">Sign-up requests</h3>'+(pend.length?pend.map(p=>'<div class="req"><div><b>'+esc(p.name)+'</b> <span class="note">@'+esc(p.username)+'</span><div class="note">'+[p.ebay?'eBay: '+esc(p.ebay):'no store yet',p.day1?'Day 1 '+nice(p.day1):'',p.contact?esc(p.contact):''].filter(Boolean).join(' · ')+'</div></div>'
   +'<span class="btns">'+(()=>{const free=PL.filter(x=>!x.pr.username);if(!free.length)return '';const guess=free.find(x=>x.name.toLowerCase()===String(p.name).toLowerCase()||x.realName.toLowerCase()===String(p.name).toLowerCase());
    return '<label class="sr" for="as-'+esc(p.username)+'">Join as</label><select class="joinas" id="as-'+esc(p.username)+'" data-as="'+esc(p.username)+'"><option value="">New player</option>'+free.map(x=>'<option value="'+x.id+'"'+(guess&&guess.id===x.id?' selected':'')+'>'+esc(x.name)+' (existing, no login yet)</option>').join('')+'</select>'})()+'<button class="pill" type="button" data-ok="'+esc(p.username)+'">Approve</button><button class="pill ghost" type="button" data-no="'+esc(p.username)+'">Decline</button></span></div>').join(''):'<p class="note">None waiting.</p>')
   +'<h3 class="h3">Logins</h3>'+PL.map(p=>'<div class="req"><div>'+plink(p)+' <span class="note">'+(p.pr.username?'@'+esc(p.pr.username):'no login yet')+'</span></div><span class="btns"><button class="pill ghost" type="button" data-reset="'+p.id+'">'+(p.pr.username?'Password reset link':'Setup link')+'</button></span></div>').join('')
   +'<div class="msg" id="adm-msg" role="status"></div>';
- const msg=(t,err)=>{const m=$('#adm-msg');m.className='msg'+(err?' err':'');m.innerHTML=t};
- el.querySelectorAll('[data-ok]').forEach(b=>b.onclick=async()=>{const sel=el.querySelector('[data-as="'+b.dataset.ok+'"]');try{const j=await api('admin/approve',{username:b.dataset.ok,player:sel&&sel.value||undefined});toast(j.name+(j.linked?' is logged in now.':' is in the league.'));await reload();renderProfile()}catch(e){msg(esc(e.message),true)}});
- el.querySelectorAll('[data-no]').forEach(b=>b.onclick=async()=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Sure?';return}try{await api('admin/decline',{username:b.dataset.no});renderAdmin()}catch(e){msg(esc(e.message),true)}});
- el.querySelectorAll('[data-reset]').forEach(b=>b.onclick=async()=>{try{const j=await api('admin/reset',{player:b.dataset.reset});const url=location.origin+j.link;
-  msg('One-time link for '+esc(PL.find(p=>p.id===b.dataset.reset).name)+' (send it privately; it works once):<br><input class="linkbox" readonly value="'+esc(url)+'"> <button class="pill" type="button" id="cp">Copy</button>');
-  $('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(url)}catch(e){$('.linkbox').select();document.execCommand('copy')}toast('Link copied.')}}catch(e){msg(esc(e.message),true)}});
+ const msg=(t,err)=>{const m=$('#adm-msg');if(!m){if(!err)ADM_NOTE=t;return}m.className='msg'+(err?' err':'');m.innerHTML=t;ADM_NOTE=err?'':t;wire()};
+ const wire=()=>{const c=$('#cp'),l=$('#adm .linkbox');if(c)c.onclick=async()=>{try{await navigator.clipboard.writeText(l.value)}catch(e){l.select();document.execCommand('copy')}toast('Link copied.')}};
+ if(ADM_NOTE)msg(ADM_NOTE);
+ const once=(b,fn)=>async()=>{if(b.disabled)return;const all=b.closest('.req').querySelectorAll('button');all.forEach(x=>x.disabled=true);try{await fn()}catch(e){msg(esc(e.message),true)}finally{all.forEach(x=>x.disabled=false)}};
+ el.querySelectorAll('[data-ok]').forEach(b=>b.onclick=once(b,async()=>{const sel=el.querySelector('[data-as="'+b.dataset.ok+'"]'),j=await api('admin/approve',{username:b.dataset.ok,player:sel&&sel.value||undefined});
+  ADM_NOTE=j.warning?'<span class="neg">'+esc(j.name)+' is approved, but: '+esc(j.warning)+'</span>':'';toast(j.name+(j.linked?' can log in now.':' is in the league.'));await softReload();if(location.hash.startsWith('#u/'))renderProfile()}));
+ el.querySelectorAll('[data-no]').forEach(b=>b.onclick=()=>{if(Date.now()-(b.dataset.sure||0)<600)return;if(!b.dataset.sure){b.dataset.sure=Date.now();b.textContent='Sure?';return}once(b,async()=>{await api('admin/decline',{username:b.dataset.no});await renderAdmin()})()});
+ el.querySelectorAll('[data-reset]').forEach(b=>b.onclick=once(b,async()=>{const j=await api('admin/reset',{player:b.dataset.reset});
+  msg('One-time link for '+esc(PL.find(p=>p.id===b.dataset.reset).name)+' (send it privately; it works once):<br><input class="linkbox" readonly aria-label="One-time link" value="'+esc(location.origin+j.link)+'"> <button class="pill" type="button" id="cp">Copy</button>')}));
 }
 
 async function fetchData(){
@@ -938,7 +1066,7 @@ async function reload(){await fetchData();render();renderMe();renderAcct();rende
  route();tipify();
  try{
   await restoreSession();await fetchData();
-  render();renderMe();renderAcct();renderSetup();setupLinks();setupChat();saveFromLink();
+  render();renderMe();renderAcct();renderSetup();setupLinks();setupChat();if(!$('#modal').open)saveFromLink();
   const last=Object.values(ROWS).flat().map(r=>r.date).sort().pop();
   $('#upd').textContent=LOCKED()?'Numbers are private. Log in to see them.':last?'Latest numbers: '+nice(last)+'. Profits are self-reported; every report is listed under Recent reports.':'No numbers reported yet.';
  }catch(e){$('#board').innerHTML='<li class="empty">Couldn\'t load the scoreboard. Refresh in a minute.</li>';console.error(e)}
