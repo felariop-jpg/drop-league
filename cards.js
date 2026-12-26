@@ -82,8 +82,8 @@ const DRAW={
  async race(c,s,o){
   const ps=s.ps.slice(0,4),L=ps[0];
   if(s.tied||ps.length<2)txt(c,'DEAD EVEN',72,250,{w:'mono',size:64});
-  else if(o.hide)txt(c,L.name.toUpperCase()+' LEADS',72,250,{w:'mono',size:56,color:L.color,maxW:936});
-  else{c.font=F(60,'mono');const a=L.name.toUpperCase()+' LEADS BY ';txt(c,a,72,250,{w:'mono',size:56,color:L.color,maxW:600});
+  else if(o.hide)txt(c,L.name.toUpperCase()+(s.won?' WINS':' LEADS'),72,250,{w:'mono',size:56,color:L.color,maxW:936});
+  else{c.font=F(60,'mono');const a=L.name.toUpperCase()+(s.won?' WINS BY ':' LEADS BY ');txt(c,a,72,250,{w:'mono',size:56,color:L.color,maxW:600});
    c.font=F(56,'mono');const w=Math.min(600,c.measureText(a).width);txt(c,money(s.gap,o.hide),72+w,250,{w:'mono',size:56,color:CK.ink,maxW:936-w})}
   txt(c,'First to '+money(s.goal,false)+' net profit wins'+(s.stakes?' · '+s.stakes:''),72,300,{w:600,size:28,color:CK.mute,maxW:936});
   const each=Math.min(260,640/ps.length),top=340+(640-each*ps.length)/2;
@@ -198,18 +198,18 @@ async function drawCard(spec,size='square',scale=1,opts={}){
 /* ---------- specs: snapshots built from the live board ---------- */
 const raceDay=()=>Math.max(1,diff(D.settings.start,W.today)+1);
 function dayRows(p){const m={};for(const st of p.stores)for(const r of st.rows){const o=m[r.date]||(m[r.date]={date:r.date,revenue:0,costs:0,fees:0,refunds:0,sales:0,profit:0});
- for(const k of ['revenue','costs','fees','refunds','sales','profit'])o[k]+=r[k]}
+ for(const k of ['revenue','costs','fees','refunds','sales','profit'])o[k]=cents(o[k]+r[k])}
  return Object.values(m).sort((a,b)=>a.date<b.date?-1:1)}
 function specDay(p,date){const days=dayRows(p);const i=date?days.findIndex(d=>d.date===date):days.length-1;if(i<0)return null;const d=days[i];
  return {type:'day',pid:p.id,name:p.name,from:d.date,to:d.date,days:1,profit:r2(d.profit),sales:d.sales,revenue:r2(d.revenue),
   store:p.stores.length===1?p.stores[0].name:plural(p.stores.length,'store'),trend:days.slice(Math.max(0,i-6),i+1).map(x=>[x.date,r2(x.profit)]),dayN:raceDay()}}
 const snap=p=>({pid:p.id,name:p.name,net:r2(p.net),pct:Math.max(0,Math.min(100,p.net/D.settings.goal*100)),rank:p.rank,last7:r2(p.last7)});
-function specRace(){const ps=PL.map(snap),tied=PL.length>1&&PL.every(p=>p.rank===1);
- return {type:'race',ps,tied,gap:PL.length>1?r2(PL[0].net-PL[1].net):0,goal:D.settings.goal,stakes:D.settings.stakes||'',dayN:raceDay()}}
+function specRace(){const ps=PL.map(snap),tied=PL.length>1&&PL[1].rank===1;
+ return {type:'race',ps,tied,...(CHAMP?{won:true}:{}),gap:PL.length>1?r2(PL[0].net-PL[1].net):0,goal:D.settings.goal,stakes:D.settings.stakes||'',dayN:raceDay()}}
 function badgeCount(p){return (window.BROWS||[]).filter(r=>r.got.some(o=>o.x.id===p.id)).length}
 function specPlayer(p){return {type:'player',pid:p.id,name:p.name,rank:p.rank,n:PL.length,net:r2(p.net),pct:Math.max(0,Math.min(100,p.net/D.settings.goal*100)),sales:p.sales,avg:r2(p.avg),
  last7:r2(p.last7),listings:p.listings,badges:badgeCount(p),finish:p.finish||null,trash:p.pr.trash||'',dayN:raceDay()}}
-function specMilestone(p,m){const ms=D.settings.milestones||[];const first=PL.every(o=>!o.hit[m]||o.hit[m]>=p.hit[m]);
+function specMilestone(p,m){const ms=D.settings.milestones||[],first=isFirst(p,m);
  return {type:'milestone',pid:p.id,name:p.name,m,label:MSN[m]||'',date:p.hit[m],first,idx:(ms.indexOf(m)+1)+' of '+ms.length,dayN:raceDay()}}
 function specBadge(p,row,date){return {type:'badge',pid:p.id,name:p.name,ic:row.ic,bname:row.name,desc:row.desc,date,dayN:raceDay()}}
 function specProjection(p){const ser=p.series,k=Math.max(1,Math.ceil(ser.length/60));
@@ -221,7 +221,7 @@ function specWeek(ws){const we=add(ws,6),dates=[];for(let d=ws;d<=we;d=add(d,1))
   dates.forEach(d=>{if(dr[d]){profit+=dr[d].profit;sales+=dr[d].sales;any=true}});return {pid:p.id,name:p.name,color:p.color,profit:r2(profit),sales,won:0,any,dr}});
  if(!ps.some(p=>p.any))return null;
  let best=null;
- dates.forEach(d=>{const v=ps.filter(p=>p.dr[d]).map(p=>({p,v:p.dr[d].profit}));if(v.length===ps.length&&v.length>1){v.sort((a,b)=>b.v-a.v);if(v[0].v-v[1].v>0.004)v[0].p.won++}
+ dates.forEach(d=>{const v=ps.filter(p=>p.dr[d]).map(p=>({p,v:p.dr[d].profit})),win=dayResult(d).win;if(win)ps.find(p=>p.pid===win.id).won++;
   v.forEach(o=>{if(!best||o.v>best.profit)best={name:o.p.name,color:o.p.color,date:d,profit:r2(o.v)}})});
  ps.sort((a,b)=>b.profit-a.profit);
  return {type:'week',from:ws,to:we,ps:ps.map(({dr,any,...r})=>r),best:best&&best.profit>0?best:null,dayN:raceDay()}}
@@ -238,15 +238,16 @@ function tauntLines(me){
  const gap=me.net-rival.net,out=[],y=add(W.today,-1);
  const myY=me.byDay[y],rvWeek=Object.entries(rival.byDay).filter(([d])=>d>add(y,-7)&&d<=y).reduce((t,[,v])=>t+v,0);
  if(Math.abs(gap)<0.005)out.push('Dead even with '+rival.name+'. Not for long.');
+ const run=!CHAMP; // no pace talk once the race is over
  if(gap>0){out.push('Up '+usd(gap)+' on you, '+rival.name+'. Tab\'s on you.');
-  if(rival.pace>me.pace&&rival.pace>0)out.push('At your pace you catch me in '+Math.ceil(gap/(rival.pace-me.pace))+' days, '+rival.name+'. Good luck.');
-  else out.push('At your pace you never catch me, '+rival.name+'.')}
+  if(run&&rival.pace>me.pace&&rival.pace>0)out.push('At your pace you catch me in '+Math.ceil(gap/(rival.pace-me.pace))+' days, '+rival.name+'. Good luck.');
+  else if(run)out.push('At your pace you never catch me, '+rival.name+'.')}
  if(gap<0){out.push('Enjoy the lead, '+rival.name+'. I\'m only '+usd(-gap)+' back.');
-  if(me.pace>rival.pace&&me.pace>0)out.push('My pace beats yours. I pass you in '+Math.ceil(-gap/(me.pace-rival.pace))+' days.')}
+  if(run&&me.pace>rival.pace&&me.pace>0)out.push('My pace beats yours. I pass you in '+Math.ceil(-gap/(me.pace-rival.pace))+' days.')}
  if(myY>0&&myY>rvWeek)out.push('I made more yesterday than you did all week, '+rival.name+'.');
  if(myY>0&&rival.byDay[y]!==undefined&&myY>rival.byDay[y])out.push('Won yesterday. '+usd(myY)+' to your '+usd(rival.byDay[y])+'.');
  const mb=badgeCount(me),rb=badgeCount(rival);if(mb>rb)out.push(mb+' badges to your '+rb+', '+rival.name+'. Catch up.');
- const ms=(D.settings.milestones||[]).filter(m=>me.hit[m]&&PL.every(o=>!o.hit[m]||o.hit[m]>=me.hit[m])).pop();
+ const ms=(D.settings.milestones||[]).filter(m=>isFirst(me,m)).pop();
  if(ms)out.push('First to '+short(ms)+'. Remember that.');
  if(me.sales>rival.sales)out.push(me.sales+' sales to your '+rival.sales+'. Keep listing, '+rival.name+'.');
  return out}
@@ -324,18 +325,19 @@ async function autoPost(){
  if(AUTO_BUSY||!ME||LOCKED()||!PL.length)return;AUTO_BUSY=true;
  try{
   let done=[];try{done=JSON.parse(localStorage.getItem('dl-auto')||'[]')}catch(e){}if(!Array.isArray(done))done=[];
-  const todo=[];
-  for(const m of D.settings.milestones||[]){const got=PL.filter(p=>p.hit[m]);if(!got.length)continue;
-   const firstD=got.map(p=>p.hit[m]).sort()[0];
-   for(const p of got.filter(p=>p.hit[m]===firstD))if(firstD>=AUTO_FROM)todo.push(['ms:'+m+':'+p.id,specMilestone(p,m),p.name+' hit '+short(m)+' first: '+(MSN[m]||'')])}
-  for(const r of window.BROWS||[])for(const o of r.got)if(o.d>=AUTO_FROM)todo.push(['bd:'+r.name+':'+o.x.id,specBadge(o.x,r,o.d),o.x.name+' unlocked '+r.name]);
-  const ws=weekStartOf(add(W.today,-7));
-  if(add(ws,6)>=AUTO_FROM&&add(ws,6)<W.today){const wk=specWeek(ws);if(wk)todo.push(['wk:'+ws,wk,'Weekly wrap: '+nice(ws)+' – '+nice(add(ws,6))])}
-  const champ=PL.find(p=>p.crossed);
-  if(champ&&typeof specWrapped==='function')todo.push(['wr:s'+D.settings.season,specWrapped(),'🏆 Season '+D.settings.season+' Wrapped is out. '+champ.name+' takes it. Watch it: drop-league.netlify.app/#wrapped']);
-  let posted=0;
+  const todo=[],recent=d=>d>=AUTO_FROM&&d>=add(W.today,-7); // old news stays quiet
+  for(const m of D.settings.milestones||[]){if(m===D.settings.goal&&!(CHAMP&&CHAMP.ok))continue; // a win is announced once it's final
+   for(const p of PL.filter(p=>isFirst(p,m)))if(recent(p.hit[m]))todo.push(['ms:'+m+':'+p.id,specMilestone(p,m),p.name+' hit '+short(m)+' first: '+(MSN[m]||'')])}
+  for(const r of window.BROWS||[])for(const o of r.got)if(recent(o.d))todo.push(['bd:'+r.name+':'+o.x.id,specBadge(o.x,r,o.d),o.x.name+' unlocked '+r.name]);
+  // last week's wrap waits for every racing store's Sunday, but no longer than Wednesday
+  const ws=weekStartOf(add(W.today,-7)),sun=add(ws,6);
+  if(recent(sun)&&(!dayResult(sun).wait.length||diff(sun,W.today)>=3)){const wk=specWeek(ws);if(wk)todo.push(['wk:'+ws,wk,'Weekly wrap: '+nice(ws)+' – '+nice(add(ws,6))])}
+  // keyed by player, so if a correction changes the winner the real one gets a post too. Dated by the last report that could have decided it.
+  const champ=CHAMP&&CHAMP.ok&&PL.find(p=>p.id===CHAMP.id);
+  if(champ&&typeof specWrapped==='function'&&recent([CHAMP.date,...LOG.filter(r=>r.from<=CHAMP.date).map(r=>dayET(new Date(r.at)))].sort().pop()))todo.push(['wr:s'+D.settings.season+':'+champ.id,specWrapped(),'🏆 Season '+D.settings.season+' Wrapped is out. '+champ.name+' takes it. Watch it: drop-league.netlify.app/#wrapped']);
+  let posted=0,bad=0;
   for(const [key,card,text] of todo){if(done.includes(key))continue;
-   try{await api('chat',{key,card,text});done.push(key);posted++}catch(e){break}}
+   try{await api('chat',{key,card,text});done.push(key);posted++}catch(e){if(++bad>2)break}}
   try{localStorage.setItem('dl-auto',JSON.stringify(done.slice(-500)))}catch(e){}
   if(posted)loadChat();
  }finally{AUTO_BUSY=false}

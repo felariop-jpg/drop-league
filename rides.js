@@ -20,8 +20,7 @@ function rideTier(card){
  let best=false,won=false,milestone=false;
  if(p&&card.days===1){
   best=records(p).some(r=>r.kind==='day'&&r.date===card.to);
-  const vals=PL.map(x=>x.byDay[card.to]).filter(v=>v!==undefined);
-  won=PL.length>1&&vals.length===PL.length&&p.byDay[card.to]!==undefined&&PL.every(x=>x.id===p.id||x.byDay[card.to]<p.byDay[card.to]-0.004);
+  won=PL.length>1&&dayResult(card.to).win?.id===p.id;
   milestone=(D.settings.milestones||[]).some(m=>m>=100&&p.hit[m]===card.to&&PL.every(o=>!o.hit[m]||o.hit[m]>=card.to)); // first to $100+ that day
  }
  if(per>=75||milestone||(best&&per>=25))return 'orange';

@@ -1,11 +1,13 @@
 /* Drop League scoreboard. Reads /api/data (numbers only when logged in); everything shown is computed here. */
 const REPO='felariop-jpg/drop-league',COLS=['date','revenue','costs','fees','refunds','sales','listings'];
 const COLORS=['#ff6b4a','#3ad1c5','#9b8cff','#7cc4ff','#6fd07f','#ff8fc8']; // gold (#f5c451) is reserved for wins
+let CHAMP=null; // {id,date,ok,wait}: first to the goal. ok=false while the win is still provisional
 let D,TZ='America/New_York',ROWS={},LOG=[],W,LP=null,CW=0,ME=null,TOKEN=null,STATIC=false,PL=[];
 const $=s=>document.querySelector(s);
 const SHARE_IC='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const usd=(x,c=2)=>(x<0?'−':'')+'$'+Math.abs(x).toLocaleString('en-US',{minimumFractionDigits:c,maximumFractionDigits:c});
+const cents=x=>Math.round((x+(x<0?-1e-9:1e-9))*100)/100||0; // every money sum goes through this: no float leftovers, no −0
+const usd=(x,c=2)=>{const s=Math.abs(x).toLocaleString('en-US',{minimumFractionDigits:c,maximumFractionDigits:c});return (x<0&&/[1-9]/.test(s)?'−':'')+'$'+s};
 const usd0=x=>usd(x,Math.abs(x)>=1000?0:2);
 const short=x=>x>=1000?'$'+(x/1000).toLocaleString('en-US',{maximumFractionDigits:1})+'K':'$'+x;
 const dayET=(d=new Date())=>new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit'}).format(d);
@@ -25,7 +27,7 @@ const G={
  listings:['Live listings','How many items are for sale in your store right now. Your eBay page shows it as "Search all N items". Info only, not scored.'],
  pace:['Projected finish','At your last 7 days\' average daily profit, the day you\'d reach $1,000. It moves as you grow.'],
  privlink:['Private link','Your personal link to this site with a secret key in it. Open it once on each device and the site knows it\'s you. Don\'t share it: anyone with it can report as you.'],
- checkin:['Check-in','A store is checked in once yesterday\'s numbers (or today\'s) are in. A $0 day counts.'],
+ checkin:['Check-in','A store is checked in once yesterday\'s numbers are in. A $0 day counts.'],
  milestone:['Milestone','Profit checkpoints on the way to $1,000. The first player to reach each one claims it for good.']
 };
 const tip=$('#tipbox');
@@ -69,86 +71,121 @@ const allStores=()=>Object.values(D.players).flatMap(p=>p.stores||[]);
 const winLabel=()=>W.days<7?'Since '+nice(D.settings.start):'Last 7 days';
 function storeStats(s){
  const S=D.settings,from=s.start>S.start?s.start:S.start,all=ROWS[s.username]||[];
- const rows=all.filter(r=>r.date>=from);
- const o={...s,rows,net:0,revenue:0,source:0,fees:0,refunds:0,sales:0,last7:0,last:null};
+ const rows=all.filter(r=>r.date>=from&&r.date<W.today); // a day counts once it's over (US Eastern)
+ const o={...s,from,rows,early:all.filter(r=>r.date>=W.today),net:0,revenue:0,source:0,fees:0,refunds:0,sales:0,last7:0,last:null};
  for(const r of rows){o.net+=r.profit;o.revenue+=r.revenue;o.source+=r.costs;o.fees+=r.fees;o.refunds+=r.refunds;o.sales+=r.sales;
   if(r.date>W.from&&r.date<=W.end)o.last7+=r.profit}
- const lr=all.filter(r=>r.listings>0).pop(),fb=s.listings;
+ for(const k of ['net','revenue','source','fees','refunds','last7'])o[k]=cents(o[k]);
+ const lr=all.filter(r=>r.listings>0&&r.date<W.today).pop(),fb=s.listings;
  o.listings=lr&&(!fb||lr.date>=fb.date)?lr.listings:fb?fb.count:0;o.listingsBase=fb||null;
- o.last=rows.length?rows[rows.length-1].date:null;o.costs=o.source+o.fees+o.refunds;return o}
-function playerStats(id,i){
- const p=D.players[id],stores=(p.stores||[]).map(storeStats),S=D.settings;
+ o.last=rows.length?rows[rows.length-1].date:null;o.costs=cents(o.source+o.fees+o.refunds);return o}
+function playerStats(id,i,bare){
+ const p=D.players[id],stores=bare?[]:(p.stores||[]).map(storeStats),S=D.settings;
  const pr=p.profile||{};
  const t={id,...p,art:XMAS.art(p.art),name:pr.displayName||p.name,realName:p.name,pr,stores,net:0,revenue:0,costs:0,sales:0,last7:0,listings:0,color:COLORS[i%COLORS.length],byDay:{},hit:{}};
- for(const s of stores)for(const k of ['net','revenue','costs','sales','last7','listings'])t[k]+=s[k];
- t.avg=t.sales?t.net/t.sales:0;t.pace=t.last7/W.days;
- for(const s of stores)for(const r of s.rows)t.byDay[r.date]=(t.byDay[r.date]||0)+r.profit;
+ for(const s of stores)for(const k of ['net','revenue','costs','sales','last7','listings'])t[k]=cents(t[k]+s[k]);
+ t.avg=t.sales?t.net/t.sales:0;
+ for(const s of stores)for(const r of s.rows)t.byDay[r.date]=cents((t.byDay[r.date]||0)+r.profit);
  t.series=[];let c=0;
- for(let d=S.start;d<=W.end;d=add(d,1)){c+=t.byDay[d]||0;t.series.push([d,c]);
-  for(const m of S.milestones||[S.goal])if(c>=m&&!t.hit[m])t.hit[m]=d}
+ for(let d=S.start;d<=W.end;d=add(d,1)){c=cents(c+(t.byDay[d]||0));t.series.push([d,c]);
+  for(const m of [...(S.milestones||[]),S.goal])if(c>=m&&!t.hit[m])t.hit[m]=d}
  // Day N view: each player's own Day 1 = first day any of their stores counts in the league.
  t.d1=stores.length?stores.map(s=>s.start>S.start?s.start:S.start).sort()[0]:S.start;
  t.dseries=t.series.filter(([d])=>d>=t.d1).map(([d,v])=>[diff(t.d1,d)+1,v,d]);if(!t.dseries.length)t.dseries=[[1,0,t.d1]];
  t.dayNow=Math.max(1,diff(t.d1,W.today)+1);
+ t.days7=Math.max(1,Math.min(W.days,diff(t.d1,W.end)+1));t.pace=t.last7/t.days7;
  t.crossed=t.hit[S.goal];
- if(!t.crossed&&t.pace>0)t.finish=add(W.end,Math.ceil((S.goal-t.net)/t.pace));
+ const left=t.pace>=0.01?Math.ceil((S.goal-t.net)/t.pace):0;
+ if(!t.crossed&&left>0&&left<=1826)t.finish=add(W.end,left); // more than 5 years out isn't a projection
  return t}
+/* the winner: first date a running total reaches the goal; same date: higher total that day, then higher net that day, then player order.
+   From then on p.net is the total through the winning date (the final standings); p.live keeps counting. */
+function lockRace(P){
+ P.forEach(p=>p.live=p.net);CHAMP=null;if(LOCKED())return;
+ const at=(p,d)=>p.series.find(s=>s[0]===d)?.[1]??0;
+ const c=P.filter(p=>p.crossed).sort((a,b)=>a.crossed<b.crossed?-1:a.crossed>b.crossed?1:at(b,b.crossed)-at(a,a.crossed)||b.byDay[b.crossed]-a.byDay[a.crossed])[0];
+ if(!c)return;const date=c.crossed;
+ const gap=s=>{const have=new Set(s.rows.map(r=>r.date));for(let d=s.from;d<=date;d=add(d,1))if(!have.has(d))return true;return false};
+ const wait=P.filter(p=>p.stores.some(gap));
+ CHAMP={id:c.id,date,wait:wait.map(p=>p.name),ok:!wait.length||diff(date,W.today)>=3};
+ P.forEach(p=>{p.net=at(p,date);p.finish=undefined})}
+const isFirst=(p,m)=>!!p.hit[m]&&(m===D.settings.goal&&CHAMP?p.id===CHAMP.id:PL.every(o=>!o.hit[m]||o.hit[m]>=p.hit[m]));
+/* who won a day. Players count from their own Day 1; it's settled once every store that's racing has a row, or after 7 days with whoever reported. */
+function dayResult(d,P=PL){
+ // a store that has gone quiet (no row in the 7 days before) doesn't hold up the others, as long as its player has another store going
+ const quiet=s=>s.rows.reduce((m,r)=>r.date<=d&&r.date>m?r.date:m,add(s.from,-1))<add(d,-7);
+ const on=P.filter(p=>p.stores.some(s=>s.from<=d)),wait=on.filter(p=>{const st=p.stores.filter(s=>s.from<=d),go=st.filter(s=>!quiet(s));return (go.length?go:st).some(s=>!s.rows.some(r=>r.date===d))});
+ const v=on.filter(p=>p.byDay[d]!==undefined).map(p=>({p,v:p.byDay[d]})).sort((a,b)=>b.v-a.v),done=!wait.length||diff(d,W.today)>7;
+ const m=done&&v.length>1?cents(v[0].v-v[1].v):0;
+ return {v,wait,done,win:m>0?v[0].p:null,m}}
 function windowNow(){
- const S=D.settings,today=dayET();let latest=add(today,-1);
- for(const u in ROWS)for(const r of ROWS[u])if(r.date>latest&&r.date<=today)latest=r.date;
+ const S=D.settings,today=dayET(),latest=add(today,-1); // windows always end yesterday
  const end=latest<S.start?S.start:latest,days=Math.max(1,Math.min(7,diff(S.start,end)+1));
  return {today,end,from:add(end,-days),days}}
 
 /* render */
+// one broken card or section must never take the rest of the page down
+const safe=(fn,...a)=>{try{const r=fn(...a);if(r&&r.catch)r.catch(e=>console.error(e));return r}catch(e){console.error(e)}};
 function render(){
  const S=D.settings;W=windowNow();
  const day=Math.max(1,diff(S.start,W.today)+1);
  $('#season').innerHTML='Race to <b>'+usd0(S.goal)+'</b> net profit · Season '+S.season+' · <b>Day '+day+'</b> · first to '+short(S.goal)+' ends it';
+ const P=Object.keys(D.players).map((id,i)=>{try{return playerStats(id,i)}catch(e){console.error(e);return playerStats(id,i,true)}});
+ lockRace(P);
+ if(CHAMP)$('#season').innerHTML='Race to <b>'+usd0(S.goal)+'</b> net profit · Season '+S.season+' · '+(CHAMP.ok?'<b>Season over</b>':'<b>Finish under review</b>');
  if(S.stakes){$('#stake').textContent=S.stakes;$('#stake').hidden=false}
- const P=Object.keys(D.players).map(playerStats);
- P.sort((a,b)=>(a.crossed&&b.crossed)?(a.crossed<b.crossed?-1:1):a.crossed?-1:b.crossed?1:b.net-a.net);
+ const won=p=>!!CHAMP&&p.id===CHAMP.id;
+ P.sort((a,b)=>won(b)-won(a)||b.net-a.net);
  // ranks with ties
- P.forEach((p,i)=>p.rank=i&&Math.abs(p.net-P[i-1].net)<0.005&&!p.crossed?P[i-1].rank:i+1);
+ P.forEach((p,i)=>p.rank=i&&p.net===P[i-1].net&&!won(P[i-1])?P[i-1].rank:i+1);
  const tied=P.length>1&&P.every(p=>p.rank===1);
- crowns(P);
- PL=P;renderCheckin(P);renderRace(P,tied);renderBoard(P,tied);renderMilestones(P);
- LP=P;chart(P);renderFeed();renderBadges(P);fillForms(P);if(location.hash.startsWith('#u/'))renderProfile();renderLocks();tipify();
+ safe(crowns,P);
+ PL=P;safe(renderCheckin,P);safe(renderRace,P,tied);safe(renderBoard,P,tied);safe(renderMilestones,P);
+ LP=P;safe(chart,P);safe(renderFeed);safe(renderBadges,P);safe(fillForms,P);
+ if(location.hash.startsWith('#u/')&&!document.querySelector('#adm .linkbox'))safe(renderProfile); // a one-time link on screen stays put
+ safe(renderLocks);safe(tipify);
  if(ME&&!LOCKED()&&typeof autoPost==='function')setTimeout(autoPost,1500);
- if(typeof WR_PENDING!=='undefined'&&WR_PENDING){WR_PENDING=false;openWrapped()}
- if(XMAS.after)XMAS.after();
+ if(typeof WR_PENDING!=='undefined'&&WR_PENDING){WR_PENDING=false;safe(openWrapped)}
+ if(XMAS.after)safe(XMAS.after);
 }
 function renderCheckin(P){
- const y=add(W.today,-1);let missing=0;
+ const y=add(W.today,-1);let missing=0,due=0;
  $('#checkin').innerHTML='<span class="lbl"><span data-g="checkin">Today\'s check-in</span></span>'+P.flatMap(p=>p.stores.map(s=>{
   const from=s.start>D.settings.start?s.start:D.settings.start;
   if(from>y)return '<span class="chip new" title="Counts from '+nice(from)+'. Its first check-in is due '+nice(add(from,1))+'."><span class="m" aria-hidden="true">＋</span>'+plink(p)+' · '+slink(s.username,s.name)+' <small>starts '+nice(from)+'</small></span>';
-  const ok=(ROWS[s.username]||[]).some(r=>r.date>=y);if(!ok)missing++;
+  const ok=s.rows.some(r=>r.date===y);due++;if(!ok)missing++;
   return '<span class="chip '+(ok?'in':'out')+'" title="'+(s.last?'Last report: '+nice(s.last):'No reports yet')+'"><span class="m" aria-hidden="true">'+(ok?'✓':'✗')+'</span><span class="sr">'+(ok?'In: ':'Missing: ')+'</span>'+plink(p)+' · '+slink(s.username,s.name)+'</span>'})).join('')
-  +'<span class="note">'+(missing?'Waiting on ✗ for '+nice(y)+'. <a href="#submit">Send numbers</a>':'Everyone\'s in.')+'</span>'}
+  +'<span class="note">'+(missing?'Waiting on ✗ for '+nice(y)+'. <a href="#submit">Send numbers</a>':due?'Everyone\'s in.':'Nothing due yet.')+'</span>'}
 function renderRace(P,tied){
  const S=D.settings,y=add(W.today,-1);let h;
- const champ=P.find(p=>p.crossed);
- $('#winner').innerHTML=champ?'<div class="winner">🏆 '+esc(champ.name)+' hit '+usd0(S.goal)+' on '+niceY(champ.crossed)+'. Season over. '+esc(P.filter(p=>p!==champ).map(p=>p.name).join(' & '))+(P.length>2?' have':' has')+' the tab. <a class="wlink" href="#wrapped">▶ Watch Season Wrapped</a></div>':'';
+ if(!P.length){$('#winner').innerHTML='';$('#race').innerHTML='<div class="big">No players yet</div>';return}
+ const champ=CHAMP&&P.find(p=>p.id===CHAMP.id),tab=P.filter(p=>p!==champ).map(p=>p.name);
+ $('#winner').innerHTML=champ?'<div class="winner">🏆 '+esc(champ.name)+' hit '+usd0(S.goal)+' on '+niceY(champ.crossed)+'. '+(CHAMP.ok?'Season over. '+(tab.length?esc(tab.join(' & '))+(tab.length>1?' have':' has')+' the tab. ':'')+'<a class="wlink" href="#wrapped">▶ Watch Season Wrapped</a>'
+  :'Provisional: waiting on numbers through '+nice(CHAMP.date)+' from '+esc(CHAMP.wait.join(', '))+'. Final by '+nice(add(CHAMP.date,3))+' at the latest.')+'</div>':'';
+ const top=P.filter(p=>p.rank===1),gap=P.length>1?cents(P[0].net-P[1].net):0;
  if(tied)h='<div class="big">Dead even at '+usd(P[0].net)+'</div>';
- else{const gap=P[0].net-P[1].net;h='<div class="big" style="--lead:'+P[0].color+'">'+plink(P[0])+' leads by <em>'+usd(gap)+'</em></div>'}
- const ys=P.map(p=>({p,v:p.byDay[y]})).filter(o=>o.v!==undefined);
+ else if(P.length===1)h='<div class="big" style="--lead:'+P[0].color+'">'+plink(P[0])+' is at <em>'+usd(P[0].net)+'</em></div>';
+ else if(champ)h='<div class="big" style="--lead:'+champ.color+'">'+plink(champ)+(gap>0?' won by <em>'+usd(gap)+'</em>':' won on the tie-break')+'</div>';
+ else if(top.length>1)h='<div class="big">'+top.map(plink).join(' & ')+' are tied for the lead at '+usd(P[0].net)+'</div>';
+ else h='<div class="big" style="--lead:'+P[0].color+'">'+plink(P[0])+' leads by <em>'+usd(gap)+'</em></div>';
+ const res=dayResult(y,P),ys=res.v;
  let yl;
  if(!ys.length)yl='No numbers in for '+nice(y)+' yet.';
- else{ys.sort((a,b)=>b.v-a.v);
-  yl=nice(y)+': '+ys.map(o=>esc(o.p.name)+' '+(o.v<0?'':'+')+usd(o.v)).join(' · ')+
-   (ys.length>=P.filter(p=>p.d1<=y).length&&ys.length>1?(ys[0].v-ys[1].v>0.004?' → '+esc(ys[0].p.name)+' took the day':' → even day'):' · waiting on '+esc(P.filter(p=>p.byDay[y]===undefined&&p.d1<=y).map(p=>p.name).join(', ')))}
- $('#race').innerHTML=h+'<div class="y">'+yl+'</div><div class="note">Day '+Math.max(1,diff(S.start,W.today)+1)+' of the race. No end date: it\'s over when someone reaches '+usd0(S.goal)+'.</div><button class="shr" type="button" data-share="race" aria-label="Share the race as an image">'+SHARE_IC+'<span>Share</span></button>'}
+ else yl=nice(y)+': '+ys.map(o=>esc(o.p.name)+' '+(o.v>0?'+':'')+usd(o.v)).join(' · ')+
+   (res.wait.length?' · waiting on '+esc(res.wait.map(p=>p.name).join(', ')):ys.length>1?(res.win?' → '+esc(res.win.name)+' took the day':' → even day'):'');
+ $('#race').innerHTML=h+'<div class="y">'+yl+'</div><div class="note">'+(CHAMP?'The race ended on Day '+(diff(S.start,CHAMP.date)+1)+' ('+nice(CHAMP.date)+'). Later days still show in the daily numbers but don\'t change the standings.':'Day '+Math.max(1,diff(S.start,W.today)+1)+' of the race. No end date: it\'s over when someone reaches '+usd0(S.goal)+'.')+'</div><button class="shr" type="button" data-share="race" aria-label="Share the race as an image">'+SHARE_IC+'<span>Share</span></button>'}
 function renderBoard(P,tied){
- const S=D.settings;
- $('#board').innerHTML=P.map((p,i)=>{
+ const S=D.settings,open=new Set([...document.querySelectorAll('.tog[aria-expanded="true"]')].map(b=>b.getAttribute('aria-controls')));
+ $('#board').innerHTML=P.map((p,i)=>{try{
   const pct=Math.max(0,Math.min(100,p.net/S.goal*100));
-  const next=(S.milestones||[]).find(m=>p.net<m);
-  const fin=p.crossed?'Reached '+usd0(S.goal)+' on '+nice(p.crossed):p.finish?'<span data-g="pace">On pace</span> for ~<b>'+niceY(p.finish)+'</b>':'No pace yet: needs a profitable week';
+  const next=CHAMP?null:(S.milestones||[]).find(m=>p.net<m&&!p.hit[m]);
+  const fin=p.crossed?'Reached '+usd0(S.goal)+' on '+nice(p.crossed)+(CHAMP&&p.crossed>CHAMP.date?', after the finish':''):CHAMP?'Finished #'+p.rank:p.finish?'<span data-g="pace">On pace</span> for ~<b>'+niceY(p.finish)+'</b>':'No pace yet: needs a profitable week';
   const one=p.stores.length===1;
   return '<li class="pl'+(p.rank===1&&!tied&&p.net>0?' first':'')+'" style="--pc:'+p.color+'">'
   +'<div class="ph"><div class="rk">'+(tied?'=':p.rank)+'</div>'+'<a class="artlink" href="#u/'+p.id+'" aria-label="'+esc(p.name)+'\'s profile">'+charBox(p,'art')+'</a>'
   +'<div><div class="nm"><a class="h plink" href="#u/'+p.id+'">'+esc(p.name)+'</a><span class="note">'+(p.crowns?'<span class="crowns" title="Weekly crowns won (most profit Mon–Sun)">👑 '+p.crowns+'</span>':'')+plural(p.stores.length,'store')+'<button class="shr sm" type="button" data-share="player" data-pid="'+p.id+'" aria-label="Share '+esc(p.name)+'\'s player card">'+SHARE_IC+'</button></span></div>'+(p.pr.trash?'<div class="trash">“'+esc(p.pr.trash)+'”</div>':'')
   +'<div class="money'+(p.net<0?' neg':'')+'">'+usd(p.net)+'</div>'
+  +(CHAMP&&p.live!==p.net?'<div class="note">Final standing. '+usd(p.live)+' with the days after the finish.</div>':'')
   +'<div class="bar" role="progressbar" aria-label="'+esc(p.name)+'\'s progress to '+usd0(S.goal)+'" aria-valuenow="'+pct.toFixed(1)+'" aria-valuemin="0" aria-valuemax="100"><i style="width:'+pct+'%"></i></div>'
   +'<div class="sub"><span>'+pct.toFixed(1)+'% of '+usd0(S.goal)+(next&&next<S.goal?' · next <span data-g="milestone">milestone</span> '+short(next)+' ('+usd(next-p.net)+' to go)':'')+'</span><span class="f">'+fin+'</span></div></div></div>'
   +'<div class="stats">'
@@ -156,10 +193,11 @@ function renderBoard(P,tied){
   +'<div><span><span data-g="costs">Total costs</span></span><b>'+usd0(p.costs)+'</b></div>'
   +'<div><span>Sales</span><b>'+p.sales.toLocaleString()+'</b></div>'
   +'<div><span>Avg profit / sale</span><b>'+(p.sales?usd(p.avg):'–')+'</b></div>'
-  +'<div><span>'+(W.days<7||p.d1>W.from?'Since '+nice(p.d1>D.settings.start?p.d1:D.settings.start):'Last 7 days')+'</span><b>'+usd0(p.last7)+'</b></div>'
+  +'<div><span>'+(p.days7<7?'Since '+nice(p.d1>D.settings.start?p.d1:D.settings.start):'Last 7 days')+'</span><b>'+usd0(p.last7)+'</b></div>'
   +'<div><span><span data-g="listings">Live listings</span></span><b>'+p.listings.toLocaleString()+'</b></div></div>'
   +'<button class="tog" aria-expanded="false" aria-controls="st-'+p.id+'">'+(one?'Daily numbers':plural(p.stores.length,'store')+' and daily numbers')+'</button>'
-  +'<div class="stores" id="st-'+p.id+'" hidden>'+(p.stores.length?p.stores.map(s=>storePanel(s,one)).join(''):'<div class="empty">No stores yet.</div>')+'</div></li>'}).join('');
+  +'<div class="stores" id="st-'+p.id+'" hidden>'+(p.stores.length?p.stores.map(s=>storePanel(s,one)).join(''):'<div class="empty">No stores yet.</div>')+'</div></li>'}catch(e){console.error(e);return '<li class="pl empty">Couldn\'t show '+esc(p.name)+'\'s numbers.</li>'}}).join('');
+ open.forEach(id=>{const b=document.querySelector('.tog[aria-controls="'+CSS.escape(id)+'"]'),el=document.getElementById(id);if(b&&el){b.setAttribute('aria-expanded',true);el.hidden=false}});
  document.querySelectorAll('.tog').forEach(b=>b.onclick=()=>{const o=b.getAttribute('aria-expanded')==='true';b.setAttribute('aria-expanded',!o);document.getElementById(b.getAttribute('aria-controls')).hidden=o});
 }
 function storePanel(s,one){
@@ -173,14 +211,14 @@ function storePanel(s,one){
   +rows.map(r=>'<tr data-day="'+r.date+'" data-store="'+esc(s.username)+'" title="Tap to share this day"><td>'+nice(r.date)+'</td><td>'+usd(r.revenue)+'</td><td>'+usd(r.costs)+'</td><td>'+usd(r.fees)+'</td><td>'+usd(r.refunds)+'</td><td>'+r.sales+'</td><td class="'+(r.profit<0?'neg':'')+'"><b>'+usd(r.profit)+'</b></td></tr>').join('')
   +'</tbody></table></div>'+(s.rows.length>7?'<p class="note" style="margin:6px 0 0">Last 7 reported days. Full history: <a href="api/entries/'+encodeURIComponent(s.username)+'.csv" target="_blank" rel="noopener">'+esc(s.username)+'.csv</a></p>':'')
   :'<p class="note" style="margin:8px 0 0">No days reported yet.</p>';
- return '<div class="st">'+head+k+tbl+'</div>'}
+ const early=(s.early||[]).length?'<p class="note" style="margin:6px 0 0">'+s.early.map(r=>nice(r.date)).join(', ')+' saved early. It counts once the day is over.</p>':'';
+ return '<div class="st">'+head+k+tbl+early+'</div>'}
 const MSN={1:'First blood',25:'Gas money',50:'Pizza money',100:'Benjamin',150:'Ballin\' on a budget',250:'Quarter stack',400:'Rent\'s due',500:'Halfway house',750:'Final boss music',1000:'Drop Lord'};
 function renderMilestones(P){
  const S=D.settings,ms=S.milestones||[S.goal];
  $('#ms').innerHTML=ms.map(m=>{
-  const got=P.filter(p=>p.hit[m]).sort((a,b)=>a.hit[m]<b.hit[m]?-1:a.hit[m]>b.hit[m]?1:0);
-  const first=got.filter(p=>p.hit[m]===got[0]?.hit[m]);
-  if(!got.length){const lead=P[0],need=m-lead.net;return '<div class="open"><b>'+short(m)+'</b><i>'+(MSN[m]||'')+'</i>'+(lead.net>0?esc(lead.name)+' is '+usd0(need)+' away':'Unclaimed')+'</div>'}
+  const first=P.filter(p=>isFirst(p,m));
+  if(!first.length){const lead=P[0],need=cents(m-(lead?lead.net:0));return '<div class="open"><b>'+short(m)+'</b><i>'+(MSN[m]||'')+'</i>'+(lead&&lead.net>0&&!CHAMP?esc(lead.name)+' is '+usd0(need)+' away':'Unclaimed')+'</div>'}
   return '<div class="got"><b>'+short(m)+'</b><i>'+(MSN[m]||'')+'</i>'+first.map(p=>plink(p)).join(' & ')+' · '+nice(first[0].hit[m])+'</div>'}).join('');
 }
 function renderFeed(){
@@ -216,7 +254,7 @@ function chart(P){
 let WEEKS=[];
 function crowns(P){const S=D.settings;P.forEach(p=>{p.crowns=0;p.crown=false;p.crownWeeks=[]});WEEKS=[];
  for(let ws=weekMon(S.start);add(ws,6)<W.today;ws=add(ws,7)){
-  const tot=P.map(p=>{let v=0;for(let i=0;i<7;i++)v+=p.byDay[add(ws,i)]||0;return [p,v]}),top=Math.max(...tot.map(x=>x[1]));
+  const tot=P.map(p=>{let v=0;for(let i=0;i<7;i++)v=cents(v+(p.byDay[add(ws,i)]||0));return [p,v]}),top=Math.max(...tot.map(x=>x[1]));
   const win=top>0.004?tot.filter(x=>top-x[1]<0.005).map(x=>x[0]):[];
   win.forEach(p=>{p.crowns++;p.crownWeeks.push(ws)});WEEKS.push({ws,win,top})}
  const cur=WEEKS[WEEKS.length-1];if(cur&&add(cur.ws,13)>=W.today)cur.win.forEach(p=>p.crown=true)}
@@ -263,7 +301,7 @@ const BADGES=[
  ['🤡','Paid to work','A day where you lost money.',x=>x.days.find(d=>d.profit<0)?.date],
  ['🧾','The taxman cometh','A sales day where eBay and ad fees beat your profit.',x=>x.days.find(d=>d.sales>0&&d.fees>d.profit)?.date],
  ['🥫','Charity work','A sales day averaging under $3 profit a sale.',x=>x.days.find(d=>d.sales>0&&d.profit/d.sales<3)?.date],
- ['💎','Margin monster','Average $10+ profit a sale once you have 10+ sales.',x=>{let n=0,p=0;for(const d of x.days){n+=d.sales;p+=d.profit;if(n>=10&&p/n>=10)return d.date}return null}],
+ ['💎','Margin monster','Average $10+ profit a sale once you have 10+ sales.',x=>{let n=0,p=0;for(const d of x.days){n+=d.sales;p=cents(p+d.profit);if(n>=10&&p/n>=10)return d.date}return null}],
  ['🛒','Big spender','$500+ of supplier orders in one day.',x=>x.days.find(d=>d.costs>=500)?.date],
  ['🏛️','Century club','100 total sales.',x=>cumHit(x.days,'sales',100)],
  ['🏪','Grand opening','1,000 live listings.',x=>listHit(x,1000)],
@@ -280,7 +318,7 @@ const BADGES=[
  ['🐓','Early bird','Send a report between 5 and 7 AM (US Eastern).',x=>x.log.find(r=>{const h=hourET(r.at);return h>=5&&h<7})&&dayET(new Date(x.log.find(r=>{const h=hourET(r.at);return h>=5&&h<7}).at))],
  ['⌨️','Ctrl+Z','Correct a day you already reported.',x=>{const r=x.log.find(r=>r.replaced>0);return r?dayET(new Date(r.at)):null}]
 ];
-function bigWeek(days,n){const w={};for(const d of days){const k=weekMon(d.date);w[k]=(w[k]||0)+d.profit;if(w[k]>=n)return d.date}return null}
+function bigWeek(days,n){const w={};for(const d of days){const k=weekMon(d.date);w[k]=cents((w[k]||0)+d.profit);if(w[k]>=n)return d.date}return null}
 function weekMon(iso){const d=new Date(iso+'T12:00:00Z');return add(iso,-((d.getUTCDay()+6)%7))}
 function weekend(days){const m=Object.fromEntries(days.map(d=>[d.date,d]));for(const d of days){if(new Date(d.date+'T12:00:00Z').getUTCDay()===0&&d.profit>0){const sat=m[add(d.date,-1)];if(sat&&sat.profit>0)return d.date}}return null}
 function nthStore(x,n){if(x.stores.length<n)return null;const S=D.settings.start;return x.stores.map(s=>s.start>S?s.start:S).sort()[n-1]}
@@ -292,24 +330,26 @@ const hourET=iso=>+new Intl.DateTimeFormat('en-US',{timeZone:TZ,hour:'numeric',h
 function streak(days,ok,n){let run=0,prev=null;
  for(const d of days){const cont=prev&&add(prev,1)===d.date;run=ok(d)?(cont?run+1:1):0;if(run>=n)return d.date;prev=d.date}return null}
 function cumHit(days,k,n){let c=0;for(const d of days){c+=d[k];if(c>=n)return d.date}return null}
+// a report that changed nothing (same store, days and profit as the one before it) earns no badges
+const resent=(r,i)=>{const q=LOG.slice(i+1).find(q=>q.store===r.store&&q.from<=r.to&&q.to>=r.from);return r.replaced>=r.days&&!!q&&q.from===r.from&&q.to===r.to&&q.days===r.days&&q.profit===r.profit};
 function renderBadges(P){
  const byStore={};P.forEach(p=>p.stores.forEach(s=>byStore[s.username]=p.id));
  const X=P.map(p=>{
   const map={};for(const s of p.stores)for(const r of s.rows){const o=map[r.date]||(map[r.date]={date:r.date,revenue:0,costs:0,fees:0,refunds:0,sales:0,profit:0});
-   for(const k of ['revenue','costs','fees','refunds','sales','profit'])o[k]+=r[k]}
+   for(const k of ['revenue','costs','fees','refunds','sales','profit'])o[k]=cents(o[k]+r[k])}
   const days=Object.values(map).sort((a,b)=>a.date<b.date?-1:1);
-  return {...p,days,lastDate:days.length?days[days.length-1].date:W.today,log:LOG.filter(r=>byStore[r.store]===p.id).slice().reverse(),dayWins:[],wins:[],bully:null,comeback:null}});
+  return {...p,days,lastDate:days.length?days[days.length-1].date:W.today,log:LOG.filter((r,i)=>byStore[r.store]===p.id&&!resent(r,i)).slice().reverse(),dayWins:[],wins:[],bully:null,comeback:null}});
  // head-to-head days, streaks of wins, comebacks
  if(X.length>1){const dates=[...new Set(X.flatMap(x=>x.days.map(d=>d.date)))].sort();let runs={},behind={};
-  for(const dt of dates){const v=X.map(x=>({x,p:x.byDay[dt]})).filter(o=>o.p!==undefined);
-   if(v.length===X.length){v.sort((a,b)=>b.p-a.p);
-    if(v[0].p-v[1].p>0.004){v[0].x.dayWins.push(dt);v[0].x.wins.push({d:dt,m:v[0].p-v[1].p});
-     const lw=v[0].x.dayWins[v[0].x.dayWins.length-2];runs[v[0].x.id]=lw&&add(lw,1)===dt?(runs[v[0].x.id]||0)+1:1;
-     X.forEach(x=>{if(x!==v[0].x)runs[x.id]=0});if(runs[v[0].x.id]>=5&&!v[0].x.bully)v[0].x.bully=dt}
-    else X.forEach(x=>runs[x.id]=0)}
-   const cum=X.map(x=>({x,c:x.series.find(s=>s[0]===dt)?.[1]??0}));const top=Math.max(...cum.map(o=>o.c));
+  for(const dt of dates){const r=dayResult(dt,X),w=r.win;
+   if(w){w.dayWins.push(dt);w.wins.push({d:dt,m:r.m});
+     const lw=w.dayWins[w.dayWins.length-2];runs[w.id]=lw&&add(lw,1)===dt?(runs[w.id]||0)+1:1;
+     X.forEach(x=>{if(x!==w)runs[x.id]=0});if(runs[w.id]>=5&&!w.bully)w.bully=dt}
+   else if(r.done)X.forEach(x=>runs[x.id]=0);
+   if(CHAMP&&dt>CHAMP.date)continue; // no lead changes after the finish
+   const cum=X.filter(x=>x.d1<=dt).map(x=>({x,c:x.series.find(s=>s[0]===dt)?.[1]??0}));const top=Math.max(...cum.map(o=>o.c));
    cum.forEach(o=>{if(o.c<top-0.004)behind[o.x.id]=true;else if(behind[o.x.id]&&cum.filter(q=>q.c===top).length===1&&!o.x.comeback)o.x.comeback=dt})}}
- const rows=BADGES.map(([ic,name,desc,fn])=>{const got=X.map(x=>({x,d:fn(x)})).filter(o=>o.d);return {ic,name,desc,got}});
+ const rows=BADGES.map(([ic,name,desc,fn])=>{const got=X.map(x=>({x,d:safe(fn,x)})).filter(o=>o.d);return {ic,name,desc,got}});
  window.BROWS=rows;
  rows.sort((a,b)=>(b.got.length>0)-(a.got.length>0));
  const tally=X.map(x=>({x,n:rows.filter(r=>r.got.some(o=>o.x===x)).length})).sort((a,b)=>b.n-a.n);
@@ -469,21 +509,28 @@ function renderReplyBar(){const f=$('#chat-f');if(!f)return;let bar=$('#chat-rep
  bar.innerHTML='<div><b>Replying to '+esc(w.label)+'</b><span>'+esc(snipOf(m))+'</span></div><button type="button" class="x" aria-label="Cancel reply">×</button>';
  bar.querySelector('.x').onclick=()=>{clearReply();$('#chat-in').focus()}}
 function jumpTo(id){const el=$('#chat-list').querySelector('[data-mid="'+CSS.escape(id)+'"]');if(!el)return;el.scrollIntoView({block:'center',behavior:'smooth'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}
+let CHAT_COUNTS=null,CHAT_GOT=false; // messages per player (from the server) · has the first page of chat arrived
+const inLog=m=>{const c=m.card;return !!c&&LOG.some(r=>r.from===c.from&&r.to===c.to&&r.profit===c.profit&&Math.abs(Date.parse(r.at)-m.at)<15e3)};
 async function loadChat(){
- if(!ME){CHAT=[];CHAT_AT=0;renderChat(true);renderChatBadge();return}
- if(CHAT_BUSY||STATIC)return;CHAT_BUSY=true;
+ if(!ME){CHAT_COUNTS=null;CHAT_GOT=false;CHAT=[];CHAT_AT=0;renderChat(true);renderChatBadge();return}
+ if(CHAT_BUSY||STATIC)return;CHAT_BUSY=true;let fresh=false;
  try{const r=await fetch('/api/chat?since='+CHAT_AT,{headers:TOKEN?{authorization:'Bearer '+TOKEN}:{}});if(!r.ok)throw 0;const j=await r.json();
   if(j.locked){CHAT=[];CHAT_AT=0;renderChat(true);renderChatBadge();return}
-  if(j.messages.length){let added=false;const byId=new Map(CHAT.map((m,i)=>[m.id,i]));j.messages.forEach(m=>{if(byId.has(m.id))CHAT[byId.get(m.id)]=m;else{CHAT.push(m);added=true}});
+  if(j.counts)CHAT_COUNTS=j.counts;
+  if(j.messages.length){let added=false;const byId=new Map(CHAT.map((m,i)=>[m.id,i]));
+   fresh=CHAT_GOT&&j.messages.some(m=>m.system&&!m.auto&&!byId.has(m.id)&&!inLog(m)); // someone sent numbers this page doesn't have yet
+   j.messages.forEach(m=>{if(byId.has(m.id))CHAT[byId.get(m.id)]=m;else{CHAT.push(m);added=true}});
    CHAT.sort((a,b)=>a.at-b.at);CHAT_AT=Math.max(CHAT_AT,...j.messages.map(m=>m.up||m.at));
    if(CHAT_OPEN){renderChat(added);if(!document.hidden)markChatSeen()}else renderChatBadge()}
   else if(!$('#chat-list').dataset.ready)renderChat(true);
+ CHAT_GOT=true;
  if(typeof checkRides==='function')checkRides();
- }catch(e){}finally{CHAT_BUSY=false}}
+ }catch(e){}finally{CHAT_BUSY=false}
+ if(fresh)refresh()}
 // Each check is one Netlify function call (costs credits), so only check while someone's actually looking:
 // every 8s with chat open, every 60s with it closed, never in a background tab or when logged out.
 function chatLoop(){clearTimeout(CHAT_T);if(document.hidden||!ME||STATIC)return;CHAT_T=setTimeout(async()=>{await loadChat();chatLoop()},CHAT_OPEN?8000:60000)}
-document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(CHAT_T);return}if(ME){loadChat();chatLoop()}if(CHAT_OPEN)markChatSeen()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(CHAT_T);return}refresh(15e3).then(()=>{if(ME&&!document.hidden){loadChat();chatLoop()}if(CHAT_OPEN&&!document.hidden)markChatSeen()})});
 const chatTime=ms=>new Date(ms).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 function renderChat(scroll){
  const el=$('#chat-list');if(!el)return;el.dataset.ready=1;
@@ -866,20 +913,21 @@ function renderLocks(){
 
 /* ---------- profile pages ---------- */
 async function renderProfile(){
- const id=decodeURIComponent(location.hash.slice(3)),p=PL.find(x=>x.id===id),el=$('#v-pf');
+ let id=location.hash.slice(3);try{id=decodeURIComponent(id)}catch(e){} // a mangled link is just an unknown player
+ const p=PL.find(x=>x.id===id),el=$('#v-pf');
  if(!p){el.innerHTML='<div class="card empty">No player called "'+esc(id)+'". <a href="#scoreboard">Back to the scoreboard</a></div>';return}
  const S=D.settings,mine=ME&&ME.player===p.id,pct=Math.max(0,Math.min(100,p.net/S.goal*100));
  const badges=(window.BROWS||[]).filter(r=>r.got.some(o=>o.x.id===p.id)).map(r=>({...r,d:r.got.find(o=>o.x.id===p.id).d}));
- const ms=(S.milestones||[]).filter(m=>p.hit[m]).map(m=>({m,d:p.hit[m],first:PL.every(o=>!o.hit[m]||o.hit[m]>=p.hit[m])}));
+ const ms=(S.milestones||[]).filter(m=>p.hit[m]).map(m=>({m,d:p.hit[m],first:isFirst(p,m)}));
  const mylog=LOG.filter(r=>r.byId===p.id||(!r.byId&&p.stores.some(s=>s.username===r.store))).slice(0,8);
  el.innerHTML='<a class="back" href="#scoreboard">← Scoreboard</a>'
  +'<div class="card prof" style="--pc:'+p.color+'"><div class="ptop">'+face(p,'big-face')+(p.art?'<img class="pf-art" src="'+esc(p.art)+'" alt="">':'')
- +'<div class="pinfo"><div class="h" style="color:'+p.color+'">'+esc(p.name)+'</div>'+(p.pr.username?'<div class="note">@'+esc(p.pr.username)+(p.pr.joined?' · joined '+niceY(p.pr.joined):'')+'</div>':'<div class="note">No login yet</div>')
+ +'<div class="pinfo"><div class="h" style="color:'+p.color+'">'+esc(p.name)+'</div>'+(p.pr.username?'<div class="note">@'+esc(p.pr.username)+(p.pr.joined?' · joined '+niceY(p.pr.joined):'')+'</div>':LOCKED()?'':'<div class="note">No login yet</div>')
  +(p.pr.bio?'<p class="bio">'+linkify(p.pr.bio)+'</p>':(mine?'<p class="bio note">No bio yet.</p>':''))
  +(p.pr.trash?'<div class="trash">“'+esc(p.pr.trash)+'”</div>':'')
  +'<div class="btns">'+(mine?'<button class="pill" type="button" data-open="edit">Edit profile</button><button class="pill ghost" type="button" data-open="password">Change password</button>':'')+'<button class="pill ghost shr2" type="button" data-share="player" data-pid="'+p.id+'">'+SHARE_IC+' Player card</button>'+(p.finish?'<button class="pill ghost shr2" type="button" data-share="projection" data-pid="'+p.id+'">'+SHARE_IC+' Projection</button>':'')+'</div>'+'</div></div>'
  +'<div class="pstats"><div><span>Rank</span><b>'+(PL.length>1&&PL.every(o=>o.rank===1)?'Tied':'#'+p.rank)+'</b></div><div><span>Net profit</span><b>'+usd(p.net)+'</b></div><div><span>Sales</span><b>'+p.sales+'</b></div><div><span>Avg / sale</span><b>'+(p.sales?usd(p.avg):'–')+'</b></div><div><span>'+winLabel()+'</span><b>'+usd0(p.last7)+'</b></div><div><span>Live listings</span><b>'+p.listings.toLocaleString()+'</b></div></div>'
- +'<div class="bar"><i style="width:'+pct+'%"></i></div><div class="sub"><span>'+pct.toFixed(1)+'% of '+usd0(S.goal)+'</span><span>'+(p.crossed?'Reached '+usd0(S.goal)+' on '+nice(p.crossed):p.finish?'On pace for ~'+niceY(p.finish):'No pace yet')+'</span></div></div>'
+ +'<div class="bar"><i style="width:'+pct+'%"></i></div><div class="sub"><span>'+pct.toFixed(1)+'% of '+usd0(S.goal)+'</span><span>'+(p.crossed?'Reached '+usd0(S.goal)+' on '+nice(p.crossed):p.finish?'On pace for ~'+niceY(p.finish):CHAMP?'Finished #'+p.rank:'No pace yet')+'</span></div></div>'
  +'<div class="grid2"><div class="card"><h2>Badges · '+badges.length+'</h2>'+(badges.length?'<div class="minis">'+badges.map(b=>'<button type="button" class="mini-b" data-share="badge" data-pid="'+p.id+'" data-b="'+esc(b.name)+'" title="'+esc(b.desc)+' · tap to share"><i>'+b.ic+'</i>'+esc(b.name)+'<small>'+nice(b.d)+'</small></button>').join('')+'</div>':'<p class="note">None yet.</p>')+'</div>'
  +'<div class="card"><h2>Milestones · '+ms.length+'</h2>'+(ms.length?'<div class="minis">'+ms.map(x=>'<button type="button" class="mini-b'+(x.first?' gold':'')+'" data-share="milestone" data-pid="'+p.id+'" data-m="'+x.m+'" title="Tap to share"><i>'+(x.first?'★':'✓')+'</i>'+short(x.m)+' '+esc(MSN[x.m]||'')+'<small>'+nice(x.d)+(x.first?' · first':'')+'</small></button>').join('')+'</div>':'<p class="note">None yet. First stop: $1.</p>')+'</div></div>'
  +'<div class="card"><h2>Gear · '+gearOf(p).length+' / '+GEAR.length+(p.crowns?' <span class="crowns">👑 '+p.crowns+'</span>':'')+'</h2><p class="note" style="margin:0 0 10px">Loot that shows up on '+esc(p.name)+'\'s character as milestones fall. Looks only, no points.'+(p.crowns?' Crowns: '+p.crownWeeks.map(w=>nice(w)+'–'+nice(add(w,6))).join(', ')+'.':' Win a Mon–Sun week on profit to wear the 👑.')+'</p><div class="gearlist">'
@@ -908,14 +956,20 @@ async function renderAdmin(){
   $('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(url)}catch(e){$('.linkbox').select();document.execCommand('copy')}toast('Link copied.')}}catch(e){msg(esc(e.message),true)}});
 }
 
-async function fetchData(){
+let DATA_AT=0,DATA_N=0,DATA_GOT=0,DATA_RAW='';
+async function fetchData(){ // resolves true when something changed since the last load
+ const n=++DATA_N;
  const h=TOKEN?{authorization:'Bearer '+TOKEN}:{};
- const r=await fetch('/api/data?t='+Date.now(),{headers:h});if(!r.ok)throw new Error('data '+r.status);D=await r.json();STATIC=false;
+ const r=await fetch('/api/data?t='+Date.now(),{headers:h});if(!r.ok)throw new Error('data '+r.status);const raw=await r.text(),d=JSON.parse(raw);
+ if(n<DATA_GOT)return true; // a newer load already finished
+ const changed=raw!==DATA_RAW;DATA_GOT=n;DATA_RAW=raw;DATA_AT=Date.now();D=d;STATIC=false;
  TZ=D.settings.tz||TZ;
- ROWS={};for(const [u,rows] of Object.entries(D.entries||{}))ROWS[u]=rows.map(o=>({...o,profit:o.revenue-o.costs-o.fees-o.refunds})).sort((a,b)=>a.date<b.date?-1:1);
+ ROWS={};for(const [u,rows] of Object.entries(D.entries||{}))ROWS[u]=(rows||[]).filter(o=>o&&/^\d{4}-\d\d-\d\d$/.test(o.date)&&!isNaN(Date.parse(o.date)))
+  .map(o=>{const x={...o};for(const c of COLS.slice(1))x[c]=+o[c]||0;x.profit=cents(x.revenue-x.costs-x.fees-x.refunds);return x}).sort((a,b)=>a.date<b.date?-1:1);
  LOG=D.log||[];
  if(D.locked)fakeNumbers();
  document.body.classList.toggle('locked',!!D.locked);
+ return changed;
 }
 /* Logged out: the server sends no numbers at all. These made-up ones only exist so the blurred page has a shape. */
 function fakeNumbers(){
@@ -924,24 +978,56 @@ function fakeNumbers(){
  allStores().forEach((st,i)=>{const from=st.start>D.settings.start?st.start:D.settings.start,rows=[];
   for(let d=from;d<=end;d=add(d,1)){const sales=Math.floor(rnd()*4),rev=sales*(20+rnd()*30),costs=rev*.58,fees=rev*.15;
    rows.push({date:d,revenue:rev,costs,fees,refunds:0,sales,listings:1000+i*300,profit:rev-costs-fees})}
+  // never let the made-up totals reach the goal: a filler league can't have a winner
+  const sum=rows.reduce((t,r)=>t+r.profit,0),k=Math.min(1,D.settings.goal*(.2+.12*((i*2)%5))/Math.max(sum,1));
+  rows.forEach(r=>{for(const c of ['revenue','costs','fees'])r[c]=cents(r[c]*k);r.profit=cents(r.revenue-r.costs-r.fees)});
   ROWS[st.username]=rows;
   rows.slice(-3).forEach(r=>LOG.push({store:st.username,from:r.date,to:r.date,profit:r.profit,at:Date.parse(r.date+'T23:00:00Z')}))});
  LOG.sort((a,b)=>b.at-a.at);
 }
 const LOCKED=()=>!!(D&&D.locked);
-async function reload(){await fetchData();render();renderMe();renderAcct();renderSetup();renderKeyboxes();updPrompts();renderChat();loadChat();chatLoop();
- const last=Object.values(ROWS).flat().map(r=>r.date).sort().pop();
+function showUpd(){const last=Object.values(ROWS).flat().map(r=>r.date).filter(d=>d<W.today).sort().pop();
  $('#upd').textContent=LOCKED()?'Numbers are private. Log in to see them.':last?'Latest numbers: '+nice(last)+'. Profits are self-reported; every report is listed under Recent reports.':'No numbers reported yet.'}
+/* When the data or the day changes under an open tab, the submit forms get fresh defaults, but never lose what someone picked or typed. */
+const TYPED=['#d-revenue','#d-costs','#d-fees','#d-refunds','#d-sales','#d-listings','#s-name','#s-user'];
+document.addEventListener('change',e=>{if(e.target.id==='d-date'||e.target.id==='s-start')e.target.dataset.touched=1});
+function keepForms(was){
+ if(!formsReady||!was)return ()=>{};
+ const day=$('#d-date'),start=$('#s-start'),typed=TYPED.some(i=>$(i).value.trim())||$('#c-file').files.length>0;
+ const mine=day.dataset.touched||day.value!==add(was,-1)||!!document.querySelector('#fday .filled'),mineS=start.dataset.touched||start.value!==was; // dates that aren't the default stay
+ const old=['#d-date','#s-start','#d-store','#c-store','#a-store','#s2-agent','#s2-time'].map(i=>[i,$(i).value]);
+ if(!typed&&!new URLSearchParams(location.search).get('report'))formsReady=false; // untouched: render() rebuilds them
+ return ()=>{const moved=was!==W.today;
+  for(const [i,v] of old){const el=$(i);if(i==='#d-date'?!mine:i==='#s-start'&&!mineS)continue;if(el.value===v)continue;
+   if(el.options&&![...el.options].some(o=>o.value===v))continue;el.value=v;if(i==='#d-store'&&el.onchange)el.onchange()}
+  day.max=add(W.today,-1);start.max=W.today;
+  if(!mine)day.value=add(W.today,-1);if(!mineS)start.value=W.today;
+  if(moved&&!mine&&typed){const m=$('#d-msg');m.className='msg';m.textContent='It\'s a new day, so the date moved to '+nice(day.value)+'. Check it before you send.'}}}
+async function reload(quiet){
+ const was=W&&W.today,changed=await fetchData();if(quiet&&!changed&&was===dayET())return; // nothing new: leave the page alone
+ draw(was,quiet)}
+function draw(was,quiet){
+ const forms=keepForms(was===dayET()&&!quiet?null:was),menu=$('#me-menu');render();safe(forms);safe(renderMe);
+ if(!(quiet&&menu&&!menu.hidden))safe(renderAcct);
+ if(!(quiet&&$('#setup-f')))safe(renderSetup); // don't wipe a half-filled questionnaire
+ safe(renderKeyboxes);safe(updPrompts);safe(renderChat);safe(loadChat);safe(chatLoop);safe(showUpd)}
+/* Keep an open tab current: after someone's report shows up in chat, when the tab comes back, and when the day changes. */
+let REFRESHING=false,REFRESH_MORE=false;
+async function refresh(minAge=0){
+ if(!D||!W||STATIC||document.hidden)return;
+ if(dayET()===W.today&&Date.now()-DATA_AT<minAge)return;
+ if(REFRESHING){REFRESH_MORE=true;return}REFRESHING=true;
+ try{await reload(true)}catch(e){if(dayET()!==W.today)safe(draw,W.today,true)} // offline at midnight: still roll the day over
+ finally{REFRESHING=false}
+ if(REFRESH_MORE){REFRESH_MORE=false;refresh()}}
+setInterval(()=>{if(!document.hidden&&W&&dayET()!==W.today)refresh()},30e3); // no network unless the day really changed
 
 /* load */
 (async()=>{
- route();tipify();
- try{
-  await restoreSession();await fetchData();
-  render();renderMe();renderAcct();renderSetup();setupLinks();setupChat();saveFromLink();
-  const last=Object.values(ROWS).flat().map(r=>r.date).sort().pop();
-  $('#upd').textContent=LOCKED()?'Numbers are private. Log in to see them.':last?'Latest numbers: '+nice(last)+'. Profits are self-reported; every report is listed under Recent reports.':'No numbers reported yet.';
- }catch(e){$('#board').innerHTML='<li class="empty">Couldn\'t load the scoreboard. Refresh in a minute.</li>';console.error(e)}
+ safe(route);safe(tipify);
+ try{await restoreSession();await fetchData();render()}
+ catch(e){$('#board').innerHTML='<li class="empty">Couldn\'t load the scoreboard. Refresh in a minute.</li>';console.error(e);if(!D)return}
+ for(const f of [renderMe,renderAcct,renderSetup,setupLinks,setupChat,saveFromLink,showUpd])safe(f);
 })();
 
 /* share buttons anywhere on the page */

@@ -3,12 +3,13 @@
 let WR_PENDING=false,WR=null;
 
 function wrapStats(){
- const S=D.settings,P=PL.slice(),champ=P.find(p=>p.crossed)||null,lead=champ||P[0];
- const ps=P.map(p=>{const days=dayRows(p);let best=null,run=0,streak=0,pd=null;
+ const S=D.settings,P=PL.slice(),champ=CHAMP&&P.find(p=>p.id===CHAMP.id)||null,lead=champ||P[0],end=champ?CHAMP.date:W.end; // a finished season stops at the winning date
+ const ps=P.map(p=>{const days=dayRows(p).filter(d=>d.date<=end);let best=null,run=0,streak=0,pd=null;
   for(const d of days){if(!best||d.profit>best.profit)best=d;const cont=pd&&add(pd,1)===d.date;run=d.profit>0?(cont?run+1:1):0;streak=Math.max(streak,run);pd=d.date}
-  return {p,best:best&&best.profit>0.004?best:null,streak,crowns:p.crowns||0,badges:badgeCount(p),
-   firsts:(S.milestones||[]).filter(m=>p.hit[m]&&P.every(o=>!o.hit[m]||o.hit[m]>=p.hit[m])).length,
-   chat:(CHAT||[]).filter(m=>m.pid===p.id&&!m.system).length}});
+  return {p,best:best&&best.profit>0.004?best:null,streak,sales:days.reduce((t,d)=>t+d.sales,0),crowns:(p.crownWeeks||[]).filter(w=>add(w,6)<=end).length,
+   badges:(window.BROWS||[]).filter(r=>r.got.some(o=>o.x.id===p.id&&(!champ||o.d<=end))).length,
+   firsts:(S.milestones||[]).filter(m=>isFirst(p,m)).length,
+   chat:CHAT_COUNTS?CHAT_COUNTS[p.id]||0:(CHAT||[]).filter(m=>m.pid===p.id&&!m.system).length}});
  const top=(k)=>ps.slice().sort((a,b)=>(b[k]||0)-(a[k]||0))[0];
  const big=ps.filter(x=>x.best).sort((a,b)=>b.best.profit-a.best.profit)[0]||null;
  const crown=top('crowns'),streak=top('streak'),loud=top('chat');
@@ -16,15 +17,15 @@ function wrapStats(){
  const msg=(CHAT||[]).filter(m=>!m.system&&m.text&&rxn(m)>0).sort((a,b)=>rxn(b)-rxn(a)||b.at-a.at)[0]||null;
  return {S,P,champ,lead,final:!!champ,ps,big,crown:crown&&crown.crowns?crown:null,streak:streak&&streak.streak>1?streak:null,
   loud:loud&&loud.chat?loud:null,msg,rxn,tab:champ?P.filter(p=>p!==champ):P.length>1?P.slice(1):[],
-  totalNet:P.reduce((t,p)=>t+p.net,0),totalSales:P.reduce((t,p)=>t+p.sales,0),days:Math.max(1,diff(S.start,W.today)+1)}}
+  totalNet:cents(P.reduce((t,p)=>t+p.net,0)),totalSales:ps.reduce((t,x)=>t+x.sales,0),days:Math.max(1,diff(S.start,champ?end:W.today)+1)}}
 
 /* ---------- shareable card ---------- */
 CARD_LABEL.wrapped='Season Wrapped';
 function specWrapped(){const w=wrapStats(),L=w.lead;
  return {type:'wrapped',pid:L.id,name:L.name,final:w.final,season:w.S.season,net:r2(L.net),date:L.crossed||null,dn:L.crossed?diff(L.d1||w.S.start,L.crossed)+1:null,
-  ps:w.P.map(p=>({pid:p.id,name:p.name,net:r2(p.net),crowns:p.crowns||0})),
+  ps:w.ps.map(({p,crowns})=>({pid:p.id,name:p.name,net:r2(p.net),crowns})),
   big:w.big?{name:w.big.p.name,profit:r2(w.big.best.profit),date:w.big.best.date}:null,
-  tab:w.tab.map(p=>p.name),stakes:w.S.stakes||'',dayN:raceDay()}}
+  tab:w.tab.map(p=>p.name),stakes:w.S.stakes||'',dayN:w.days}}
 DRAW.wrapped=async function(c,s,o){
  const img=await loadImg(s.art);photo(c,img,72,176,200,262,26,{text:initials2(s.name),size:72,color:s.color});
  txt(c,'SEASON '+(s.season||1)+(s.final?' WRAPPED':' SO FAR'),304,222,{size:28,color:CK.gold,ls:4});
