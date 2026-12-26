@@ -397,7 +397,7 @@ function fillForms(P){
   const x=n.some(v=>v[1])?NaN:toCents(n[0][0]-n[1][0]-n[2][0]-n[3][0]);$('#d-net').textContent=isFinite(x)?usd(x):'–';$('#d-net').style.color=x<0?'var(--red)':''};
  $('#d-store').onchange=()=>{disarm();pre()};pre();
  [...DNUMS,'#d-date'].forEach(i=>$(i).oninput=live);
- $('#fday').onsubmit=async e=>{e.preventDefault();if(go.disabled||Date.now()-at<600)return;const m=$('#d-msg'); // a double click doesn't count as the confirmationm.className='msg err';
+ $('#fday').onsubmit=async e=>{e.preventDefault();if(go.disabled||Date.now()-at<600)return;const m=$('#d-msg');m.className='msg err'; // a double click doesn't count as the confirmation
   if(!TOKEN||!ME){m.textContent='Log in first.';openModal('login');return}
   const u=$('#d-store').value,st=storeOf(u);if(!st)return m.textContent=NO_STORE;
   const raw={date:$('#d-date').value};for(const c of COLS.slice(1))raw[c]=typed('#d-'+c)||(c==='listings'?String(defListings()):'0');
@@ -1033,7 +1033,7 @@ async function renderAdmin(){
   ADM_NOTE=j.warning?'<span class="neg">'+esc(j.name)+' is approved, but: '+esc(j.warning)+'</span>':'';toast(j.name+(j.linked?' can log in now.':' is in the league.'));await softReload();if(location.hash.startsWith('#u/'))renderProfile()}));
  el.querySelectorAll('[data-no]').forEach(b=>b.onclick=()=>{if(Date.now()-(b.dataset.sure||0)<600)return;if(!b.dataset.sure){b.dataset.sure=Date.now();b.textContent='Sure?';return}once(b,async()=>{await api('admin/decline',{username:b.dataset.no});await renderAdmin()})()});
  el.querySelectorAll('[data-reset]').forEach(b=>b.onclick=once(b,async()=>{const j=await api('admin/reset',{player:b.dataset.reset});
-  msg('One-time link for '+esc(PL.find(p=>p.id===b.dataset.reset).name)+' (send it privately; it works once):<br><input class="linkbox" readonly aria-label="One-time link" value="'+esc(location.origin+j.link)+'"> <button class="pill" type="button" id="cp">Copy</button>')}));
+  msg('One-time link for '+esc(PL.find(p=>p.id===b.dataset.reset).name)+' (send it privately; it works once, within 24 hours):<br><input class="linkbox" readonly aria-label="One-time link" value="'+esc(location.origin+j.link)+'"> <button class="pill" type="button" id="cp">Copy</button>')}));
 }
 
 async function fetchData(){
