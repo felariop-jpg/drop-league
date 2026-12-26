@@ -99,9 +99,15 @@ function wslides(w){const L=w.lead,out=[];
  return out}
 const dayOfMs=ms=>new Date(ms).toLocaleDateString('en-CA',{timeZone:TZ});
 
+// Wrapped sits on its own #wrapped history entry, so the browser's Back button closes it. A page that was opened
+// straight from a #wrapped link has nothing of ours underneath, so put the scoreboard there first.
+let WR_DIRECT=location.hash==='#wrapped'&&!(history.state&&history.state.wr);
+addEventListener('hashchange',()=>{WR_DIRECT=false;if(WR&&location.hash!=='#wrapped'){closeModal();closeWrapped(true)}});
 async function openWrapped(){
  if(!D||!PL.length){WR_PENDING=true;return}
  if(LOCKED()){openModal('login');return}
+ if(WR_DIRECT&&location.hash==='#wrapped'){history.replaceState(null,'',location.pathname+location.search);history.pushState({wr:1},'','#wrapped')}
+ WR_DIRECT=false;const from=WR?WR.from:document.activeElement;
  if(ME&&!CHAT.length){try{await loadChat()}catch(e){}}
  closeWrapped(true);const w=wrapStats(),sl=wslides(w);
  const el=document.createElement('div');el.className='wr';el.id='wrapped';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','Season Wrapped');
@@ -109,29 +115,34 @@ async function openWrapped(){
   +'<div class="wstage">'+sl.map((s,i)=>'<section class="wsl" style="--wc:'+s.c+'" aria-hidden="true" data-i="'+i+'">'+s.h+'</section>').join('')+'</div>'
   +'<button class="wnav prev" type="button" aria-label="Previous"></button><button class="wnav next" type="button" aria-label="Next"></button>';
  document.body.appendChild(el);document.body.classList.add('wr-open');
- WR={el,i:-1,n:sl.length,t:null,paused:false,sl};
+ el.tabIndex=-1;WR={el,i:-1,n:sl.length,t:null,paused:false,sl,from};
  el.querySelector('.wx').onclick=()=>closeWrapped();
  el.querySelector('.prev').onclick=()=>wgo(WR.i-1);el.querySelector('.next').onclick=()=>wgo(WR.i+1);
- el.addEventListener('click',e=>{const em=e.target.closest('[data-emote]');if(em){setEmote(em.closest('.wsl'),em.dataset.emote);return}if(e.target.closest('[data-wshare]')){openCard(specWrapped(),{send:true})}if(e.target.closest('[data-wreplay]'))wgo(0)});
- el.addEventListener('pointerdown',e=>{if(e.target.closest('.wnav')){WR.paused=true;el.classList.add('paused')}});
+ el.addEventListener('click',e=>{const em=e.target.closest('[data-emote]');if(em){setEmote(em.closest('.wsl'),em.dataset.emote);return}if(e.target.closest('[data-wshare]')){openCard(specWrapped(),{send:true})}if(e.target.closest('[data-wreplay]')){wgo(0);el.focus({preventScroll:true});return}
+  if(e.target.closest('.wsl')&&!e.target.closest('button,a'))wgo(WR.i+(e.clientX<innerWidth*.3?-1:1))}); // slides lie on top of the prev/next buttons so they can scroll
+ el.addEventListener('pointerdown',e=>{if(e.target.closest('.wnav,.wsl')&&!e.target.closest('button:not(.wnav),a')){WR.paused=true;el.classList.add('paused')}});
  const resume=()=>{if(WR&&WR.paused){WR.paused=false;el.classList.remove('paused')}};el.addEventListener('pointerup',resume);el.addEventListener('pointercancel',resume);
- wgo(0);setTimeout(()=>el.querySelector('.wx').focus({preventScroll:true}),50)}
+ wgo(0);setTimeout(()=>{if(WR&&WR.el===el&&!$('#modal').open)el.focus({preventScroll:true})},50)}
 const WR_MS=6500;
 function wgo(i){if(!WR)return;if(i<0)i=0;if(i>=WR.n){closeWrapped();return}
  const {el}=WR;WR.i=i;clearInterval(WR.t);
- el.querySelectorAll('.wsl').forEach((s,k)=>{const on=k===i;s.classList.toggle('on',on);s.setAttribute('aria-hidden',!on)});
+ el.querySelectorAll('.wsl').forEach((s,k)=>{const on=k===i;s.classList.toggle('on',on);s.setAttribute('aria-hidden',!on);s.inert=!on;if(on)s.scrollTop=0});
  el.querySelectorAll('.wbars i').forEach((b,k)=>{b.className=k<i?'done':k===i?'now':''});
  el.style.setProperty('--wc',WR.sl[i].c);
  const cur=el.querySelectorAll('.wsl')[i];
  cur.querySelectorAll('.emo,.ballx,.bally,.splash,.wbubble').forEach(a=>{a.style.animation='none';void a.offsetWidth;a.style.animation=''});
  cur.querySelectorAll('[data-count]').forEach(n=>{const to=+n.dataset.count,sign=!!n.dataset.sign,t0=performance.now(),dur=1100;
   const step=t=>{const k=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-k,3),v=to*e;n.textContent=(sign&&v>0?'+':'')+usd(v);if(k<1&&WR&&WR.i===i)requestAnimationFrame(step)};requestAnimationFrame(step)});
- const bar=el.querySelectorAll('.wbars i')[i].querySelector('b');let el0=0;bar.style.width='0%';
+ const bar=el.querySelectorAll('.wbars i')[i].querySelector('b');let el0=0;bar.style.width='0%';cur.onscroll=()=>{el0=0}; // still reading: don't move on yet
  if(WR.sl[i].end){bar.style.width='100%';return}
  WR.t=setInterval(()=>{if(!WR||WR.paused||document.hidden)return;el0+=100;bar.style.width=Math.min(100,el0/WR_MS*100)+'%';if(el0>=WR_MS)wgo(i+1)},100)}
-function closeWrapped(quiet){if(!WR)return;clearInterval(WR.t);WR.el.remove();WR=null;document.body.classList.remove('wr-open');
- if(!quiet&&location.hash==='#wrapped')history.replaceState(null,'',location.pathname+location.search)}
+function closeWrapped(quiet){if(!WR)return;clearInterval(WR.t);const f=WR.from;WR.el.remove();WR=null;document.body.classList.remove('wr-open');
+ const b=f&&f!==document.body&&f.isConnected?f:document.querySelector('a[href="#wrapped"]');if(b)b.focus({preventScroll:true});
+ if(!quiet&&location.hash==='#wrapped')history.back()}
 document.addEventListener('keydown',e=>{if(!WR||$('#modal').open)return;
+ const at=e.target.closest&&e.target.closest('button,a[href]');
+ if(e.key==='Tab'){const f=[...WR.el.querySelectorAll('button,a[href]')].filter(b=>!b.closest('[inert]')),i=f.indexOf(document.activeElement);e.preventDefault();f[(i<0?(e.shiftKey?f.length-1:0):i+(e.shiftKey?-1:1)+f.length)%f.length].focus();return}
+ if(at&&(e.key===' '||e.key==='Enter'))return; // Space and Enter press the focused button
  if(e.key==='Escape'){e.preventDefault();closeWrapped()}else if(e.key==='ArrowRight'||e.key===' '){e.preventDefault();wgo(WR.i+1)}else if(e.key==='ArrowLeft'){e.preventDefault();wgo(WR.i-1)}});
 // Opened straight from a #wrapped link: the page may route before this file loads, so pick it up here.
 if(location.hash==='#wrapped'){if(typeof D!=='undefined'&&D&&PL.length)openWrapped();else WR_PENDING=true}

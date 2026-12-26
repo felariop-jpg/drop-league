@@ -34,6 +34,14 @@ function photo(c,img,x,y,w,h,r,fallback){
 const initials2=n=>String(n||'?').trim().split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
 function money(x,hide,sign){if(hide)return (sign&&x<0?'−':'')+'$•••';const s=(x<0?'−':sign&&x>0?'+':'')+'$'+Math.abs(x).toLocaleString('en-US',{minimumFractionDigits:Math.abs(x)>=1000?0:2,maximumFractionDigits:Math.abs(x)>=1000?0:2});return s}
 
+/* "Hide $ amounts": no dollar figure, and nothing it can be worked out from. Percent of the goal gives the total away, and so does
+   a bar measured against it, so bars then compare the players with each other and places replace the numbers. */
+const ord=n=>n+(['th','st','nd','rd'][n%100>10&&n%100<14?0:n%10]||'th');
+const placeOf=(p,i)=>p.rank||i+1;
+const relPct=(p,ps)=>{const top=Math.max(...ps.map(q=>q.net||0));return top>0?Math.max(0,p.net||0)/top*100:0};
+const hideText=t=>String(t||'').replace(/^Up \$[\d,.]+ on you/,'Up on you').replace(/I'm only \$[\d,.]+ back\./,'I\'m right behind you.').replace(/^Won yesterday\. .*$/,'Won yesterday.')
+ .replace(/^First to \$[\d,.]+K?\. Remember that\.$/,'Got to the milestone first. Remember that.').replace(/[−+-]?\$\s?\d[\d,.]*\d*[kKmM]?/g,'$•••');
+
 function background(c,w,h,accent){
  c.fillStyle=CK.night;c.fillRect(0,0,w,h);
  c.strokeStyle='rgba(255,255,255,.035)';c.lineWidth=1;
@@ -74,6 +82,7 @@ const DRAW={
  async race(c,s,o){
   const ps=s.ps.slice(0,4),L=ps[0];
   if(s.tied||ps.length<2)txt(c,'DEAD EVEN',72,250,{w:'mono',size:64});
+  else if(o.hide)txt(c,L.name.toUpperCase()+' LEADS',72,250,{w:'mono',size:56,color:L.color,maxW:936});
   else{c.font=F(60,'mono');const a=L.name.toUpperCase()+' LEADS BY ';txt(c,a,72,250,{w:'mono',size:56,color:L.color,maxW:600});
    c.font=F(56,'mono');const w=Math.min(600,c.measureText(a).width);txt(c,money(s.gap,o.hide),72+w,250,{w:'mono',size:56,color:CK.ink,maxW:936-w})}
   txt(c,'First to '+money(s.goal,false)+' net profit wins'+(s.stakes?' · '+s.stakes:''),72,300,{w:600,size:28,color:CK.mute,maxW:936});
@@ -82,10 +91,11 @@ const DRAW={
    photo(c,img,72,y+10,112,each-30,20,{text:initials2(p.name),size:40,color:p.color});
    txt(c,'#'+p.rank,210,y+60,{w:'mono',size:34,color:CK.mute});
    txt(c,p.name.toUpperCase(),290,y+60,{w:'mono',size:40,color:p.color,maxW:420});
-   txt(c,o.hide?p.pct.toFixed(1)+'%':money(p.net,false),1008,y+64,{size:56,align:'right',maxW:300});
-   bar(c,210,y+90,798,22,p.pct,p.color);
-   txt(c,p.pct.toFixed(1)+'% of '+money(s.goal,false)+(p.last7!=null&&!o.hide?' · '+money(p.last7,false,true)+' last 7 days':''),210,y+146,{w:600,size:24,color:CK.mute,maxW:798})}},
+   if(!o.hide)txt(c,money(p.net,false),1008,y+64,{size:56,align:'right',maxW:300});
+   bar(c,210,y+90,798,22,o.hide?relPct(p,ps):p.pct,p.color);
+   txt(c,o.hide?(s.tied||ps.length<2?'In the race':p.rank===1?'Everyone\'s chasing this one':'Bar is compared with '+L.name):p.pct.toFixed(1)+'% of '+money(s.goal,false)+(p.last7!=null?' · '+money(p.last7,false,true)+' last 7 days':''),210,y+146,{w:600,size:24,color:CK.mute,maxW:798})}},
  async taunt(c,s,o){
+  if(o.hide)s={...s,line:hideText(s.line)};
   c.font=F(72);let size=72,lines=wrap(c,s.line,900);
   while(lines.length>4&&size>40){size-=4;c.font=F(size);lines=wrap(c,s.line,900)}
   const blockH=110+lines.length*size*1.2+70,y0=170+Math.max(0,(560-blockH)/2);
@@ -93,16 +103,16 @@ const DRAW={
   lines.forEach((l,i)=>txt(c,l,90,y0+130+(i+1)*size*1.15,{size}));
   const yEnd=y0+130+lines.length*size*1.15;
   txt(c,'— '+s.name,90,yEnd+70,{w:'mono',size:34,color:s.color});
-  const ps=s.ps.slice(0,3),each=Math.min(100,240/ps.length),top=980-ps.length*each-10;
-  ps.forEach((p,i)=>{const y=top+i*each;txt(c,p.name,72,y+30,{size:30,color:p.color,maxW:300});
-   txt(c,o.hide?p.pct.toFixed(1)+'%':money(p.net,false),1008,y+30,{size:30,align:'right'});bar(c,72,y+46,936,16,p.pct,p.color)})},
+  const ps=s.ps,cols=ps.length>4?2:1,rows=Math.ceil(ps.length/cols),each=Math.min(80,256/rows),W=cols>1?450:936,top=984-rows*each,fs=Math.min(30,Math.round(each*.44)); // everyone, two columns past four players
+  ps.forEach((p,i)=>{const x=72+Math.floor(i/rows)*486,y=top+i%rows*each;txt(c,p.name,x,y+fs-2,{size:fs,color:p.color,maxW:W*.62});
+   txt(c,o.hide?ord(placeOf(p,i)):money(p.net,false),x+W,y+fs-2,{size:fs,align:'right',maxW:W*.36});bar(c,x,y+fs+8,W,Math.min(16,each*.2),o.hide?relPct(p,ps):p.pct,p.color)})},
  async week(c,s,o){
   txt(c,nice(s.from)+' – '+nice(s.to),72,250,{w:'mono',size:56,maxW:936});
   txt(c,'Monday to Sunday · '+s.ps.length+' players',72,300,{w:600,size:28,color:CK.mute});
   const ps=s.ps.slice(0,4),each=Math.min(160,460/ps.length),top=340+(460-each*ps.length)/2;
-  ps.forEach((p,i)=>{const y=top+i*each;panel(c,72,y,936,each-18,{r:22});
+  ps.forEach((p,i)=>{const y=top+i*each-(each<130?9:0);panel(c,72,y+(each<130?9:0),936,each-18,{r:22}); // four rows are tighter: lift the text
    txt(c,p.name.toUpperCase(),104,y+52,{w:'mono',size:36,color:p.color,maxW:420});
-   txt(c,'won '+p.won+' day'+(p.won===1?'':'s')+' · '+p.sales+' sale'+(p.sales===1?'':'s'),104,y+96,{w:600,size:26,color:CK.mute});
+   txt(c,'won '+p.won+' day'+(p.won===1?'':'s')+' · '+p.sales+' sale'+(p.sales===1?'':'s'),104,y+(each<130?88:96),{w:600,size:26,color:CK.mute});
    txt(c,money(p.profit,o.hide,true),976,y+80,{size:60,align:'right',color:p.profit<0?CK.neg:CK.ink,maxW:420})});
   if(s.best){panel(c,72,830,936,140,{r:22,stroke:hexA(CK.gold,.5),fill:'rgba(245,196,81,.07)'});
    txt(c,'BEST DAY OF THE WEEK',104,880,{size:24,color:CK.gold,ls:3});
@@ -113,33 +123,34 @@ const DRAW={
   const img=await loadImg(s.art);photo(c,img,112,212,330,420,28,{text:initials2(s.name),size:110,color:s.color});
   txt(c,'#'+s.rank+' of '+s.n,480,258,{w:'mono',size:30,color:CK.mute});
   txt(c,s.name.toUpperCase(),480,330,{w:'mono',size:62,color:s.color,maxW:490});
-  if(s.trash)txt(c,'“'+s.trash+'”',480,380,{w:600,size:28,color:CK.mute,maxW:490});
-  txt(c,o.hide?s.pct.toFixed(1)+'%':money(s.net,false),480,494,{size:88,maxW:490});
-  txt(c,o.hide?'of the way to '+short(D.settings.goal):'net profit',484,538,{w:600,size:26,color:CK.mute});
-  bar(c,480,572,490,20,s.pct,s.color);txt(c,s.pct.toFixed(1)+'% of '+short(D.settings.goal),480,624,{w:600,size:24,color:CK.mute});
+  if(s.trash)txt(c,'“'+(o.hide?hideText(s.trash):s.trash)+'”',480,380,{w:600,size:28,color:CK.mute,maxW:490});
+  if(o.hide){txt(c,s.rank===1?'In the lead':'In the hunt',480,494,{size:88,maxW:490});txt(c,'in the race to '+short(D.settings.goal),484,538,{w:600,size:26,color:CK.mute})}
+  else{txt(c,money(s.net,false),480,494,{size:88,maxW:490});txt(c,'net profit',484,538,{w:600,size:26,color:CK.mute})}
+  if(!o.hide)bar(c,480,572,490,20,s.pct,s.color);if(!o.hide)txt(c,s.pct.toFixed(1)+'% of '+short(D.settings.goal),480,624,{w:600,size:24,color:CK.mute});
   const st=[['Sales',String(s.sales)],['Avg / sale',s.sales?money(s.avg,o.hide):'–'],['Last 7 days',money(s.last7,o.hide,true)],['Live listings',(s.listings||0).toLocaleString()],['Badges',String(s.badges)],['Pace',s.finish?short(D.settings.goal)+' '+new Date(s.finish+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',year:'numeric',timeZone:'UTC'}):'–']];
   st.forEach(([l,v],i)=>{const x=112+(i%3)*292,y=666+Math.floor(i/3)*136;panel(c,x,y,272,116,{r:20,fill:CK.panel2});txt(c,l,x+22,y+42,{w:600,size:22,color:CK.mute});txt(c,v,x+22,y+90,{size:36,maxW:232})})},
  async milestone(c,s,o){
   const g=c.createRadialGradient(540,520,0,540,520,520);g.addColorStop(0,hexA(CK.gold,.22));g.addColorStop(1,hexA(CK.gold,0));c.fillStyle=g;c.fillRect(0,150,1080,850);
   txt(c,'★',540,400,{size:170,color:CK.gold,align:'center'});
-  txt(c,money(s.m,false).replace('.00',''),540,610,{w:'mono',size:170,color:CK.gold,align:'center',maxW:936});
-  txt(c,s.label||'',540,700,{size:60,align:'center',maxW:936});
-  txt(c,s.name+(s.first?' · first to claim it':'')+' · '+nice(s.date),540,780,{w:600,size:36,color:s.color,align:'center',maxW:936});
-  txt(c,'Milestone '+(s.idx||'')+' on the way to '+usd0(D.settings.goal),540,900,{w:600,size:26,color:CK.mute,align:'center'})},
+  txt(c,o.hide?'MILESTONE':money(s.m,false).replace('.00',''),540,610,{w:'mono',size:170,color:CK.gold,align:'center',maxW:936});
+  if(!o.hide)txt(c,s.label||'',540,700,{size:60,align:'center',maxW:936});
+  txt(c,s.name+(s.first?' · first to claim it':'')+' · '+nice(s.date),540,o.hide?710:780,{w:600,size:36,color:s.color,align:'center',maxW:936});
+  txt(c,(o.hide?'One step closer to ':'Milestone '+(s.idx||'')+' on the way to ')+usd0(D.settings.goal),540,o.hide?780:900,{w:600,size:26,color:CK.mute,align:'center'})},
  async badge(c,s,o){
   c.beginPath();c.arc(540,440,180,0,Math.PI*2);c.fillStyle='rgba(245,196,81,.08)';c.fill();c.lineWidth=5;c.strokeStyle=hexA(CK.gold,.6);c.stroke();
   txt(c,s.ic,540,505,{w:400,size:180,align:'center'});
   txt(c,(s.bname||'').toUpperCase(),540,730,{w:'mono',size:62,align:'center',maxW:936});
-  c.font=F(36,600);wrap(c,s.desc||'',860).slice(0,2).forEach((l,i)=>txt(c,l,540,800+i*46,{w:600,size:36,color:CK.mute,align:'center'}));
+  c.font=F(36,600);wrap(c,o.hide&&/\$/.test(s.desc||'')?'':s.desc||'',860).slice(0,2).forEach((l,i)=>txt(c,l,540,800+i*46,{w:600,size:36,color:CK.mute,align:'center'}));
   txt(c,s.name+' · '+nice(s.date),540,930,{size:38,color:s.color,align:'center'})},
  async projection(c,s,o){
   txt(c,'ON PACE FOR '+short(D.settings.goal)+' BY',72,236,{size:30,color:CK.mute,ls:3});
   txt(c,s.finish?new Date(s.finish+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}):'No pace yet',72,330,{w:'mono',size:80,color:s.color,maxW:936});
-  txt(c,s.name+' · '+(o.hide?'':money(s.pace,false)+'/day over the last 7 days · ')+(o.hide?s.pct.toFixed(1)+'% there':money(s.net,false)+' so far'),72,388,{w:600,size:28,color:CK.mute,maxW:936});
+  txt(c,s.name+' · '+(o.hide?'':money(s.pace,false)+'/day over the last 7 days · ')+(o.hide?'pace over the last 7 days':money(s.net,false)+' so far'),72,388,{w:600,size:28,color:CK.mute,maxW:936});
   const X=110,Y=440,Wd=880,Hd=470,ser=s.series||[];if(!ser.length)return;
   const d0=ser[0][0],dEnd=s.finish||ser[ser.length-1][0],span=Math.max(1,diff(d0,dEnd));
-  const px=d=>X+diff(d0,d)/span*Wd,py=v=>Y+Hd-Math.max(0,v)/s.goal*Hd;
-  c.strokeStyle='rgba(255,255,255,.08)';c.lineWidth=2;[0,.25,.5,.75,1].forEach(f=>{c.beginPath();c.moveTo(X,Y+Hd-f*Hd);c.lineTo(X+Wd,Y+Hd-f*Hd);c.stroke();txt(c,short(s.goal*f),X-14,Y+Hd-f*Hd+8,{w:600,size:20,color:CK.mute,align:'right'})});
+  const px=d=>X+diff(d0,d)/span*Wd,peak=Math.max(1,...ser.map(d=>d[1])),py=v=>Y+Hd-(o.hide&&v<s.goal?Math.max(0,v)/peak*.45:Math.max(0,v)/s.goal)*Hd; // hidden: the shape of the run so far, not its height
+  c.strokeStyle='rgba(255,255,255,.08)';c.lineWidth=2;[0,.25,.5,.75,1].forEach(f=>{c.beginPath();c.moveTo(X,Y+Hd-f*Hd);c.lineTo(X+Wd,Y+Hd-f*Hd);c.stroke();if(!o.hide||f===1)txt(c,short(s.goal*f),X-14,Y+Hd-f*Hd+8,{w:600,size:20,color:CK.mute,align:'right'})});
+  if(o.hide)txt(c,'Not to scale',X+Wd,Y+Hd-14,{w:600,size:20,color:CK.mute,align:'right'});
   c.setLineDash([10,10]);c.strokeStyle=hexA(CK.gold,.7);c.beginPath();c.moveTo(X,py(s.goal));c.lineTo(X+Wd,py(s.goal));c.stroke();
   const last=ser[ser.length-1];
   if(s.finish){c.strokeStyle=hexA(s.color,.6);c.beginPath();c.moveTo(px(last[0]),py(last[1]));c.lineTo(px(s.finish),py(s.goal));c.stroke()}
@@ -166,6 +177,7 @@ function resolveSpec(spec){
  return s}
 
 async function drawCard(spec,size='square',scale=1,opts={}){
+ opts={...opts,hide:!!(opts.hide||spec.hide)}; // a card sent with amounts hidden stays hidden in chat
  await fontsReady();
  const s=resolveSpec(spec),H=size==='story'?1920:1080,cv=document.createElement('canvas');
  cv.width=Math.round(1080*scale);cv.height=Math.round(H*scale);
@@ -243,34 +255,36 @@ function tauntLines(me){
 let CARD_URL=null;
 async function openCard(spec,o={}){
  const dlg=$('#modal');if(!dlg)return;
- const st={size:'square',hide:false,line:0};
+ const st={size:'square',hide:!!spec.hide,line:0};
  const lines=spec.type==='taunt'?(o.lines||[spec.line]):null;
  const canSend=o.send&&ME&&!LOCKED();
  dlg.innerHTML='<div class="mform cardm"><div class="mhead"><h3>'+esc(CARD_LABEL[spec.type])+'</h3><button class="x" type="button" aria-label="Close">×</button></div>'
-  +'<div class="cprev"><img id="cimg" alt="'+esc(CARD_LABEL[spec.type])+' card preview"><span class="cload">Drawing…</span></div>'
+  +'<div class="cprev"><img id="cimg" style="visibility:hidden" alt="'+esc(CARD_LABEL[spec.type])+' card preview"><span class="cload">Drawing…</span></div>'
   +(lines&&lines.length>1?'<label class="sr" for="cline">Line</label><select id="cline">'+lines.map((l,i)=>'<option value="'+i+'">'+esc(l)+'</option>').join('')+'</select>':'')
   +'<div class="ctools"><div class="seg2" role="group" aria-label="Size"><button type="button" data-sz="square" aria-pressed="true">Square</button><button type="button" data-sz="story" aria-pressed="false">Story</button></div>'
-  +'<label class="tgl"><input type="checkbox" id="chide"> Hide $ amounts</label></div>'
+  +'<label class="tgl"><input type="checkbox" id="chide"'+(spec.hide?' checked disabled':'')+'> Hide $ amounts</label></div>'
   +'<div class="mfoot cbtns">'+(canSend?'<button class="go" type="button" id="csend">Send to chat</button>':'')
   +'<button class="'+(canSend?'pill':'go')+'" type="button" id="cshare">'+(navigator.canShare?'Share / Save':'Download image')+'</button>'
   +(navigator.canShare?'<button class="pill ghost dl" type="button" id="csave" aria-label="Download image" title="Download image"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/></svg></button>':'')+'</div>'
-  +'<p class="note cnote">'+(canSend?'Chat shows the full numbers to league players only. ':'')+'Shared images go wherever you send them; turn on "Hide $ amounts" for public posts.</p></div>';
+  +'<p class="note cnote">'+(canSend?'Only league players can see the chat. ':'')+'Shared images go wherever you send them; turn on "Hide $ amounts" for public posts.</p></div>';
  if(!dlg.open)dlg.showModal();
  dlg.querySelector('.x').onclick=closeModal;
- const cur=()=>lines?{...spec,line:lines[st.line]}:spec;
+ const cur=()=>{const s=lines?{...spec,line:lines[st.line]}:spec;return st.hide?{...s,hide:true,...(s.type==='taunt'?{line:hideText(s.line)}:{})}:s};
  let busy=0;
  const draw=async()=>{const n=++busy;$('.cload').hidden=false;const cv=await drawCard(cur(),st.size,1,{hide:st.hide});if(n!==busy)return;
   if(CARD_URL)URL.revokeObjectURL(CARD_URL);const b=await new Promise(r=>cv.toBlob(r,'image/png'));CARD_URL=URL.createObjectURL(b);
-  const im=$('#cimg');im.src=CARD_URL;im.className=st.size;$('.cload').hidden=true;dlg._blob=b};
+  const im=$('#cimg');im.src=CARD_URL;im.className=st.size;im.style.visibility='';$('.cload').hidden=true;dlg._blob=b};
  dlg.querySelectorAll('[data-sz]').forEach(b=>b.onclick=()=>{st.size=b.dataset.sz;dlg.querySelectorAll('[data-sz]').forEach(x=>x.setAttribute('aria-pressed',x===b));draw()});
- $('#chide').onchange=e=>{st.hide=e.target.checked;draw()};
- const cl=$('#cline');if(cl)cl.onchange=()=>{st.line=+cl.value;draw()};
+ const cl=$('#cline');
+ $('#chide').onchange=e=>{st.hide=e.target.checked;if(cl)[...cl.options].forEach((q,i)=>q.textContent=st.hide?hideText(lines[i]):lines[i]);draw()};
+ if(cl)cl.onchange=()=>{st.line=+cl.value;draw()};
  const fname=()=>'Drop League '+CARD_LABEL[spec.type]+' '+dayET()+(st.size==='story'?' story':'')+'.png';
  const download=()=>{const a=document.createElement('a');a.href=CARD_URL;a.download=fname();document.body.appendChild(a);a.click();a.remove()};
  $('#cshare').onclick=async()=>{if(!dlg._blob)return;const f=new File([dlg._blob],fname(),{type:'image/png'});
   if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]})}catch(e){}}else download()};
  const sv=$('#csave');if(sv)sv.onclick=download;
- const sd=$('#csend');if(sd)sd.onclick=async()=>{sd.disabled=true;try{const s=cur();await api('chat',{card:s,text:s.type==='taunt'?s.line:''});closeModal();toast('Sent to chat.');await loadChat();if(!CHAT_OPEN)openChat();else renderChat(true)}catch(e){toast(e.message)}finally{sd.disabled=false}};
+ const sd=$('#csend');if(sd)sd.onclick=async()=>{sd.disabled=true;try{const s=cur();await api('chat',{card:s,text:s.type==='taunt'?s.line:''});closeModal();toast('Sent to chat.');await loadChat();if(typeof WR!=='undefined'&&WR)return; // Wrapped covers the chat: stay in it
+  if(!CHAT_OPEN)openChat();else renderChat(true)}catch(e){toast(e.message)}finally{sd.disabled=false}};
  draw();
 }
 
@@ -309,7 +323,7 @@ let AUTO_BUSY=false;
 async function autoPost(){
  if(AUTO_BUSY||!ME||LOCKED()||!PL.length)return;AUTO_BUSY=true;
  try{
-  let done=[];try{done=JSON.parse(localStorage.getItem('dl-auto')||'[]')}catch(e){}
+  let done=[];try{done=JSON.parse(localStorage.getItem('dl-auto')||'[]')}catch(e){}if(!Array.isArray(done))done=[];
   const todo=[];
   for(const m of D.settings.milestones||[]){const got=PL.filter(p=>p.hit[m]);if(!got.length)continue;
    const firstD=got.map(p=>p.hit[m]).sort()[0];

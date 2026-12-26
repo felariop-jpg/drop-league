@@ -6,10 +6,10 @@
 <meta name="theme-color" content="#0b0e16">
 <script>(function(){var N="https://drop-league.netlify.app/";if(location.hostname==="felariop-jpg.github.io"&&N.indexOf("__")<0){location.replace(N+location.search+location.hash)}})();</script>
 <title>Drop League · Race to $1K</title>
-<meta name="description" content="Owen vs Tate vs Brady: first to $1,000 net profit on eBay. Loser pays the tab.">
+<meta name="description" content="Owen vs Tate vs Brady vs Jack: first to $1,000 net profit on eBay. Loser pays the tab.">
 <link rel="icon" type="image/svg+xml" href="mark.svg"><link rel="icon" type="image/png" href="favicon.png"><link rel="alternate" type="text/plain" href="/llms.txt" title="Guide for AI agents"><link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta property="og:title" content="Drop League · Race to $1K"><meta property="og:description" content="First to $1,000 net profit on eBay wins. Loser pays the tab.">
-<meta property="og:image" content="https://drop-league.netlify.app/og.png"><meta property="og:url" content="https://drop-league.netlify.app/"><meta name="twitter:card" content="summary_large_image">
+<meta property="og:title" content="Drop League · Race to $1K"><meta property="og:description" content="Owen vs Tate vs Brady vs Jack: first to $1,000 net profit on eBay wins. Loser pays the tab.">
+<meta property="og:type" content="website"><meta property="og:image" content="https://drop-league.netlify.app/og-1k.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Drop League: first to $1,000 profit wins, loser pays the tab. Pixel characters of Owen, Tate, Brady and Jack holding boxes."><meta property="og:url" content="https://drop-league.netlify.app/"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Drop League · Race to $1K"><meta name="twitter:description" content="Owen vs Tate vs Brady vs Jack: first to $1,000 net profit on eBay wins. Loser pays the tab."><meta name="twitter:image" content="https://drop-league.netlify.app/og-1k.png"><meta name="twitter:image:alt" content="Drop League: first to $1,000 profit wins, loser pays the tab. Pixel characters of Owen, Tate, Brady and Jack holding boxes.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Rubik+Mono+One&display=swap" rel="stylesheet">
 <style>
@@ -426,14 +426,15 @@ html.ride-shake body>*:not(.ride){animation:shake .12s linear infinite}
 @media(hover:none){[data-mid]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}
 .wlink{margin-left:8px;font-weight:800;color:var(--gold)}
 /* Season Wrapped */
-body.wr-open{overflow:hidden}
+body.wr-open{overflow:hidden}body.wr-open #toast{z-index:95}.wr:focus{outline:none}
 .wr{position:fixed;inset:0;z-index:90;background:radial-gradient(120% 80% at 20% 0%,color-mix(in srgb,var(--wc) 30%,transparent),transparent 60%),radial-gradient(90% 70% at 100% 100%,color-mix(in srgb,var(--teal) 14%,transparent),transparent 60%),#07090f;color:var(--ink);display:flex;flex-direction:column;align-items:center;transition:background .6s}
 .wbars{display:flex;gap:4px;width:min(560px,92vw);padding:14px 0 0}.wbars i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.18);overflow:hidden}
 .wbars i b{display:block;height:100%;width:0;background:#fff;transition:width .1s linear}.wbars i.done b{width:100%!important}
 .wx{position:absolute;top:22px;right:16px;z-index:3}
-.wstage{position:relative;flex:1;width:min(560px,92vw)}
-.wsl{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;padding:24px 8px 40px;opacity:0;transform:translateY(18px) scale(.98);transition:opacity .5s,transform .5s;pointer-events:none}
-.wsl.on{opacity:1;transform:none;pointer-events:auto}
+.wstage{position:relative;z-index:2;flex:1;min-height:0;width:min(560px,92vw)}
+/* auto margins center a slide that fits and let a taller one scroll from its top; the sides reach the screen edge so emotes aren't clipped */
+.wsl{position:absolute;inset:0 -4vw;display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;padding:14px calc(4vw + 8px) 30px;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none;cursor:pointer;opacity:0;transform:translateY(18px) scale(.98);transition:opacity .5s,transform .5s;pointer-events:none}
+.wsl.on{opacity:1;transform:none;pointer-events:auto}.wsl>*{flex-shrink:0}.wsl::before,.wsl::after{content:"";margin:auto}
 .wk{font:800 13px/1 Archivo,sans-serif;letter-spacing:.24em;text-transform:uppercase;color:var(--wc)}
 .wbig{font-family:"Rubik Mono One";font-size:clamp(48px,15vw,92px);line-height:1;background:linear-gradient(180deg,#fff,var(--wc));-webkit-background-clip:text;background-clip:text;color:transparent}.wbig.sm{font-size:clamp(60px,20vw,120px)}
 .wname{font-family:"Rubik Mono One";font-size:clamp(26px,7vw,40px);line-height:1.1}
@@ -446,12 +447,12 @@ body.wr-open{overflow:hidden}
 .wstand{list-style:none;padding:0;margin:12px 0 0;width:100%;display:flex;flex-direction:column;gap:10px}
 .wstand li{position:relative;display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid var(--line2);overflow:hidden;animation:wslide .5s both}
 .wstand li i{position:absolute;left:0;bottom:0;height:3px;background:var(--pc)}
-.wstand li b{font-family:"Rubik Mono One";color:var(--mute);width:1.4em}.wstand .n{font-family:"Rubik Mono One";color:var(--pc);flex:1;text-align:left}.wstand .v{font-weight:800;font-size:20px}
+.wstand li b{font-family:"Rubik Mono One";color:var(--mute);width:1.4em}.wstand .n{font-family:"Rubik Mono One";color:var(--pc);flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wstand .v{font-weight:800;font-size:20px}
 @keyframes wslide{from{opacity:0;transform:translateX(-20px)}}
 .wmini{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 16px;margin-top:10px;font-weight:800;font-size:15px}
 .wq{margin:8px 0;padding:18px 20px;border-left:4px solid var(--pc);border-radius:12px;background:rgba(255,255,255,.05);font-size:clamp(20px,5.5vw,26px);font-weight:700;text-align:left;max-width:100%}
 .wq cite{display:block;margin-top:10px;font-size:14px;font-style:normal;color:var(--mute)}.wrx{display:block;margin-top:6px;font-size:16px}
-.wbtns{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:18px;position:relative;z-index:2}
+.wbtns{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:18px;position:sticky;bottom:0;z-index:2}
 .wnav{position:absolute;top:60px;bottom:0;z-index:1;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}.wnav.prev{left:0;width:30%}.wnav.next{right:0;width:70%}
 .wr .wsl.on .wbtns,.wr .wsl.on .wq a{pointer-events:auto}
 .wr.paused .wbars i.now b{opacity:.6}
@@ -509,12 +510,23 @@ body.wr-open{overflow:hidden}
 @keyframes eTaunt{0%,100%{transform:rotate(-6deg) translateX(-3px)}25%{transform:rotate(4deg) translateY(-6px)}50%{transform:rotate(-6deg) translateX(-3px)}62%{transform:rotate(-8deg) translateY(-2px)}75%{transform:rotate(5deg) translateY(-6px)}}
 @media(max-height:700px){.wmascot .wfig{--fh:80px}.wmascot{margin-top:34px}}
 @media(prefers-reduced-motion:reduce){.wbubble{animation:none;opacity:1}}
+/* small screens: slides start below the ×; short ones (phones held sideways) get smaller art and type */
+@media(max-width:660px){.wstage{margin-top:46px}.wk{letter-spacing:.16em}}
+@media(max-width:660px) and (max-height:600px){.wsl{gap:7px;padding-bottom:14px}.wstand li{padding:8px 14px}.wstand{gap:8px}.wemoji{font-size:54px}.wmascot{margin-top:24px}.wgg .wfig{--fh:84px}.wbig.sm{font-size:48px}.wsad{margin-top:6px}.wsad .wfig{--fh:80px}.wbtns{margin-top:8px;flex-wrap:nowrap}.wbtns button{padding-inline:14px;font-size:14px;white-space:nowrap}.court{zoom:.8}}
+@media(max-height:480px){.wstage{margin-top:0}.wsl{gap:6px;padding-top:6px;padding-bottom:10px}.wbig{font-size:60px}.wbig.sm{font-size:44px}.wname{font-size:24px}.wmoney{font-size:42px}.wsub{font-size:15px;margin:0}.wemoji{font-size:46px}.wmini{margin-top:2px}
+ .court{zoom:.62;margin:22px auto 0}.wrow{margin-top:14px}.wface .wfig,.wgg .wfig{--fh:84px}.wsad{margin-top:6px}.wsad .wfig{--fh:66px}.wmascot{margin-top:26px}.wmascot .wfig{--fh:58px}.wbubble{font-size:12px;padding:5px 10px}
+ .wstand{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}.wstand li{padding:8px 12px}.wstand .v{font-size:17px}.wq{padding:10px 16px;font-size:18px}.wq cite{margin-top:6px}.wbtns{margin-top:6px}.emopick{margin-top:2px}}
 </style>
 <!-- Christmas look: on by itself through Jan 5 2027 (US Eastern), then gone. xmas.css + xmas.js + xmas/ hold everything; see README. -->
 <script>window.XMAS=(function(){var X={season:false,on:false,art:function(a){return a}};
- try{X.season=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())<'2027-01-06';X.on=X.season;if(localStorage.getItem('dl-xmas')==='off')X.on=false}catch(e){}
+ // remembered in this browser; if storage is blocked, in window.name instead, which lasts as long as the tab
+ function bag(){try{var v=JSON.parse(window.name);if(v&&v.dlx&&typeof v.dlx==='object')return v.dlx}catch(e){}return {}}
+ X.get=function(k){var b=bag();if(k in b)return b[k];try{return localStorage.getItem(k)}catch(e){return null}};
+ X.set=function(k,v){var b=bag();try{localStorage.setItem(k,v);if(!(k in b))return;delete b[k]}catch(e){b[k]=v}window.name=JSON.stringify({dlx:b})};
+ X.live=function(){try{return new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())<'2027-01-06'}catch(e){return false}};
+ X.season=X.live();X.on=X.season&&X.get('dl-xmas')!=='off';
  if(X.on){document.documentElement.classList.add('xmas');X.art=function(a){return a?a.replace(/^(owen|tate|brady|jack)\.png(\?.*)?$/,'xmas/$1.png'):a}}
- document.addEventListener('click',function(e){if(!e.target.closest||!e.target.closest('[data-xm-toggle]'))return;try{localStorage.setItem('dl-xmas',X.on?'off':'on')}catch(x){}location.reload()});
+ document.addEventListener('click',function(e){if(!e.target.closest||!e.target.closest('[data-xm-toggle]'))return;X.set('dl-xmas',X.on?'off':'on');location.reload()});
  return X})();</script>
 <link rel="stylesheet" href="xmas.css">
 </head>

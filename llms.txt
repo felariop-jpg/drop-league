@@ -53,7 +53,7 @@ GET /api/report?key=<dl_ key>&store=<eBay username>&date=<YYYY-MM-DD>&revenue=&c
 Response: {"ok": true, "store": ..., "profit": ..., "message": ...} or {"ok": false, "error": ...}
 
 ### Save several days in one link
-GET /api/report?key=<dl_ key>&store=<eBay username>&days=2026-12-03,77.98,40.88,13.41,0,2,0;2026-12-04,0,0,0,0,0,1054
+GET /api/report?key=<dl_ key>&store=<eBay username>&days=2026-12-03,60.00,35.00,10.00,0,2,0;2026-12-04,0,0,0,0,0,500
 (each group: date,revenue,costs,fees,refunds,sales,listings)
 
 ### Save many days (CSV)

@@ -85,7 +85,7 @@ function nextRide(){
 /* play each newly logged day once per browser */
 function checkRides(){
  if(!ME||typeof CHAT==='undefined'||!CHAT.length||typeof PL==='undefined'||!PL.length)return;
- let seen=null;try{seen=JSON.parse(localStorage.getItem('dl-rides')||'null')}catch(e){}
+ let seen=null;try{seen=JSON.parse(localStorage.getItem('dl-rides')||'null')}catch(e){}if(!Array.isArray(seen))seen=null;
  const days=CHAT.filter(m=>m.system&&m.card&&m.card.type==='day'); // only real saves, not day cards someone re-shares
  if(!seen){ // first time on this device: don't replay history, just the latest report from the last day
   seen=days.map(m=>m.id);const fresh=days.filter(m=>Date.now()-m.at<36e5*24).pop();

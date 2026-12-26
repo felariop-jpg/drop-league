@@ -7,8 +7,11 @@
 const X=window.XMAS;if(!X||!X.season)return;
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches,R=Math.random,root=document.documentElement;
 const el=(tag,cls,html)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(html!==undefined)e.innerHTML=html;return e};
-const mem=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}};
-const keep=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const kind=v=>Array.isArray(v)?'list':typeof v;
+const mem=(k,d)=>{try{const v=JSON.parse(X.get(k));return v==null||kind(v)!==kind(d)?d:v}catch(e){return d}}; // junk in storage counts as nothing saved
+const keep=(k,v)=>{try{X.set(k,JSON.stringify(v))}catch(e){}};
+const opened=()=>mem('dl-xmas-open',[]).filter(d=>Number.isInteger(d)&&d>=1&&d<=12);
+const hits=()=>{const h=mem('dl-xmas-hits',{}),o={};for(const k in h)if(h[k]>0)o[k]=Math.floor(+h[k]);return o};
 
 /* the switch in the footer works either way round */
 const foot=document.querySelector('.foot');
@@ -110,7 +113,7 @@ function letters(){const h=$('h1'),node=h&&h.firstChild;if(!node||!node.data)ret
   for(let i=0;i<cols;i++){let y=0;while(y<cv.height&&d[(y*cv.width+i*PX+1)*4+3]<128)y++;tops.push(y)}
   const cap=Math.min(...tops),base=Uint8Array.from(tops,y=>y-cap>7?99:Math.round((y-cap)/PX));
   pile('w'+w,b.left+scrollX,b.top+scrollY+cap+1,cols,base,1.1,false)}}
-let lt;const relay=()=>{clearTimeout(lt);lt=setTimeout(lay,70)};
+let lt;const relay=()=>{clearTimeout(lt);lt=setTimeout(()=>X.on&&lay(),70)};
 
 /* swipe the snow off: whatever the pointer crosses comes loose and falls */
 function puff(x,y,n,vx,vy,c){if(RM)return;for(let i=0;i<n&&bits.length<420;i++)bits.push({x:x+R()*3-1.5,y:y+R()*3-1.5,vx:vx+(R()-.5)*1.5,vy:vy-R()*1.1,s:R()<.4?2:1,c:c||(now().c==='#ffd84a'?'#ffd84a':'#fff'),t:70+R()*50})}
@@ -129,7 +132,7 @@ addEventListener('touchmove',e=>{const t=e.touches[0];if(t)moved(t.clientX,t.cli
 addEventListener('touchend',()=>{lp=null},{passive:true});
 
 let last=0,tick=0,wind=.12,sy=0;
-function frame(t){requestAnimationFrame(frame);if(document.hidden||t-last<30)return;last=t;tick++;const m=now();
+function frame(t){if(!X.on)return;requestAnimationFrame(frame);if(document.hidden||t-last<30)return;last=t;tick++;const m=now();
  const ds=Math.max(-14,Math.min(14,(scrollY-sy)/PX));sy=scrollY;wind+=(m.wind+Math.sin(t/5200)*.1-wind)*.04;
  bc.clearRect(0,0,VW,VH);fc.clearRect(0,0,VW,VH);const X0=scrollX/PX,Y0=scrollY/PX;
  for(const q of flakes){q.p+=.035;const v=q.v*(m.speed||1);q.y+=v*m.g;q.x+=wind*(q.f?1.5:1)*(m.speed||1)+Math.sin(q.p)*.16;q.y-=ds*(q.f?.55:.3); // drifts against the scroll, so it feels deep
@@ -165,8 +168,11 @@ function scene(P){
   if(!b){b=el('button','xm-sl');b.type='button';b.dataset.pid=p.id;s.appendChild(b);b.style.transform='translate('+(fresh&&!RM?-U-60:x)+'px,'+y+'px)'}
   const bike=locked?'green':p.rank===1&&p.net>0?'orange':p.rank===2?'blue':'green';
   b.style.setProperty('--pc',p.color);b.style.setProperty('--i',i);b.style.zIndex=1;b._x=x;b._y=y;
-  b.setAttribute('aria-label',p.name+(locked?'':', '+usd(p.net))+'. Drop a present.');b.classList.toggle('flip',x+U+(small?92:130)>W-HW);
+  b.setAttribute('aria-label',p.name+(locked?'':', '+usd(p.net))+'. Drop a present.');
   b.innerHTML='<span class="xm-u"><i class="tr"></i><i class="tr"></i><i class="tr"></i><span class="bust">'+(p.art?'<img src="'+esc(p.art)+'" alt="">':face(p,'mini'))+'</span><svg class="rope" viewBox="0 0 40 20" preserveAspectRatio="none" aria-hidden="true"><path d="M0 13Q18 19 40 3"/></svg>'+svg('sleigh','sleigh')+'<img class="bike" src="xmas/bike-'+bike+'.png" alt=""></span><span class="tag"><b>'+esc(p.name)+'</b>'+(locked?'':'<span>'+usd(p.net)+'</span>')+'</span>';
+  // name and total: ahead of the bike if they clear the house, else behind the sleigh, else ahead but pulled in to stay on screen
+  const tag=b.querySelector('.tag');b.classList.remove('flip');tag.style.maxWidth=W-12+'px';const tw=tag.offsetWidth,x2=x+U+8;
+  if(x2+tw>W-HW-10){if(x-12-tw>=4)b.classList.add('flip');else tag.style.left=Math.max(6,Math.min(x2,W-(y+UH<H-(small?10:14)-HW*1.32?8:HW+14)-tw))-x+'px'}
   const go=()=>b.style.transform='translate('+x+'px,'+y+'px)';fresh&&!RM?setTimeout(go,250+i*160):go()});
  s.querySelectorAll('.xm-sl').forEach(b=>{if(!P.some(p=>p.id===b.dataset.pid))b.remove()});
  night(s.querySelector('.sky'),W,H,ground);
@@ -219,7 +225,7 @@ const OUCH=['Cold.','That\'s a return.','Reported.','Case opened.','Item not as 
 let AIM=null;const dock=el('div','xm-dock');
 dock.innerHTML='<button type="button" id="xm-ball" aria-pressed="false" aria-label="Throw snowballs" title="Throw snowballs">'+svg('bucket')+'</button><button type="button" id="xm-today" aria-label="Today\'s box" title="Today\'s box" hidden>'+svg('today')+'<span class="dot"></span></button><div class="xm-tally" role="status" hidden></div>';
 document.body.appendChild(dock);
-function tally(first){const t=dock.querySelector('.xm-tally'),h=mem('dl-xmas-hits',{}),ps=PL.filter(p=>h[p.id]);t.hidden=!AIM;t.innerHTML=ps.length&&!first?ps.map(p=>'<span style="--pc:'+p.color+'"><b>'+esc(p.name)+'</b> hit '+h[p.id]+'×</span>').join(''):'Tap anyone to throw. Tap the bucket to stop.'}
+function tally(first){const t=dock.querySelector('.xm-tally'),h=hits(),ps=PL.filter(p=>h[p.id]);t.hidden=!AIM;t.innerHTML=ps.length&&!first?ps.map(p=>'<span style="--pc:'+p.color+'"><b>'+esc(p.name)+'</b> hit '+h[p.id]+'×</span>').join(''):'Tap anyone to throw. Tap the bucket to stop.'}
 function aim(on){const b=$('#xm-ball');b.setAttribute('aria-pressed',on);if(AIM){AIM.remove();AIM=null}
  if(on){AIM=el('div','xm-range');AIM.setAttribute('aria-hidden','true');AIM.onclick=e=>toss(e.clientX,e.clientY);AIM.onpointermove=e=>{if(e.pointerType==='mouse')moved(e.clientX,e.clientY)};document.body.appendChild(AIM)}tally(on)}
 $('#xm-ball').onclick=()=>aim(!AIM);
@@ -239,7 +245,7 @@ function hit(x,y){
  if(sl){pid=sl.dataset.pid;who=sl;restart(sl,'xm-spin');drop(pid,true)}
  else if(bx){const a=bx.closest('.pl');const l=a&&a.querySelector('.artlink');pid=l&&decodeURIComponent(l.getAttribute('href').slice(3));who=bx;restart(bx,'xm-hit')}
  else if(find('.pf-art')){who=find('.pf-art');pid=decodeURIComponent(location.hash.slice(3))}
- if(!pid)return;const h=mem('dl-xmas-hits',{});h[pid]=(h[pid]||0)+1;keep('dl-xmas-hits',h);tally();
+ if(!pid)return;const h=hits();h[pid]=(h[pid]||0)+1;keep('dl-xmas-hits',h);tally();
  document.querySelectorAll('.xm-say').forEach(s=>s.remove());say(who,h[pid]%10===0?'That\'s '+h[pid]+'. Go list something.':OUCH[R()*OUCH.length|0])}
 const restart=(e,c)=>{e.classList.remove(c);void e.offsetWidth;e.classList.add(c);setTimeout(()=>e.classList.remove(c),1200)};
 function splat(x,y){const n=15,c=(n-1)/2,cv=el('canvas','xm-splat'),g=cv.getContext('2d');cv.width=n;cv.height=n+8;const lobes=Array.from({length:9},()=>2.6+R()*4.4);
@@ -265,7 +271,7 @@ const TOYS=[
  ['🌟','Grand finale','All of it. Then the lights come down.',()=>{chase(2,60);fireworks(12);weather({back:3,front:5,wind:.8,speed:1.4},12);setTimeout(()=>playRide({tier:'orange',profit:0,days:1,to:dayET(),title:'See you next year',sub:'Lights come down tonight'}),2600)}]];
 const dayN=()=>diff(D1,dayET())+1;
 function boxes(){
- let c=$('#xm-12');const n=dayN(),open=mem('dl-xmas-open',[]);
+ let c=$('#xm-12');const n=dayN(),open=opened();
  if(!c){c=el('div','card');c.id='xm-12';$('#board').after(c);
   c.innerHTML='<h2>12 days of drops</h2><p class="note" style="margin:-6px 0 14px">One box opens each day through January 5. Tap an open one to play it again.</p><div class="xm-12in">'+svg('tree','tree')+'<div class="xm-grid"></div></div><p class="xm-line" role="status"></p>';
   c.querySelector('.xm-grid').onclick=e=>{const b=e.target.closest('.xm-box');if(b)unbox(+b.dataset.d)}}
@@ -274,7 +280,7 @@ function boxes(){
    return '<button type="button" class="xm-box '+k+'" data-d="'+d+'" aria-label="'+(k==='open'?name+'. Play again':k==='ready'?'Open the '+when+' box':'Box for '+when+', still taped shut')+'"'+'><span class="pic">'+svg(k==='open'?'boxopen':k==='ready'?'today':'box')+(k==='open'?'<span class="em" aria-hidden="true">'+em+'</span>':'')+'</span><span>'+(k==='open'?name:k==='ready'&&d===n?'Today':when)+'</span></button>'}).join('')}
  const left=TOYS.some((_,i)=>i+1<=n&&!open.includes(i+1)),t=$('#xm-today');t.hidden=!left}
 function unbox(d){const line=$('#xm-12 .xm-line'),b=$('#xm-12 [data-d="'+d+'"]');if(d>dayN()){line.textContent='Taped shut until '+nice(add(D1,d-1))+'.';if(!RM)b.animate([{transform:'none'},{transform:'translateX(-5px)'},{transform:'translateX(5px)'},{transform:'translateX(-3px)'},{transform:'none'}],{duration:300});return}
- const [,name,text,play]=TOYS[d-1],open=mem('dl-xmas-open',[]);
+ const [,name,text,play]=TOYS[d-1],open=opened();
  if(!open.includes(d)){open.push(d);keep('dl-xmas-open',open);const r=b.getBoundingClientRect();['#fff','#d2312e','#f5c451'].forEach(k=>puff((r.left+r.width/2)/PX,(r.top+30)/PX,12,0,-2.1,k));snd((c,m,t)=>[523,659,784,1047].forEach((f,i)=>chime(c,m,t+i*.09,f,.3)));boxes();relay()}
  line.textContent=name+'. '+text+(RM?' (Your device has reduced motion on, so this one stays still.)':'');if(!RM)setTimeout(play,350)}
 $('#xm-today').onclick=()=>{const go=()=>$('#xm-12').scrollIntoView({behavior:RM?'auto':'smooth',block:'center'});if(root.dataset.xmView!=='sb'){location.hash='#scoreboard';setTimeout(go,80)}else go()};
@@ -312,13 +318,23 @@ X.card=(c,w,h)=>{const r=(s=>()=>(s=s*16807%2147483647)/2147483647)(41);
 
 /* ---------- go ---------- */
 function view(){const h=location.hash,v=h==='#submit'?'sub':h==='#badges'?'bd':h.startsWith('#u/')?'pf':'sb';root.dataset.xmView=v;if(v==='sub'&&AIM)aim(false)}
-X.after=()=>{if(typeof PL==='undefined'||!PL.length)return;view();const l=$('#checkin .lbl span[data-g]');if(l)l.textContent='Naughty or nice';
+X.after=()=>{if(typeof PL==='undefined'||!PL.length)return;view();const l=$('#checkin .lbl span[data-g]');if(l&&!l.dataset.xm){l.dataset.xm=l.textContent;l.textContent='Naughty or nice'}
  try{scene(PL);boxes()}catch(e){console.error('xmas',e)}relay()};
 view();lights();fit();
-addEventListener('hashchange',()=>{view();if(typeof PL!=='undefined'&&PL.length&&root.dataset.xmView==='sb')scene(PL);relay()});
-let rz,rw=innerWidth;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{fit();if(innerWidth!==rw){rw=innerWidth;lights();if(typeof PL!=='undefined'&&PL.length)scene(PL)}relay()},120)});
+addEventListener('hashchange',()=>{if(!X.on)return;view();if(typeof PL!=='undefined'&&PL.length&&root.dataset.xmView==='sb')scene(PL);relay()});
+let rz,rw=innerWidth;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(!X.on)return;fit();if(innerWidth!==rw){rw=innerWidth;lights();if(typeof PL!=='undefined'&&PL.length)scene(PL)}relay()},120)});
 if(window.ResizeObserver){new ResizeObserver(relay).observe($('.band'))}
-if(document.fonts&&document.fonts.ready)document.fonts.ready.then(relay);
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{if(X.on&&typeof PL!=='undefined'&&PL.length)scene(PL);relay()}); // names measure wider once the font is in
 if(!RM)requestAnimationFrame(frame);
+/* a tab left open past the end date takes the look down in place (no reload, so nothing half-typed is lost) */
+function over(){if(!X.on||X.live())return;aim(false);X.on=X.season=false;X.after=X.card=null;X.art=a=>a;clearInterval(ck);root.classList.remove('xmas','xm-globe');SC=null;
+ document.querySelectorAll('.xm-lights,.xm-snow,#xm-abs,#xm-scene,#xm-12,.xm-dock,.xm-range,.xm-say,.xm-splat,.xm-fly,.xm-roll,.xm-veil,[data-xm-toggle]').forEach(e=>e.remove());
+ const real=Object.values(typeof D!=='undefined'&&D&&D.players||{}).map(p=>p.art||'');
+ document.querySelectorAll('img[src^="xmas/"]').forEach(i=>{const f=i.getAttribute('src').slice(5);i.src=real.find(a=>a.split('?')[0]===f)||f});
+ document.querySelectorAll('link[rel=icon][href="xmas/mark.svg"]').forEach(l=>l.href='mark.svg');
+ if(typeof PL!=='undefined')PL.forEach(p=>{p.art=D.players[p.id]&&D.players[p.id].art||p.art});
+ const l=$('#checkin .lbl span[data-g]');if(l&&l.dataset.xm)l.textContent=l.dataset.xm}
+const ck=setInterval(()=>{if(!document.hidden)over()},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)over()});addEventListener('pageshow',over);
 if(typeof D!=='undefined'&&D&&typeof PL!=='undefined'&&PL.length)X.after(); // the board drew before this file arrived
 })();
