@@ -608,7 +608,7 @@ async function dayCard(s, base, c) {
   const d = c.to, n = (p.stores || []).length;
   if (typeof d !== "string" || c.from !== d || !Object.hasOwn(days, d)) throw new Bad("That day has no saved numbers.");
   return { type: "day", pid: c.pid, name: typeof c.name === "string" && clean(c.name, 30) || p.name, from: d, to: d, days: 1, ...days[d], store: n === 1 ? p.stores[0].name : n + " stores",
-    trend: Object.keys(days).sort().filter((x) => x <= d).slice(-7).map((x) => [x, days[x].profit]), ...(Number.isInteger(c.dayN) ? { dayN: c.dayN } : {}) };
+    trend: Object.keys(days).sort().filter((x) => x <= d).slice(-7).map((x) => [x, days[x].profit]), ...(Number.isInteger(c.dayN) ? { dayN: c.dayN } : {}), ...(c.hide === true ? { hide: true } : {}) };
 }
 // Keys of automatic posts and the card each one carries (see autoPost in cards.js). Returns null for anything else.
 function autoKey(base, key) {
