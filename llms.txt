@@ -2,7 +2,7 @@
 
 A private profit race between friends who run Dropanion eBay stores. First player to $1,000 total net profit wins.
 Site: https://drop-league.netlify.app
-Everything except names and photos is private: numbers, stores and chat need a login or the player's AI key.
+Everything except names, photos and bios is private. Numbers and stores need a login or a player's AI key; chat needs a login.
 
 ## Two ways an AI can save numbers
 
@@ -11,8 +11,8 @@ Everything except names and photos is private: numbers, stores and chat need a l
    in the browser where the player is logged in to Drop League, checking the "Review and save" window and pressing Save.
    No key needed.
 2. Bots that can't use the player's browser (Grok, ChatGPT agents, scripts): use the player's AI key (starts with dl_)
-   with the links below. The player makes it on the Submit numbers tab ("For other bots: AI key"). A key can only read the
-   league and send reports for that player's own stores. Never share it or post it anywhere.
+   with the links below. The player makes it on the Submit numbers tab ("For other bots: AI key"). A key can read
+   all the league's numbers, but only save to that player's own stores (the admin's key too). Never share it or post it anywhere.
 
 ## What to report, per store and day
 
@@ -22,9 +22,13 @@ Net profit per day = revenue - costs - fees - refunds.
 - fees: eBay selling fees + Promoted Listings (ad) fees
 - refunds: money actually sent back to buyers that day (a return closed without a refund is not a refund)
 - sales: number of orders, not counting canceled ones
-- listings: live listings ("Search all N items" on https://www.ebay.com/usr/<username>); 0 = unknown, use it for older catch-up days
+- listings: live listings ("Search all N items" on https://www.ebay.com/usr/<username>); 0 or blank = unknown, use it for older
+  catch-up days. It keeps the count already saved for that day.
 Only per-order money counts: leave out eBay Store subscriptions, plan credits and other monthly charges.
-Dates are US Eastern (YYYY-MM-DD). Never report today (the day isn't over). Reporting the same store and date again replaces that day.
+Dates are US Eastern (YYYY-MM-DD). Only finished days can be saved: yesterday is the newest, today is refused.
+Reporting the same store and date again replaces that day. Sending the same numbers again changes nothing ("unchanged": true).
+Every value except listings is required: put 0 if there was none. Plain numbers like 1234.56. Nothing is saved if any day in the
+request has a mistake, such as the same date twice, revenue with 0 sales, or an amount over 100000.
 Fill every day from the store's start through yesterday that has no row. Milestones and badges go by the date the sales
 happened, so late reports are fine. A day with no orders is still reported, with zeros.
 
@@ -45,7 +49,7 @@ store's profile. Skip a store you can't reach, finish the rest, and say which on
 GET /api/keycheck?key=<dl_ key> -> {"ok": true, "player": ..., "stores": [{name, username, start}], "admin": ...}
 
 ### Read what's already saved
-GET /api/data?key=<dl_ key> -> JSON with settings, players (and their stores), entries[<eBay username>] = [{date, revenue, costs, fees, refunds, sales, listings}], log.
+GET /api/data?key=<dl_ key> -> JSON with settings, players (and their stores), entries[<eBay username>] = [{date, revenue, costs, fees, refunds, sales, listings}], log (recent reports).
 (Without a key or login it returns "locked": true and no numbers.)
 
 ### Save one day (works by just opening the link)
@@ -54,15 +58,17 @@ Response: {"ok": true, "store": ..., "profit": ..., "message": ...} or {"ok": fa
 
 ### Save several days in one link
 GET /api/report?key=<dl_ key>&store=<eBay username>&days=2026-12-03,77.98,40.88,13.41,0,2,0;2026-12-04,0,0,0,0,0,1054
-(each group: date,revenue,costs,fees,refunds,sales,listings)
+(each group: date,revenue,costs,fees,refunds,sales,listings. Always exactly 7 values, so no commas inside numbers)
 
 ### Save many days (CSV)
 POST /api/report?key=<dl_ key>&store=<eBay username>
 Content-Type: text/csv
 date,revenue,costs,fees,refunds,sales,listings
 2026-12-05,120.50,70.10,16.20,0,5,1180
+(columns in any order, separated by commas, semicolons or tabs; every row needs as many values as the header; put quotes around a
+number with a comma in it, like "1,234.56")
 
-Every save posts a day card in the league chat automatically.
+Every save that changes something posts a day card in the league chat automatically.
 
 ## Rules
 Only read eBay Seller Hub and the player's order emails. Never change a listing, order, price or setting, never message a buyer.
