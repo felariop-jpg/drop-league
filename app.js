@@ -540,7 +540,23 @@ function renderSetup(){
 let CHAT=[],CHAT_AT=0,CHAT_T=null,CHAT_BUSY=false,CHAT_OPEN=false;
 const chatSeen=()=>{try{const n=+localStorage.getItem('dl-chat-seen');return isFinite(n)&&n<=Date.now()+864e5?n:0}catch(e){return 0}};
 function markChatSeen(){const last=CHAT.length?CHAT[CHAT.length-1].at:0;try{localStorage.setItem('dl-chat-seen',String(last))}catch(e){}renderChatBadge();chatPill()}
-const chatFresh=()=>{const seen=chatSeen();return CHAT.filter(m=>m.at>seen&&!(ME&&m.pid===ME.player&&!m.system))};
+/* Automatic posts: only big moments get the full card. Everything else is one line (tap it for the card),
+   and a daily report that made no money doesn't show at all, unless someone replied to it. */
+const BIG_MARKS=[100,250,500,750,1000],BIG_DAY=40;
+function bigCard(m){const c=m.card;
+ if(c.type==='badge')return false;
+ if(c.type==='milestone')return BIG_MARKS.includes(+c.m);
+ if(c.type!=='day')return true; // weekly wrap, season wrapped
+ if((c.trend||[]).some(([d,v])=>d>=c.from&&d<=c.to&&v>=BIG_DAY))return true;
+ const p=PL.find(x=>x.id===m.pid);if(!p||!p.series)return false;
+ const at=(x,d)=>x.series.reduce((v,[day,sum])=>day<=d?sum:v,0),before=add(c.from,-1);
+ if(BIG_MARKS.some(k=>at(p,before)<k&&at(p,c.to)>=k))return true;
+ const leads=d=>PL.every(o=>o.id===p.id||at(o,d)<at(p,d));
+ return !leads(before)&&leads(c.to)}
+const chatShown=m=>!(m.system&&m.card&&m.card.type==='day'&&!(m.card.profit>0))||CHAT.some(x=>x.reply===m.id);
+function lineText(m){const c=m.card;if(!c||c.type!=='day')return m.text;
+ return c.name+' logged '+(c.profit<0?'':'+')+usd(c.profit)+' · '+(c.from===c.to?nice(c.to):nice(c.from)+' – '+nice(c.to))+(/\(correction\)/.test(m.text)?' (correction)':'')}
+const chatFresh=()=>{const seen=chatSeen();return CHAT.filter(m=>m.at>seen&&!(ME&&m.pid===ME.player&&!m.system)&&chatShown(m))};
 const chatNear=()=>{const el=$('#chat-list');return el.scrollHeight-el.scrollTop-el.clientHeight<120};
 // Reading older messages: don't jump, show a button instead. New ones stay unread until you get down to them.
 function chatPill(){const b=$('#chat-new');if(b)b.hidden=!(ME&&CHAT_OPEN&&!chatNear()&&chatFresh().length)}
@@ -627,10 +643,11 @@ function renderChat(scroll){
    +'<div class="lock-cta"><b>🔒 League chat is private</b><span>Log in to read it.</span><button class="pill" type="button" data-open="login">Log in</button></div></div>';
   el.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openModal(b.dataset.open));
  }
- else if(!CHAT.length)el.innerHTML='<div class="chat-empty">No messages yet. Open with some trash talk.</div>';
+ else if(!CHAT.some(chatShown))el.innerHTML='<div class="chat-empty">No messages yet. Open with some trash talk.</div>';
  else{let prev=null,html='';
-  CHAT.forEach(m=>{const p=PL.find(x=>x.id===m.pid)||{id:m.pid,name:m.pid,color:'var(--mute)',pr:{}};
+  CHAT.filter(chatShown).forEach(m=>{const p=PL.find(x=>x.id===m.pid)||{id:m.pid,name:m.pid,color:'var(--mute)',pr:{}};
    const day=new Date(m.at).toDateString();if(!prev||new Date(prev.at).toDateString()!==day)html+='<div class="chat-day">'+new Date(m.at).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})+'</div>';
+   if(m.system&&m.card&&!bigCard(m)){html+='<div class="chat-cardsys line" data-mid="'+esc(m.id)+'"><button type="button" class="chat-sys" data-open-card="'+esc(m.id)+'" title="Tap to see the card"><span style="color:'+p.color+'">●</span> '+esc(lineText(m))+' <time>'+chatTime(m.at).split(', ').pop()+'</time></button>'+rxHTML(m)+'</div>';prev={at:m.at};return}
    if(m.system){html+=(m.card?'<div class="chat-cardsys" data-mid="'+esc(m.id)+'"><button type="button" class="ccard" data-open-card="'+m.id+'" aria-label="Open '+esc(m.text)+'"><img data-cid="'+m.id+'" alt=""></button>':'')+'<div class="chat-sys"'+(m.card?'':' data-mid="'+esc(m.id)+'"')+' title="Double-click to reply"><span style="color:'+p.color+'">●</span> '+chatText(m.text)+' <time>'+chatTime(m.at).split(', ').pop()+'</time></div>'+rxHTML(m)+(m.card?'</div>':'');prev={at:m.at};return}
    const mine=ME&&m.pid===ME.player,grouped=prev&&prev.pid===m.pid&&!prev.system&&m.at-prev.at<5*60e3&&!m.reply;
    html+='<div class="msg-row'+(mine?' mine':'')+(grouped?' grouped':'')+(tagsMe(m)?' tagme':'')+'" data-mid="'+esc(m.id)+'" title="Double-click to reply" style="--pc:'+p.color+'">'
